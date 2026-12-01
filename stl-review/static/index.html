@@ -28,11 +28,13 @@
     <button id="upload" title="Upload STL (or drop files anywhere on the page)">⬆</button>
     <a id="bambu" class="btn" title="Open in Bambu Studio">Bambu</a>
     <a id="download" class="btn" title="Download STL" download>⬇</a>
+    <a id="stepdl" class="btn" title="Download STEP (exact geometry, for CAD or Bambu Studio)" download hidden>STEP</a>
   </div>
 </header>
 
 <main>
   <div id="stage">
+    <canvas id="ink"></canvas>
     <div id="labels"></div>
     <div id="chip" hidden></div>
     <div id="legend" hidden></div>
@@ -46,6 +48,18 @@
       <div id="info"></div>
       <button id="closepanel" class="mobile-only" title="Close">✕</button>
     </div>
+    <section id="params" hidden>
+      <div class="pins-head">
+        <button id="paramtoggle" class="plain" aria-expanded="true" title="Show / hide the parameters"><h2>Parameters</h2><span id="paramedits"></span></button>
+        <span id="paramsrc" class="mono muted"></span>
+      </div>
+      <div id="paramfields"></div>
+      <pre id="paramerror" hidden></pre>
+      <div class="param-actions">
+        <button id="paramreset" title="Back to the values of the version on screen" disabled>Reset</button>
+        <button id="parambuild" class="primary" disabled>Build</button>
+      </div>
+    </section>
     <div class="pins-head">
       <h2>Notes</h2>
       <label class="check"><input type="checkbox" id="showresolved"> resolved</label>
@@ -75,11 +89,20 @@
   <button id="paintnote" class="primary" disabled>Add note</button>
 </div>
 
+<div id="sketchbar" class="subbar" hidden>
+  <span id="sketchplane" class="mono"></span>
+  <span id="sketchsize" class="mono"></span>
+  <button id="sketchundo" disabled>Undo</button>
+  <button id="sketchclear" disabled>Clear</button>
+  <button id="sketchnote" class="primary" disabled>Add note</button>
+</div>
+
 <nav class="tools">
   <div class="seg" id="mode">
     <button data-mode="view" title="Rotate / inspect (tap shows coordinates)">View</button>
     <button data-mode="brush" title="Paint an area on the part, then add a note (B)">Brush</button>
     <button data-mode="measure" title="Tap two points">Measure</button>
+    <button data-mode="sketch" title="Draw a shape on a plane through the part, then add a note (K)">Sketch</button>
   </div>
   <button id="section" title="Section plane"><span class="desktop-only">Section</span><span class="mobile-only">Cut</span></button>
   <div class="seg" id="views">
@@ -96,7 +119,9 @@
   <div class="sheet-card">
     <div id="sheettitle" class="mono"></div>
     <textarea id="sheettext" rows="4" placeholder="What should change here?"></textarea>
+    <div id="sheetimages" class="thumbs" hidden></div>
     <div class="sheet-actions">
+      <button id="sheetimage" class="left" title="Attach photos of a sketch or reference pictures (or paste / drop them here)">+ Image</button>
       <button id="sheetcancel">Cancel</button>
       <button id="sheetsave" class="primary">Save</button>
     </div>
@@ -118,6 +143,7 @@
   </form>
 </div>
 
+<input type="file" id="imagefile" accept="image/*" multiple hidden>
 <input type="file" id="uploadfile" accept=".stl,model/stl,application/sla,application/octet-stream" multiple hidden>
 <div id="uploadsheet" hidden>
   <form id="uploadform" class="sheet-card">

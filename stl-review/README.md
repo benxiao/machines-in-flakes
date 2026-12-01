@@ -22,6 +22,30 @@ curl -X POST localhost:10095/api/projects -d '{"name":"gps-mount"}'
 # {"name":"gps-mount","dir":"/home/rxiao/gps-mount","parts":[],...}
 ```
 
+## Parametric parts
+
+A part with a build123d script at `~/<project>/cad/<part>.py` (see `~/cad/README.md`) gets a
+**Parameters** panel above the notes: edit values, press **Build**, and the new version opens diffed
+against the one on screen. Each field shows what the compared version used when it differs. The
+values shown are the ones the version on screen was built with (its sidecar), so stepping back to v3
+and building gives v3's values plus your edits.
+
+A build writes `<part>_v<N>.step` and `<part>_v<N>.params.json` beside the STL. The header's **STEP**
+link downloads the STEP, and the part's JSON carries `step` and `build` (the sidecar: `params`,
+`changed_from_defaults`, `note`, `volume_mm3`, `bbox_mm`, ...). Builds run as the service user via
+`STLR_CAD_RUN` (`~/cad/bin/cadrun`), one at a time per project, with a 10-minute limit; without that
+variable the panel is hidden.
+
+```bash
+curl -s 'localhost:10095/api/params?project=cadkit-demo&part=bracket'      # the script's --describe
+curl -s -X POST localhost:10095/api/build -H 'Content-Type: application/json' \
+  -d '{"project":"cadkit-demo","part":"bracket","values":{"thickness":3.0},"note":"note 12"}'
+# {"path":"stl/bracket_v4.stl","project":"cadkit-demo","version":4,"result":{...}}
+```
+
+A failed build answers 422 with the script's error (the panel shows it); 409 means a build for that
+project is already running.
+
 ## Uploading
 
 The ⬆ button, or dropping files anywhere on the page, saves STLs into a project's `stl/` directory, or
@@ -54,12 +78,27 @@ curl -s -X PATCH localhost:10095/api/annotations/12 \
 
 Filters: `project`, `part`, `file`, `status` (`open` | `resolved` | `wontfix`).
 
-`kind` is `pin`, `measure` (`point` → `point2`), `paint` (the Brush tool, current), or `circle` / `rect`
+`images` lists pictures attached to the note (photos of a paper sketch, reference pictures), oldest
+first: `{id, url, file}`, where `file` is the path on disk (`<shot dir>/img-<id>.jpg`). The page shrinks
+them to JPEGs of at most 2400 px before upload.
+
+```bash
+curl --data-binary @sketch.jpg localhost:10095/api/annotations/12/images   # JPEG, PNG or WebP, ≤ 20 MiB
+curl -X DELETE localhost:10095/api/images/3
+```
+
+`kind` is `pin`, `measure` (`point` → `point2`), `paint` (the Brush tool, current), `sketch`, or `circle` / `rect`
 (older area notes, still displayed). Area notes carry `region`:
 `centroid`, `size` and `bbox` (mm), `area_mm2`, average `normal`, up to 250 `samples` (surface points inside
 the shape, from a ray grid), and `ndc` (the shape in the drawing camera's normalised coordinates, with
 `camera` saved alongside). `point` is the sampled surface point nearest the centroid. The page re-projects
 the shape from that camera, so the highlight lands on any version's surface.
+
+A `sketch` region (the Sketch tool) holds freehand `strokes`: lists of `[x, y, z]` points in model mm,
+all on one `plane` (`point`, `normal`, and in-plane axes `u` = right, `v` = up as seen when drawing).
+`plane.on` is `section` when it was drawn on the section plane, or `view` for a plane facing the camera
+through the surface under the first stroke. `extent_mm` is the size along `u` and `v`, `length_mm` the
+total ink length. Project a point onto `u`/`v` (dot products) for 2D profile coordinates.
 
 A `paint` region has `brush.dabs`: an ordered list of `[x, y, z, ±r, nx, ny, nz]` (mm). A surface point p
 with normal n is painted when the **last** dab with `|p − (x,y,z)| < r` and `n · (nx,ny,nz) > 0` has a

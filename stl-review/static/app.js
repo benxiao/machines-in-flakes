@@ -95,6 +95,9 @@ controls.addEventListener('change', () => { requestRender(); scheduleOcclusion()
 function resize() {
   const w = stage.clientWidth, h = stage.clientHeight;
   renderer.setSize(w, h, false);
+  const dpr = Math.min(window.devicePixelRatio, 2);
+  $('ink').width = Math.round(w * dpr);
+  $('ink').height = Math.round(h * dpr);
   camera.aspect = w / Math.max(h, 1);
   camera.updateProjectionMatrix();
   requestRender();
@@ -117,6 +120,7 @@ function loop() {
   needsRender = false;
   renderer.render(scene, camera);
   placeLabels();
+  drawInk();
 }
 
 // ── Mesh loading ─────────────────────────────────────────────────────────────
@@ -500,7 +504,7 @@ renderer.domElement.addEventListener('click', (e) => {
 });
 
 function onTap(ev) {
-  if (isBrush()) return; // a tap already left a dab on pointerdown
+  if (isBrush() || S.mode === 'sketch') return; // the pointerdown already painted / drew
   const hit = pick(ev);
   if (S.mode === 'measure') {
     if (hit) measureTap(hit);
@@ -907,7 +911,7 @@ function syncOverlays(notes) {
   const want = new Set();
   for (const a of notes) {
     const isPaint = a.region?.shape === 'paint';
-    if (!a.region || (!isPaint && !a.camera)) continue;
+    if (!a.region || a.region.shape === 'sketch' || (!isPaint && !a.camera)) continue; // sketches are ink
     want.add(a.id);
     let ov = overlays.get(a.id);
     if (!ov || ov.geo !== geo) {
@@ -966,6 +970,175 @@ function buildProjector(a, geo) {
   };
 }
 
+// ── Sketch ───────────────────────────────────────────────────────────────────
+// Strokes are drawn on one plane, fixed by the first stroke: the section plane when it is on and
+// faced, otherwise a plane facing the camera through the surface under the pen. Each point is
+// stored in model mm, so a sketch is a real shape at real size and lines up on every version.
+// They are drawn as 2D ink over the render (always on top, constant width).
+
+const sketch = { plane: null, strokes: [], cur: null }; // plane: { plane, point, normal, u, v, on }
+
+function sketchPlane(ev) {
+  const view = camera.getWorldDirection(new Vector3()).negate(); // towards the viewer
+  const right = new Vector3().setFromMatrixColumn(camera.matrixWorld, 0);
+  const basis = (normal, point, on) => {
+    const u = right.clone().projectOnPlane(normal).normalize();
+    const v = normal.clone().cross(u).normalize();
+    return { plane: new Plane().setFromNormalAndCoplanarPoint(normal, point), point, normal, u, v, on };
+  };
+  if (S.section.on && Math.abs(clipPlane.normal.dot(view)) > 0.5) {
+    const n = clipPlane.normal.clone();
+    if (n.dot(view) < 0) n.negate();
+    return basis(n, clipPlane.coplanarPoint(new Vector3()), 'section');
+  }
+  const hit = pick(ev);
+  return basis(view, hit ? hit.point : controls.target.clone(), 'view');
+}
+
+function sketchPoint(ev) {
+  const r = renderer.domElement.getBoundingClientRect();
+  ndc.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
+  raycaster.setFromCamera(ndc, camera);
+  return raycaster.ray.intersectPlane(sketch.plane.plane, new Vector3());
+}
+
+renderer.domElement.addEventListener('pointerdown', (e) => {
+  if (S.mode !== 'sketch' || !S.file) return;
+  if (sketch.cur) { sketch.cur = null; requestRender(); return; } // a second finger: pinch, not ink
+  if (!e.isPrimary || e.button !== 0) return;
+  if (!sketch.plane) sketch.plane = sketchPlane(e);
+  const p = sketchPoint(e);
+  if (!p) return;
+  sketch.cur = { id: e.pointerId, pts: [p], last: [e.clientX, e.clientY] };
+  renderer.domElement.setPointerCapture(e.pointerId);
+  $('chip').hidden = true;
+  requestRender();
+}, { capture: true });
+renderer.domElement.addEventListener('pointermove', (e) => {
+  const c = sketch.cur;
+  if (!c || e.pointerId !== c.id || Math.hypot(e.clientX - c.last[0], e.clientY - c.last[1]) < 2) return;
+  const p = sketchPoint(e);
+  if (!p) return;
+  c.pts.push(p);
+  c.last = [e.clientX, e.clientY];
+  requestRender();
+});
+const sketchEnd = (e) => {
+  const c = sketch.cur;
+  if (!c || e.pointerId !== c.id) return;
+  sketch.cur = null;
+  sketch.strokes.push(c.pts); // a single point is a dot
+  syncSketchBar();
+  requestRender();
+};
+renderer.domElement.addEventListener('pointerup', sketchEnd);
+renderer.domElement.addEventListener('pointercancel', sketchEnd);
+
+// Extent of the strokes along the plane's own axes (camera right / up when the plane was set).
+function sketchExtent() {
+  const { u, v } = sketch.plane;
+  let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
+  for (const p of sketch.strokes.flat()) {
+    const a = p.dot(u), b = p.dot(v);
+    u0 = Math.min(u0, a); u1 = Math.max(u1, a); v0 = Math.min(v0, b); v1 = Math.max(v1, b);
+  }
+  return [u1 - u0, v1 - v0];
+}
+
+function syncSketchBar() {
+  const any = sketch.strokes.length > 0;
+  $('sketchundo').disabled = $('sketchclear').disabled = $('sketchnote').disabled = !any;
+  const pl = sketch.plane;
+  $('sketchplane').textContent = !pl ? ''
+    : pl.on === 'section' ? `on section ${$('secval').textContent}` : `facing view, through ${fmtPt(pl.point.toArray())}`;
+  $('sketchsize').textContent = any ? sketchExtent().map((x) => fmt(x, 1)).join(' × ') + ' mm' : '';
+}
+
+function clearSketch() {
+  sketch.strokes = [];
+  sketch.plane = null;
+  sketch.cur = null;
+  syncSketchBar();
+  requestRender();
+}
+
+$('sketchundo').onclick = () => {
+  sketch.strokes.pop();
+  if (!sketch.strokes.length) sketch.plane = null; // the next stroke may pick a new plane
+  syncSketchBar();
+  requestRender();
+};
+$('sketchclear').onclick = clearSketch;
+$('sketchnote').onclick = () => {
+  const region = sketchRegion();
+  if (!region) return;
+  pending = { region };
+  openSheet(`${label(activeFile())} · sketch · ${region.extent_mm.map((x) => fmt(x, 1)).join(' × ')} mm around ${fmtPt(region.centroid)}`, '');
+};
+
+function sketchRegion() {
+  const pts = sketch.strokes.flat();
+  if (!pts.length) return null;
+  const box = new Box3().setFromPoints(pts);
+  const centroid = box.getCenter(new Vector3());
+  const mm = (p) => p.toArray().map((x) => Math.round(x * 1000) / 1000);
+  const unit = (p) => p.toArray().map((x) => Math.round(x * 1e5) / 1e5);
+  let length = 0;
+  for (const st of sketch.strokes) for (let i = 1; i < st.length; i++) length += st[i].distanceTo(st[i - 1]);
+  const pl = sketch.plane;
+  return {
+    shape: 'sketch',
+    anchor: { point: centroid },
+    strokes: sketch.strokes.map((st) => st.map(mm)),
+    plane: { on: pl.on, point: mm(pl.point), normal: unit(pl.normal), u: unit(pl.u), v: unit(pl.v) },
+    extent_mm: sketchExtent(),
+    length_mm: length,
+    centroid: centroid.toArray(),
+    size: box.getSize(new Vector3()).toArray(),
+    bbox: [box.min.toArray(), box.max.toArray()],
+    normal: pl.normal.toArray(),
+  };
+}
+
+// Strokes as screen polylines; toXY maps a model point to canvas pixels, or null behind the camera.
+function inkStrokes(g, strokes, toXY, width, color) {
+  g.strokeStyle = g.fillStyle = color;
+  g.lineWidth = width;
+  g.lineCap = g.lineJoin = 'round';
+  for (const st of strokes) {
+    const xy = st.map(toXY).filter(Boolean);
+    if (!xy.length) continue;
+    if (xy.length === 1) { g.beginPath(); g.arc(xy[0][0], xy[0][1], width, 0, Math.PI * 2); g.fill(); continue; }
+    g.beginPath();
+    g.moveTo(...xy[0]);
+    for (const q of xy.slice(1)) g.lineTo(...q);
+    g.stroke();
+  }
+}
+function projector(w, h) {
+  const q = new Vector3();
+  return (p) => {
+    q.set(...(Array.isArray(p) ? p : p.toArray())).project(camera);
+    return q.z > 1 ? null : [(q.x + 1) / 2 * w, (1 - q.y) / 2 * h];
+  };
+}
+
+function drawInk() {
+  const cv = $('ink'), g = cv.getContext('2d');
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.clearRect(0, 0, cv.width, cv.height);
+  const k = cv.width / Math.max(stage.clientWidth, 1);
+  g.setTransform(k, 0, 0, k, 0, 0);
+  const toXY = projector(stage.clientWidth, stage.clientHeight);
+  for (const a of visibleNotes()) {
+    if (a.region?.shape !== 'sketch') continue;
+    g.globalAlpha = a.id === S.selected ? 1 : 0.7;
+    inkStrokes(g, a.region.strokes, toXY, a.id === S.selected ? 3 : 2, a.status === 'open' ? '#e8711a' : '#2f9e55');
+  }
+  g.globalAlpha = 1;
+  inkStrokes(g, sketch.cur ? [...sketch.strokes, sketch.cur.pts] : sketch.strokes, toXY, 3, '#ff7a00');
+}
+
 // ── Notes (annotations) ──────────────────────────────────────────────────────
 
 let pending = null; // { hit, hit2, region, editId }
@@ -980,16 +1153,83 @@ function startPin(hit, hit2 = null) {
   openSheet(`${label(f)} · ${fmtPt(hit.point.toArray())}${len}`, '');
 }
 
-function openSheet(title, text) {
+let sheetImages = []; // { id, url } already saved, or { blob, url } to upload; removed: delete on save
+
+function openSheet(title, text, images = []) {
   $('sheettitle').textContent = title;
   $('sheettext').value = text;
+  sheetImages = images.map((im) => ({ ...im }));
+  renderSheetImages();
   $('sheet').hidden = false;
   setTimeout(() => $('sheettext').focus(), 50);
 }
 function closeSheet() {
   $('sheet').hidden = true;
   pending = null;
+  for (const im of sheetImages) if (im.blob) URL.revokeObjectURL(im.url);
+  sheetImages = [];
   if (S.mode !== 'measure') clearDraft();
+}
+
+function renderSheetImages() {
+  const shown = sheetImages.map((im, i) => [im, i]).filter(([im]) => !im.removed);
+  $('sheetimages').hidden = !shown.length;
+  $('sheetimages').innerHTML = shown.map(([im, i]) =>
+    `<div class="thumb"><img src="${im.url}" alt=""><button data-i="${i}" title="Remove">✕</button></div>`).join('');
+}
+$('sheetimages').onclick = (e) => {
+  const i = e.target.dataset.i;
+  if (i === undefined) return;
+  const im = sheetImages[+i];
+  if (im.blob) { URL.revokeObjectURL(im.url); sheetImages.splice(+i, 1); } else im.removed = true;
+  renderSheetImages();
+};
+
+// Phone photos are large and may be HEIC: re-encode everything as a JPEG of at most 2400 px.
+async function shrinkImage(file) {
+  const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
+  const k = Math.min(1, 2400 / Math.max(bmp.width, bmp.height));
+  const cv = document.createElement('canvas');
+  cv.width = Math.round(bmp.width * k);
+  cv.height = Math.round(bmp.height * k);
+  const g = cv.getContext('2d');
+  g.fillStyle = '#fff'; // transparent PNGs would turn black
+  g.fillRect(0, 0, cv.width, cv.height);
+  g.drawImage(bmp, 0, 0, cv.width, cv.height);
+  bmp.close();
+  return new Promise((res, rej) => cv.toBlob((b) => (b ? res(b) : rej(new Error('could not encode'))), 'image/jpeg', 0.88));
+}
+async function addSheetImages(files) {
+  for (const f of files) {
+    if (!f.type.startsWith('image/') && f.type) { toast(`${f.name} is not an image`); continue; }
+    try {
+      const blob = await shrinkImage(f);
+      sheetImages.push({ blob, url: URL.createObjectURL(blob) });
+    } catch {
+      toast(`Could not read ${f.name || 'the image'}`);
+    }
+  }
+  renderSheetImages();
+}
+$('sheetimage').onclick = () => $('imagefile').click();
+$('imagefile').onchange = (e) => { addSheetImages([...e.target.files]); e.target.value = ''; };
+$('sheet').addEventListener('paste', (e) => {
+  const files = [...(e.clipboardData?.files || [])].filter((f) => f.type.startsWith('image/'));
+  if (!files.length) return;
+  e.preventDefault();
+  addSheetImages(files);
+});
+
+// Uploads new images and deletes removed ones; returns how many failed.
+async function saveSheetImages(id, images) {
+  let failed = 0;
+  for (const im of images) {
+    const res = im.removed
+      ? (im.id ? await fetch(`/api/images/${im.id}`, { method: 'DELETE' }) : null)
+      : (!im.id ? await fetch(`/api/annotations/${id}/images`, { method: 'POST', headers: { 'Content-Type': im.blob.type }, body: im.blob }) : null);
+    if (res && !res.ok) failed++;
+  }
+  return failed;
 }
 
 $('sheetcancel').onclick = closeSheet;
@@ -997,10 +1237,23 @@ $('sheet').onclick = (e) => { if (e.target === $('sheet')) closeSheet(); };
 $('sheettext').onkeydown = (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) $('sheetsave').click(); };
 $('sheetsave').onclick = async () => {
   const body = $('sheettext').value.trim();
-  const p = pending;
-  if (!p) return;
+  const p = pending, images = sheetImages;
+  if (!p || $('sheetsave').disabled) return;
+  $('sheetsave').disabled = true;
+  try { await saveNote(p, body, images); } finally { $('sheetsave').disabled = false; }
+};
+async function saveNote(p, body, images) {
+  const imagesDone = async (id) => {
+    if (!images.some((im) => im.removed || !im.id)) return;
+    $('sheetsave').textContent = 'Saving images…';
+    const failed = await saveSheetImages(id, images);
+    $('sheetsave').textContent = 'Save';
+    if (failed) toast(`${failed} image${failed > 1 ? 's' : ''} could not be saved`);
+    await fetchAnnotations();
+  };
   if (p.editId) {
     await patchAnnotation(p.editId, { body });
+    await imagesDone(p.editId);
     closeSheet();
     return;
   }
@@ -1027,13 +1280,15 @@ $('sheetsave').onclick = async () => {
   const n = await res.json();
   S.annotations.push(n);
   S.selected = n.id;
+  await imagesDone(n.id);
   measure = [];
   if (p.region?.shape === 'paint') clearPaint();
+  if (p.region?.shape === 'sketch') clearSketch();
   $('chip').hidden = true;
   closeSheet();
   renderPins();
   toast(`Saved note #${n.id}`);
-};
+}
 
 // Renders the current view with the draft markers and burns in a caption, so the PNG
 // is self-explanatory when read later without the app.
@@ -1056,6 +1311,7 @@ function screenshot(p, body) {
     if (p.region.shape === 'rect') g.rect(x - rx, y - ry, 2 * rx, 2 * ry); else g.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
     g.stroke();
   }
+  if (p.region?.shape === 'sketch') inkStrokes(g, p.region.strokes, projector(w, h), 3, '#ff7a00');
   for (const pt of [p.hit, p.hit2].filter(Boolean)) {
     const [x, y] = proj(pt.point);
     g.beginPath(); g.arc(x, y, 18, 0, Math.PI * 2); g.stroke();
@@ -1065,7 +1321,9 @@ function screenshot(p, body) {
   g.fillStyle = '#111'; g.fillRect(0, h, w, 54);
   g.fillStyle = '#fff'; g.font = '14px ui-monospace, monospace';
   const f = activeFile();
-  let line1 = p.region
+  let line1 = p.region?.shape === 'sketch'
+    ? `${S.project.name}/${f.path} sketch ${p.region.extent_mm.map((v) => fmt(v, 1)).join(' × ')} mm, ${p.region.strokes.length} stroke(s), ${p.region.plane.on === 'section' ? 'on the section plane' : 'on a plane facing this view'}`
+    : p.region
     ? `${S.project.name}/${f.path} ${p.region.shape} ${p.region.size.map((v) => fmt(v, 1)).join('×')} mm ~${fmt(p.region.area_mm2, 0)} mm² around ${fmtPt(p.region.centroid)}`
     : `${S.project.name}/${f.path} @ ${fmtPt(p.hit.point.toArray())}`;
   if (p.hit2) line1 += ` → ${fmtPt(p.hit2.point.toArray())} = ${fmt(p.hit.point.distanceTo(p.hit2.point))} mm`;
@@ -1150,13 +1408,16 @@ function renderPinList(notes) {
   }
   $('pins').innerHTML = notes.slice().reverse().map((a) => {
     const ver = a.version != null ? `v${a.version}` : a.file.split('/').pop();
-    const where = a.region
+    const where = a.region?.shape === 'sketch'
+      ? `sketch ${a.region.extent_mm.map((v) => fmt(v, 1)).join(' × ')} mm · ${a.region.strokes.length} stroke(s) around ${fmtPt(a.region.centroid)}`
+      : a.region
       ? `${a.region.shape} ${a.region.size.map((v) => fmt(v, 1)).join('×')} mm · ~${fmt(a.region.area_mm2, 0)} mm² around ${fmtPt(a.region.centroid)}`
       : a.point2 ? `${fmt(new Vector3(...a.point).distanceTo(new Vector3(...a.point2)))} mm` : fmtPt(a.point);
     return `<div class="pin${a.id === S.selected ? ' sel' : ''}${a.status !== 'open' ? ' done' : ''}" data-id="${a.id}">
       <div class="pin-top"><span class="num">#${a.id}</span><span>${esc(ver)}${f && a.file !== f.path ? ' (other version)' : ''}</span>
         <span class="badge ${a.status}">${a.status}${a.resolved_in ? ' in ' + esc(a.resolved_in.split('/').pop()) : ''}</span></div>
       <div class="pin-body">${esc(a.body) || '<i>(no text)</i>'}</div>
+      ${a.images?.length ? `<div class="pin-images">${a.images.map((im) => `<a href="${im.url}" target="_blank"><img src="${im.url}" loading="lazy" alt=""></a>`).join('')}</div>` : ''}
       ${a.reply ? `<div class="pin-reply">${esc(a.reply)}</div>` : ''}
       <div class="pin-top mono">${where}</div>
       <div class="pin-actions">
@@ -1175,7 +1436,7 @@ $('pins').onclick = async (e) => {
   const a = S.annotations.find((x) => x.id === id);
   const act = e.target.dataset.act;
   if (act === 'status') { await patchAnnotation(id, { status: a.status === 'open' ? 'resolved' : 'open' }); return; }
-  if (act === 'edit') { pending = { editId: id }; openSheet(`Edit note #${id}`, a.body); return; }
+  if (act === 'edit') { pending = { editId: id }; openSheet(`Edit note #${id}`, a.body, a.images || []); return; }
   if (act === 'delete') {
     if (!confirm(`Delete note #${id}?`)) return;
     await fetch(`/api/annotations/${id}`, { method: 'DELETE' });
@@ -1242,7 +1503,8 @@ function renderInfo() {
   const when = new Date(f.mtime).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   $('info').innerHTML = `<b>${esc(f.name)}</b><br>
     <span class="mono">${fmt(s.x, 1)} × ${fmt(s.y, 1)} × ${fmt(s.z, 1)} mm</span><br>
-    ${(g.attributes.position.count / 3).toLocaleString()} tris · ${(f.size / 1024).toFixed(0)} KB · ${when}`;
+    ${(g.attributes.position.count / 3).toLocaleString()} tris · ${(f.size / 1024).toFixed(0)} KB · ${when}`
+    + (f.build?.note ? `<br>${esc(f.build.note)}` : '');
 }
 
 function updateLinks() {
@@ -1251,6 +1513,11 @@ function updateLinks() {
   const url = new URL(meshURL(f), location.href).href;
   $('download').href = url;
   $('download').setAttribute('download', f.name);
+  $('stepdl').hidden = !f.step;
+  if (f.step) {
+    $('stepdl').href = meshURL({ path: f.step });
+    $('stepdl').setAttribute('download', f.step.split('/').pop());
+  }
   $('bambu').href = `bambustudio://open?file=${encodeURIComponent(url)}`;
 }
 
@@ -1267,8 +1534,11 @@ function setMode(m) {
   for (const b of $('mode').children) b.classList.toggle('on', b.dataset.mode === m);
   stage.classList.toggle('pin', m === 'brush');
   stage.classList.toggle('measure', m === 'measure');
-  controls.enableRotate = true;
+  stage.classList.toggle('sketch', m === 'sketch');
+  controls.enableRotate = m !== 'sketch'; // one finger / left drag draws instead
   $('brushbar').hidden = m !== 'brush';
+  $('sketchbar').hidden = m !== 'sketch';
+  sketch.cur = null;
   if (stroke) endStroke();
   showRing(null);
   measure = [];
@@ -1276,6 +1546,10 @@ function setMode(m) {
   $('chip').hidden = true;
   if (m === 'brush') chip('<span>Drag on the part to paint · drag the background to rotate</span>');
   if (m === 'measure') chip('<span>Tap the first point</span>');
+  if (m === 'sketch') {
+    syncSketchBar();
+    if (!sketch.strokes.length) chip(`<span>Drag to draw. Lines land on ${S.section.on ? 'the section plane if you face it, otherwise on ' : ''}a plane facing you through the part, in mm. Two fingers or right-drag pan, pinch or wheel zooms, View rotates.</span>`);
+  }
 }
 
 // ── Selectors ────────────────────────────────────────────────────────────────
@@ -1311,6 +1585,7 @@ function renderSelectors() {
   for (const id of ['part', 'version', 'compare']) $(id).disabled = !S.file;
   document.body.classList.toggle('no-mesh', !S.file);
   $('placeholder').hidden = !!S.file;
+  syncParams();
   $('placeholder').innerHTML = !S.project
     ? '<p>No projects yet.</p><button data-act="new" class="primary">New project…</button>'
     : `<p><b>${esc(S.project.name)}</b> has no parts yet.</p>
@@ -1357,6 +1632,7 @@ function showNothing() {
   $('info').innerHTML = S.project ? `<b>${esc(S.project.name)}</b><br>No parts yet` : '';
   $('download').removeAttribute('href');
   $('bambu').removeAttribute('href');
+  $('stepdl').hidden = true;
   setMode('view');
   bbox = new Box3(new Vector3(-25, -25, 0), new Vector3(25, 25, 10));
   rebuildGrid();
@@ -1418,6 +1694,7 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') { setMode('view'); closeSheet(); closeUpload(); }
   if (e.key === 'b') setMode('brush');
   if (e.key === 'm') setMode('measure');
+  if (e.key === 'k') setMode('sketch');
   if (e.key === '[') setBrush(brushD - 0.5);
   if (e.key === ']') setBrush(brushD + 0.5);
   if (e.key === 'x' && isBrush()) setErase(!brushErase);
@@ -1439,6 +1716,188 @@ $('paintnote').onclick = () => {
   if (!region) { toast('Nothing painted yet'); return; }
   pending = { region };
   openSheet(`${label(activeFile())} · paint · ${region.size.map((v) => fmt(v, 1)).join('×')} mm · ~${fmt(region.area_mm2, 0)} mm² around ${fmtPt(region.centroid)}`, '');
+};
+
+// ── Parameters (parts built by a cad/ script) ────────────────────────────────
+
+// desc: the script's --describe output. base: the values the version on screen was built with
+// (its sidecar), or the script's current values for a version that has none. values: the form.
+const P = { key: '', file: '', cmp: '', desc: null, error: '', base: {}, values: {}, building: false, seq: 0 };
+
+const sameVal = (a, b) => (typeof a === 'number' && typeof b === 'number' ? Math.abs(a - b) < 1e-9 : a === b);
+const fmtVal = (v, unit) => (typeof v === 'boolean' ? (v ? 'on' : 'off') : `${v}${unit ? ' ' + unit : ''}`);
+const nextVersion = () => Math.max(0, ...(S.part?.files || []).map((f) => f.version ?? 1)) + 1;
+
+function syncParams() {
+  const pt = S.part;
+  $('params').hidden = !pt?.source;
+  if (!pt?.source) { P.key = ''; return; }
+  // re-describe when the part gains a version: the script may have changed with it
+  const key = `${S.project.name}/${pt.name}/${pt.files[pt.files.length - 1].path}`;
+  if (key !== P.key) {
+    P.key = key;
+    fetchParams();
+  } else if (S.file?.path !== P.file) {
+    resetParams();
+  } else if ((S.cmp?.path || '') !== P.cmp) {
+    P.cmp = S.cmp?.path || '';
+    renderParams(); // only the "vN: value" hints change; keep any edits
+  }
+}
+
+async function fetchParams() {
+  const seq = ++P.seq;
+  const q = new URLSearchParams({ project: S.project.name, part: S.part.name });
+  $('paramsrc').textContent = S.part.source;
+  P.error = ''; P.desc = null;
+  renderParams('Reading parameters…');
+  try {
+    const res = await fetch(`/api/params?${q}`);
+    const body = await res.text();
+    if (seq !== P.seq) return;
+    if (!res.ok) throw new Error(body.trim());
+    P.desc = JSON.parse(body);
+  } catch (err) {
+    if (seq !== P.seq) return;
+    P.error = err.message;
+  }
+  resetParams();
+}
+
+function resetParams() {
+  P.file = S.file?.path || '';
+  P.cmp = S.cmp?.path || '';
+  const built = S.file?.build?.params || {};
+  P.base = {};
+  for (const d of P.desc?.params || []) P.base[d.name] = d.name in built ? built[d.name] : d.value;
+  P.values = { ...P.base };
+  renderParams();
+}
+
+function renderParams(msg) {
+  const box = $('paramfields');
+  $('paramerror').hidden = !P.error;
+  $('paramerror').textContent = P.error;
+  if (!P.desc) {
+    box.innerHTML = msg ? `<div class="empty">${esc(msg)}</div>` : '';
+    syncParamButtons();
+    return;
+  }
+  const cmp = S.cmp?.build?.params;
+  const built = S.file?.build?.params;
+  let html = '', group = null;
+  for (const d of P.desc.params) {
+    if (d.group !== group) {
+      group = d.group;
+      if (group) html += `<div class="param-group">${esc(group)}</div>`;
+    }
+    const id = `param-${d.name}`;
+    const v = P.values[d.name];
+    let input;
+    if (d.type === 'bool') {
+      input = `<input type="checkbox" id="${id}" data-p="${esc(d.name)}"${v ? ' checked' : ''}>`;
+    } else if (d.type === 'choice') {
+      input = `<select id="${id}" data-p="${esc(d.name)}">${d.choices.map((c) => opt(c, c, c === v)).join('')}</select>`;
+    } else if (d.type === 'str') {
+      input = `<input id="${id}" data-p="${esc(d.name)}" value="${esc(String(v))}">`;
+    } else {
+      const attr = (k, x) => (x == null ? '' : ` ${k}="${x}"`);
+      input = `<input type="number" inputmode="decimal" id="${id}" data-p="${esc(d.name)}" value="${v}"`
+        + attr('min', d.min) + attr('max', d.max) + ` step="${d.step ?? 'any'}">`;
+    }
+    // hints: what the compared version used, and that the version on screen predates a default
+    const hints = [];
+    if (cmp && d.name in cmp && !sameVal(cmp[d.name], P.base[d.name])) hints.push(`${label(S.cmp)}: ${fmtVal(cmp[d.name], d.unit)}`);
+    const title = [d.help, `default ${fmtVal(d.default, d.unit)}`, d.min != null || d.max != null ? `range ${d.min ?? '…'}–${d.max ?? '…'}` : ''].filter(Boolean).join(' · ');
+    html += `<label class="param${sameVal(v, P.base[d.name]) ? '' : ' edited'}" for="${id}" title="${esc(title)}">
+      <span class="pname">${esc(d.name)}${d.help ? `<small>${esc(d.help)}</small>` : ''}</span>
+      <span class="pinput">${input}<span class="unit">${esc(d.unit || '')}</span></span>
+      ${hints.filter(Boolean).length ? `<span class="phint mono">${esc(hints.filter(Boolean).join(' · '))}</span>` : ''}
+    </label>`;
+  }
+  if (!built) html += `<div class="empty">${esc(label(S.file))} has no build record, so these are the script's current values.</div>`;
+  if (P.desc.stale_overrides?.length) html += `<div class="empty">Ignored stored values for ${esc(P.desc.stale_overrides.join(', '))} (no longer in the script).</div>`;
+  box.innerHTML = html;
+  syncParamButtons();
+}
+
+function readParam(el) {
+  const d = P.desc.params.find((x) => x.name === el.dataset.p);
+  if (d.type === 'bool') return el.checked;
+  if (d.type === 'int' || d.type === 'float') return el.value === '' ? NaN : Number(el.value);
+  return el.value;
+}
+
+function syncParamButtons() {
+  const edits = P.desc ? P.desc.params.filter((d) => !sameVal(P.values[d.name], P.base[d.name])) : [];
+  $('paramedits').textContent = edits.length ? `${edits.length} edited` : '';
+  // a value off the spinner's step grid (10.74 with step 0.05 from min 9) is fine: only range and
+  // unparseable input count, which the browser's own validity (stepMismatch) would also flag
+  const bad = (el) => el.validity.rangeUnderflow || el.validity.rangeOverflow || el.validity.badInput || el.validity.valueMissing;
+  for (const el of $('paramfields').querySelectorAll('input')) el.classList.toggle('bad', bad(el));
+  const invalid = [...$('paramfields').querySelectorAll('input')].some(bad);
+  $('paramreset').disabled = !edits.length || P.building;
+  $('parambuild').disabled = !P.desc || invalid || P.building;
+  $('parambuild').textContent = P.building ? 'Building…'
+    : edits.length ? `Build v${nextVersion()} (${edits.length} change${edits.length > 1 ? 's' : ''})`
+    : `Rebuild as v${nextVersion()}`;
+  $('parambuild').title = edits.length
+    ? edits.map((d) => `${d.name}: ${fmtVal(P.base[d.name], d.unit)} → ${fmtVal(P.values[d.name], d.unit)}`).join('\n')
+    : 'Same values: picks up changes made to the script';
+}
+
+$('paramfields').addEventListener('input', (e) => {
+  const el = e.target.closest('[data-p]');
+  if (!el) return;
+  P.values[el.dataset.p] = readParam(el);
+  el.closest('.param').classList.toggle('edited', !sameVal(P.values[el.dataset.p], P.base[el.dataset.p]));
+  syncParamButtons();
+});
+$('paramfields').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !$('parambuild').disabled) { e.preventDefault(); $('parambuild').click(); }
+});
+$('paramreset').onclick = () => resetParams();
+function setParamsCollapsed(on) {
+  $('params').classList.toggle('collapsed', on);
+  $('paramtoggle').setAttribute('aria-expanded', String(!on));
+}
+$('paramtoggle').onclick = () => {
+  const on = !$('params').classList.contains('collapsed');
+  setParamsCollapsed(on);
+  try { localStorage.setItem('stlr.paramsCollapsed', on ? '1' : ''); } catch {}
+};
+try { setParamsCollapsed(!!localStorage.getItem('stlr.paramsCollapsed')); } catch {}
+$('parambuild').onclick = async () => {
+  const from = S.file;
+  const project = S.project.name;
+  P.building = true;
+  P.error = '';
+  $('paramerror').hidden = true;
+  syncParamButtons();
+  busy(`Building ${S.part.name} v${nextVersion()}…`);
+  try {
+    const res = await fetch('/api/build', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ project, part: S.part.name, values: P.values }),
+    });
+    const body = await res.text();
+    if (!res.ok) throw new Error(body.trim());
+    const built = JSON.parse(body);
+    S.projects = await (await fetch('/api/projects')).json();
+    S.project = S.projects.find((p) => p.name === project);
+    const f = findFile(built.path);
+    P.key = ''; // re-describe: the stored values changed
+    toast(`Built ${f.name} — diffing against ${label(from)}`);
+    selectFile(f, { cmp: findFile(from.path) });
+  } catch (err) {
+    P.error = err.message;
+    renderParams();
+  } finally {
+    P.building = false;
+    busy(null);
+    syncParamButtons();
+  }
 };
 
 // ── URL hash: #p=<project>&f=<path>&c=<path>&m=<mode> ─────────────────────────
@@ -1660,6 +2119,7 @@ window.addEventListener('drop', (e) => {
   if (!draggingFiles(e)) return;
   e.preventDefault();
   stage.classList.remove('dropping');
+  if (!$('sheet').hidden) { addSheetImages([...e.dataTransfer.files]); return; } // pictures for the note
   openUpload(e.dataTransfer.files);
 });
 

@@ -806,7 +806,7 @@
               })
               (makeGoService {
                 pname = "stl-review";
-                version = "0.5.0";
+                version = "0.7.1";
                 src = ./stl-review;
                 # same pgx deps as kanban/fpv-manager
                 vendorHash = "sha256-Qs23BHgrlK0P5BREEzS5Y/2G7mL1pcSd1k3z8NUw/mM=";
@@ -819,6 +819,8 @@
                   # every ~/<project>/stl/ directory is a project
                   STLR_HOME = "/home/rxiao";
                   STLR_SHOT_DIR = "/var/lib/stl-review/shots";
+                  # parametric parts: runs ~/<project>/cad/<part>.py (build123d venv, see ~/cad/README.md)
+                  STLR_CAD_RUN = "/home/rxiao/cad/bin/cadrun";
                 };
               })
               ({ lib, ... }: {
