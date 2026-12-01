@@ -652,11 +652,28 @@
                       autosnap = true;
                       autoprune = true;
                     };
+                    # For datasets Tdarr re-encodes in place: every transcode
+                    # leaves the original pinned by any snapshot older than
+                    # it, so production's 3-month tail filled c7 (Oct 2026,
+                    # 3.1T of x264 originals held under c7/tv). Dailies only
+                    # caps that at about a week of transcodes.
+                    templates.media = {
+                      hourly = 0;
+                      daily = 7;
+                      weekly = 0;
+                      monthly = 0;
+                      yearly = 0;
+                      autosnap = true;
+                      autoprune = true;
+                    };
                     datasets = {
                       "blue2t".useTemplate = [ "production" ];
                       "blue2t".recursive = true;
                       "c7".useTemplate = [ "production" ];
                       "c7".recursive = true;
+                      # Overrides the recursive c7 entry; sanoid applies
+                      # sections in file order and [c7] sorts first.
+                      "c7/tv".useTemplate = [ "media" ];
                       "exos12".useTemplate = [ "production" ];
                       "exos12".recursive = true;
                       "exos16".useTemplate = [ "production" ];
