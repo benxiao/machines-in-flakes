@@ -573,6 +573,10 @@ const baseTmpl = `<!DOCTYPE html>
         <input type="range" class="pl-speed" id="modal-speed" value="1" min="0.7" max="1.3" step="0.01">
         <span class="pl-speed-label" id="modal-speed-label" onclick="modalSetSpeed(1, true)" title="Reset to normal speed"></span>
       </div>
+      <span id="modal-vr-wrap" style="display:none;align-items:center;gap:6px">
+        <select id="modal-vr-layout" title="Video layout in VR" style="background:var(--bg-panel);color:var(--fg);border:1px solid var(--border);border-radius:6px;padding:3px 6px;font-size:13px"></select>
+        <button class="btn btn-primary btn-sm" onclick="vrEnter()" title="Watch in the headset (WebXR)">&#129405; VR</button>
+      </span>
       <span id="modal-resume-badge" style="color:var(--fg-muted);font-size:12px;margin-left:8px"></span>
     </div>
   </div>
@@ -1192,6 +1196,7 @@ function openPreview(el, autoplay) {
   var seekBack = document.getElementById('modal-seek-back');
   var seekFwd  = document.getElementById('modal-seek-fwd');
   wrap.style.display = video.style.display = audio.style.display = pdf.style.display = txt.style.display = 'none';
+  vrHide();
   ctrl.style.display = hint.style.display = 'none';
   document.getElementById('modal-speed-wrap').style.display = 'none';
   document.getElementById('modal-pdf-controls').style.display = 'none';
@@ -1250,6 +1255,7 @@ function openPreview(el, autoplay) {
     video.volume = DEFAULT_VOL;
     video.style.display = 'block';
     ctrl.style.display = 'flex';
+    vrShowFor(path);
     setMediaSession(name, {
       play:  function(){ var p = video.play(); if (p && p.catch) p.catch(function(){}); },
       pause: function(){ video.pause(); if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused'; },
@@ -1511,5 +1517,6 @@ document.addEventListener('keydown', function(e) {
   }
 });
 </script>
+` + vrJS + `
 </body>
 </html>`
