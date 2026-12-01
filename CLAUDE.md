@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Overview
 
-This is a NixOS flake repository managing multiple machines. All machine configurations live in `flake.nix` as a single file.
+This is a NixOS flake repository managing multiple machines. All NixOS configurations live in `flake.nix` as a single file. In addition, the repo contains the source of several local Go web services that run on `athena`, two standalone MCP servers for them, and supporting scripts.
 
 ## Common Commands
 
@@ -12,58 +12,121 @@ This is a NixOS flake repository managing multiple machines. All machine configu
 # Rebuild and switch the current machine
 sudo nixos-rebuild switch --flake .#<hostname>
 
-# Build without switching (dry run)
+# Build without switching
 sudo nixos-rebuild build --flake .#<hostname>
-
-# Update flake inputs
-nix flake update
-
-# Update a specific input
-nix flake update nixpkgs
 
 # Check flake evaluation
 nix flake check
 
+# Update flake inputs (all, or e.g. `nix flake update nixpkgs`)
+nix flake update
+
 # Format nix files
 nixpkgs-fmt flake.nix
+
+# Go services (each in its own directory):
+cd filebrowser && go test ./...     # run tests (filebrowser, stl-review have tests)
+cd filebrowser && golangci-lint run # lint (golangci-lint, gopls, go-mockery are system packages); filebrowser is not lint-clean yet (~50 errcheck findings)
 ```
 
 ## Architecture
 
-Everything is in `flake.nix`. The structure uses reusable modules defined as local `let` bindings:
+`flake.nix` has two top-level parts:
 
-- **`makeSystemModule`** — base module applied to all machines (GNOME, ZFS, Docker, Tailscale, common packages, user `rxiao`)
-- **`makeStorageModule`** — ZFS boot/root/swap configuration per machine
-- **`makeServerModule`** — disables auto-suspend, enables SSH
-- **`makePython3Module`** — Python environment with optional extra packages (uses `nixpkgs-unstable`)
+1. **Flake packages** (`packages.x86_64-linux`) — the `bonsai` family (see below).
+2. **`nixosConfigurations`** — four machines, each built from `makeSystemModule { hostName, extraModules }`.
+
+Reusable modules are local `let` bindings:
+
+- **`makeSystemModule`** — base module for all machines (GNOME/GDM, ZFS, Docker, Tailscale, systemd-boot, home-manager, user `rxiao`, common packages incl. Go toolchain, timezone `Australia/Melbourne`)
+- **`makeStorageModule`** — ZFS boot/root/swap per machine (`rootPool`, `bootDevice`, `swapDevice`, `extraPools`); root is ZFS, `/boot` is vfat
+- **`makeGoService`** — factory for local Go web services backed by PostgreSQL. One call-site per service; it builds the derivation, creates the system user/group, wires up the systemd unit, and declares the postgres database + user. Params: `pname`, `version`, `src`, `vendorHash`, `listenEnvVar`, `listenPort`, `dbDsnEnvVar`, `dbName`, `extraEnv`, optional `description` and `environmentFile`.
+- **`makeServerModule`** — disables auto-suspend, enables SSH (optionally with password auth)
+- **`makePython3Module`** — Python env (python314 on `nixpkgs-unstable`) with optional extra packages
 - **`intelCpuModule` / `amdCpuModule`** — CPU-specific microcode and kernel modules
 - **`nvidiaModule`** — NVIDIA drivers with container toolkit
+- **`makeGpuClockLockModule`** — locks NVIDIA clocks to cut idle power (used on athena; Frigate's NVDEC pins the GPU at max boost)
 - **`desktopAppsModule`** — GUI apps (Chrome, VSCode, Slack, etc.)
 - **`googleSDKPackageModule`** — Google Cloud SDK with GKE auth and PubSub emulator
-- **`printerModule`** — CUPS + Avahi for network printing
-- **`checkRouterAliveModule`** — systemd service that shuts down if router is unreachable
+- **`printerModule`** — CUPS + Avahi for network printing (brother drivers)
+- **`makeRouterMonitorModule`** — systemd service that powers off if the router (192.168.30.1) is unreachable (athena only)
 
-## Machines
+### Go web services (athena)
+
+The four services below are built with `buildGoModule` and run via `makeGoService` (pgx → PostgreSQL 16, trust auth, socket `/run/postgresql`):
+
+| Service | Port | Notes |
+|---------|------|-------|
+| `fpv-manager` | 10091 | Drone inventory manager |
+| `kanban` | 10092 | Kanban board |
+| `filebrowser` | 10094 | File browser written in this repo (Torrents tab, WebXR VR player, per-track playback speed); runs as user `rxiao` so it can read user files |
+| `stl-review` | 10095 | 3D print viewer + annotation tool; runs as user `rxiao`; see `stl-review/README.md` for the API and data model |
+
+`drive-monitor` (port 10090) is separate: a dependency-free Go web server for drive health, built inline in athena's module (`buildGoModule` with `vendorHash = null`) and run as its own systemd unit, with no database.
+
+Notes:
+
+- `filebrowser/.env` (gitignored, in the repo dir) holds admin credentials and qBittorrent creds; the systemd unit picks it up via `environmentFile`.
+- `stl-review/static/` is embedded in the binary; `stl-review/jsbundle/build.sh` builds `static/vendor.js` (three.js bundle, committed so Nix builds need no network).
+- `kanban-mcp` / `fpv-manager-mcp` are standalone stdio MCP servers (mcp-go) connecting to the same postgres DBs (default DSN `host=/run/postgresql dbname=... user=... sslmode=disable`); they give Claude Code access to those services. The flake does not build or deploy them: build with `go build` in their directories (binaries are gitignored). Their deps (pgx 5.9.2 + mcp-go) differ from the web services'.
+- When Go deps change, set `vendorHash = "";` in `flake.nix` and rebuild: the build fails with `got: sha256-…`, which is the new hash. Do not use `null` for modules with dependencies (it disables vendoring and the build fails without reporting a hash); `null` is only right for dependency-free modules like `drive-monitor`. (kanban/fpv-manager/stl-review share one vendorHash because their `go.sum` files are identical; re-check if their deps diverge.)
+- The PostgreSQL server runs on athena only (dante just installs the `postgresql` package), with nightly dumps (`postgresqlBackup`) for `filebrowser`, `fpv_manager`, `kanban`, `stl_review`.
+- Sanoid takes ZFS snapshots on athena's data pools (`blue2t`, `c7`, `exos12`, `exos16`, `tm1t`); `c7/tv` uses the daily-only "media" template.
+
+### Bonsai (local LLM)
+
+`bonsai` is Qwen 3.8 27B ("Bonsai 2.5") running via PrismML's llama.cpp fork (stock llama.cpp/ollama can't load the PTQ1_0 weights). Built with `cudaPackages_12_8`, pinned fork rev `prism-b12232-f702476`.
+
+- `.#bonsai` — athena (RTX 2070 8 GB, `cudaArch = 75`); `nix run .#bonsai` chats in the terminal, `nix run .#bonsai -- serve` runs web UI + OpenAI API on `localhost:8090`
+- `.#bonsai-wotan` — wotan (RTX 3090 24 GB, `cudaArch = 86`, default ctx 262144)
+- Model auto-downloads (6 GB, sha256-verified) to `$HOME/models/bonsai`. Runtime env: `BONSAI_CTX`, `BONSAI_DIR`, `BONSAI_HOST`, `BONSAI_VRAM_MARGIN`; extra arguments go to llama.cpp (e.g. `bonsai serve -np 2`)
+- `bonsai serve` runs one slot (`-np 1`) at `reasoning_effort` `medium`, set by the server; llama-server ignores the effort Claude Code sends, so `/effort` has no effect
+- Going past the 262144 training context needs YaRN (`--rope-scaling yarn --rope-scale N --yarn-orig-ctx 262144`); a larger `-c` alone is capped by the server
+- `.#bonsai-code` — runs `claude` against the local model server (`localhost:8090`), with a separate `CLAUDE_CONFIG_DIR=$HOME/.claude-local` (requires `bonsai serve` running). It:
+  - reads the server's context size from `/props` and passes it as `CLAUDE_CODE_MAX_CONTEXT_TOKENS` (Claude Code otherwise assumes 1M for an unknown model)
+  - sets the reply limit to 32768 on windows of 131072 or more, 8192 otherwise (`CLAUDE_CODE_MAX_OUTPUT_TOKENS` overrides)
+  - starts in `bypassPermissions` mode
+  - disallows `Agent`, `Workflow`, `SendMessage`, `ListAgents`: with one slot, an agent pushes the main conversation out of the cache and the whole history is reprocessed
+
+### Machines
 
 | Hostname | Hardware | Notes |
 |----------|----------|-------|
-| `apollo` | Lenovo ThinkPad T490 (Intel) | Laptop with desktop apps |
-| `athena` | AMD Ryzen 7 3700X | Home server, NVIDIA, VSCode Server, extra ZFS pools |
-| `wotan` | Intel i5-13500 | Desktop with NVIDIA |
-| `dante` | AMD Ryzen 3950X | Desktop with NVIDIA, Steam, Temporal, PostgreSQL |
+| `apollo` | Lenovo ThinkPad T490 (Intel) | Laptop with desktop apps, printer, Python env |
+| `athena` | AMD Ryzen 7 3700X | Headless home server (no X/GNOME): Go web services + PostgreSQL + sanoid, NVIDIA (clock-locked), VSCode Server, bonsai, extra ZFS pools (blue2t, c7, exos12, exos16, tm1t), drive-monitor + smartd |
+| `wotan` | Intel i5-13500 | Desktop with NVIDIA, Flatpak/Flathub, bonsai-wotan, opencode |
+| `dante` | AMD Ryzen 3950X | Desktop with NVIDIA, Steam, Temporal, PostgreSQL, extra pools (dante, tank) |
 
-## nixpkgs Channels
+All `hostId` values are the placeholder `"00000000"`, and the running hosts use it. ZFS pools record the hostid, so leave it unless deliberately migrating a host's pools.
 
-- `nixpkgs` → `nixos-25.11` (stable, default)
-- `nixpkgs-legacy` → `nixos-25.05`
-- `nixpkgs-unstable` → `nixpkgs-unstable` (used for Python env and some packages like `ffmpeg-full`, `claude-code`)
-- `nixpkgs-master` → `master` (used for `helix`)
+## nixpkgs Inputs
+
+- `nixpkgs` → `nixos-26.05` (stable, default)
+- `nixpkgs-unstable` → `nixos-unstable-small` (Python env, `ffmpeg-full`, `markitdown`, `bubblewrap`, bonsai build, opencode)
+- `nixpkgs-master` → `master` (helix, claude-code)
+- `home-manager` → `release-26.05` (follows `nixpkgs`)
+- `nixos-hardware` → `master` (e.g. ThinkPad T490 module)
+- `vscode-server` → `msteen/nixos-vscode-server`
+
+Note: the `unstable` import carries an overlay that disables the `pandas-stubs` check phase on python314 (its test suite fails on Python 3.14 in nixos-unstable-small).
 
 ## Key Conventions
 
 - `nixpkgs.config.allowUnfree = true` is set globally
-- Docker uses ZFS storage driver; service waits for ZFS import
+- Docker uses ZFS storage driver; service waits for ZFS import (`wants`/`after = zfs-zed.service`)
 - All machines use ZFS root with systemd-boot (EFI)
 - Default editor: `helix` (`hx`)
 - `networking.firewall.enable = false` on all machines
 - `system.stateVersion = "25.05"`
+- Nix builds run at idle CPU/IO priority on all machines
+- Commit messages are prefixed by component: `flake:`, `filebrowser:`, `stl-review:`, etc.
+
+## Other Files
+
+- `stl-review/README.md` — full API/data-model docs for the stl-review service
+- `filebrowser/verify/verify.mjs` — Playwright smoke-verification script for filebrowser (`FB_USER`/`FB_PASS`/`FB_BASE` env; `npm install` in `filebrowser/verify` first)
+- `python_templates/` — dev-shell templates for ad-hoc Python envs (not used by the machines)
+- `gdk/shell.nix` — shell with Google Cloud SDK + GKE auth plugin
+- `helix/` — helix config (config.toml, languages.toml)
+- `bonsai-chat-template.jinja` — chat template for the bonsai model (used by `bonsai serve`; accepts system messages after the first)
+- `.sops.yaml` — sops/age creation rule for wotan secrets (`secrets/wotan/*.yaml`); groundwork only: there is no `secrets/` directory and no sops-nix input yet

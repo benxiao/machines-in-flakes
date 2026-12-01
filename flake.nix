@@ -782,7 +782,7 @@
                 pname = "kanban";
                 version = "0.1.0";
                 src = ./kanban;
-                # NOTE: this hash matches fpv-manager's — verify with vendorHash = null if kanban deps changed
+                # NOTE: this hash matches fpv-manager's (identical go.sum); if kanban deps change, set vendorHash = "" and copy the "got:" hash
                 vendorHash = "sha256-Qs23BHgrlK0P5BREEzS5Y/2G7mL1pcSd1k3z8NUw/mM=";
                 description = "Kanban Board";
                 listenEnvVar = "KANBAN_LISTEN";
