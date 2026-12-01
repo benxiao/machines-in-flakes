@@ -1,6 +1,7 @@
 package main
 
 import (
+	"strings"
 	"testing"
 	"time"
 )
@@ -92,5 +93,34 @@ func TestSortEntriesOpenedDefault(t *testing.T) {
 	}
 	if files[0].Filename != "a.mp4" || files[1].Filename != "z.mp4" {
 		t.Errorf("files order = [%s, %s], want [a.mp4, z.mp4]", files[0].Filename, files[1].Filename)
+	}
+}
+
+func TestMergeEntriesDateInterleaves(t *testing.T) {
+	at := func(h int) time.Time { return time.Date(2026, 1, 1, h, 0, 0, 0, time.UTC) }
+	subdirs := []SubdirRow{{Name: "d-new", ModTime: at(9)}, {Name: "d-old", ModTime: at(2)}}
+	files := []FileRow{{Filename: "f-newest", ModTime: at(10)}, {Filename: "f-mid", ModTime: at(5)}, {Filename: "f-oldest", ModTime: at(1)}}
+	name := func(e Entry) string {
+		if e.Dir != nil {
+			return e.Dir.Name
+		}
+		return e.File.Filename
+	}
+	got := []string{}
+	for _, e := range mergeEntries(subdirs, files, "date") {
+		got = append(got, name(e))
+	}
+	want := []string{"f-newest", "d-new", "f-mid", "d-old", "f-oldest"}
+	if strings.Join(got, ",") != strings.Join(want, ",") {
+		t.Errorf("date order = %v, want %v", got, want)
+	}
+
+	got = got[:0]
+	for _, e := range mergeEntries(subdirs, files, "name") {
+		got = append(got, name(e))
+	}
+	want = []string{"d-new", "d-old", "f-newest", "f-mid", "f-oldest"}
+	if strings.Join(got, ",") != strings.Join(want, ",") {
+		t.Errorf("name order = %v, want folders grouped first: %v", got, want)
 	}
 }

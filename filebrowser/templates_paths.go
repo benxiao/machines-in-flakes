@@ -201,7 +201,14 @@ const settingsTmpl = `{{define "content"}}
              onchange="savePlaybackSettings()">
       <input type="hidden" id="vol-val" value="1.0">
     </div>
-    <p class="muted" style="font-size:12px;margin:10px 0 0">Settings are stored locally in your browser.</p>
+    <p class="muted" style="font-size:12px;margin:10px 0 0">Volume is stored locally in your browser.</p>
+    <div class="form-group" style="margin-top:18px">
+      <label for="audio-resume-min">Resume audio longer than (minutes) <span class="muted" style="font-weight:normal">— shorter tracks start from the beginning; 0 = always resume</span></label>
+      <input type="number" id="audio-resume-min" min="0" step="any" style="max-width:120px"
+             value="{{.AudioResumeMin}}" placeholder="{{.AudioResumeDefaultMin}}"
+             onchange="saveAudioResume(this)">
+    </div>
+    <p class="muted" style="font-size:12px;margin:4px 0 0">Saved to your account. Leave empty for the default ({{.AudioResumeDefaultMin}} min).</p>
   </div>
 </div>
 <script>
@@ -285,6 +292,16 @@ function saveLosslessSettings() {
   } catch(e) {}
   document.getElementById('lossless-kbps-row').style.display = enabled ? '' : 'none';
   showSavedToast();
+}
+function saveAudioResume(el) {
+  var v = el.value.trim();
+  var minutes = v === '' ? null : parseFloat(v);
+  if (minutes !== null && (isNaN(minutes) || minutes < 0)) { el.reportValidity(); return; }
+  fetch('/settings/audio-resume', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({minutes: minutes})
+  }).then(function(r) { if (r.ok) showSavedToast(); else alert('Could not save: ' + r.status); });
 }
 function savePlaybackSettings() {
   var enableTranscode = document.getElementById('cb-force-original').checked;

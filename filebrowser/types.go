@@ -16,6 +16,7 @@ type BrowsePage struct {
 	DirName       string
 	Breadcrumbs   []Breadcrumb
 	Subdirs       []SubdirRow
+	Entries       []Entry // Subdirs and Files in display order (see mergeEntries)
 	Files         []FileRow
 	Playlists     []PlaylistRow
 	PlaylistsJSON template.JS
@@ -36,6 +37,7 @@ type PlaylistItem struct {
 	Name       string
 	FileType   string
 	WatchCount int64
+	Speed      float64 // remembered playback speed; 0 = normal (1x)
 }
 
 type FavoriteItem struct {
@@ -94,6 +96,12 @@ type SubdirRow struct {
 	LastOpenedAt string    // pre-formatted LastOpened, or "Never"
 }
 
+// Entry is one row of a directory listing: exactly one of Dir or File is set.
+type Entry struct {
+	Dir  *SubdirRow
+	File *FileRow
+}
+
 type FileRow struct {
 	AbsPath      string
 	Filename     string
@@ -107,6 +115,7 @@ type FileRow struct {
 	LastOpened   time.Time // zero if never opened by this user
 	LastOpenedAt string    // pre-formatted LastOpened, or "Never"
 	AlbumArt     string    // for archives: virtual path of a cover image inside the zip/rar, empty if none
+	Favorite     bool      // audio file in this user's favorites
 }
 
 type GrantedUserRow struct {
@@ -211,6 +220,10 @@ type SettingsPage struct {
 	IsAdmin   bool
 	Paths     []PathRow
 	PathError string
+	// Audio resume threshold in minutes: the user's own value ("" = not set,
+	// using the default) and the server default shown as the placeholder.
+	AudioResumeMin        string
+	AudioResumeDefaultMin string
 }
 
 type LoginPage struct {

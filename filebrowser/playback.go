@@ -4,14 +4,172 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"math"
 	"net/http"
 	"path/filepath"
+	"strconv"
 	"strings"
 )
+
+// defaultAudioResumeMinSec: 15 min — above any normal song, below a typical
+// audiobook chapter. Long classical movements may land either side; tune via
+// FB_AUDIO_RESUME_MIN_SEC (0 = resume every audio track, the old behaviour).
+const defaultAudioResumeMinSec = 15 * 60
+
+func parseAudioResumeMinSec(v string) float64 {
+	if v == "" {
+		return defaultAudioResumeMinSec
+	}
+	n, err := strconv.ParseFloat(v, 64)
+	if err != nil || n < 0 {
+		return defaultAudioResumeMinSec
+	}
+	return n
+}
+
+// audioResumeMinSecFor: the user's own threshold from Settings, else the
+// server default.
+func (a *App) audioResumeMinSecFor(ctx context.Context, userID int64) float64 {
+	var v *float64
+	if a.db.QueryRow(ctx, `SELECT audio_resume_min_sec FROM users WHERE id = $1`, userID).Scan(&v) != nil || v == nil {
+		return a.audioResumeMinSec
+	}
+	return *v
+}
+
+// handleSaveAudioResume stores the threshold from the Settings page.
+// {"minutes": null} clears it back to the server default.
+func (a *App) handleSaveAudioResume(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Minutes *float64 `json:"minutes"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || (req.Minutes != nil && *req.Minutes < 0) {
+		http.Error(w, "bad request", http.StatusBadRequest)
+		return
+	}
+	var sec *float64
+	if req.Minutes != nil {
+		v := *req.Minutes * 60
+		sec = &v
+	}
+	if _, err := a.db.Exec(r.Context(), `UPDATE users SET audio_resume_min_sec = $2 WHERE id = $1`, uid(r), sec); err != nil {
+		httpErr(w, err, 500)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// fmtMinutes renders seconds as minutes for the Settings input, without a
+// trailing ".0" (900 → "15", 90 → "1.5").
+func fmtMinutes(sec float64) string {
+	return strconv.FormatFloat(sec/60, 'f', -1, 64)
+}
+
+// Accepted per-track speed range. Wider than the UI slider (0.7–1.3) so a
+// future range change doesn't need a server change, but rejects nonsense.
+const minTrackSpeed, maxTrackSpeed = 0.25, 4.0
+
+// normTrackSpeed: the value to store for a requested speed — nil (forget it)
+// for normal speed, ok=false for out-of-range input.
+func normTrackSpeed(v float64) (stored *float64, ok bool) {
+	if v < minTrackSpeed || v > maxTrackSpeed {
+		return nil, false
+	}
+	if math.Abs(v-1) < 0.005 {
+		return nil, true
+	}
+	return &v, true
+}
+
+// handleSaveTrackSpeed remembers a track's playback speed (speed 1 forgets it).
+// Upserts so a track that's never had a position saved can still get one.
+func (a *App) handleSaveTrackSpeed(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Path  string  `json:"path"`
+		Speed float64 `json:"speed"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "bad request", http.StatusBadRequest)
+		return
+	}
+	absPath := filepath.Clean(req.Path)
+	if !a.isAllowedPath(r, absPath) {
+		http.Error(w, "Forbidden", http.StatusForbidden)
+		return
+	}
+	speed, ok := normTrackSpeed(req.Speed)
+	if !ok {
+		http.Error(w, "bad request", http.StatusBadRequest)
+		return
+	}
+	var err error
+	if speed == nil {
+		// Don't create a row just to record "normal".
+		_, err = a.db.Exec(r.Context(), `UPDATE video_positions SET speed = NULL WHERE user_id = $1 AND path = $2`, uid(r), absPath)
+	} else {
+		// updated_at deliberately untouched: Recent orders by it, and changing
+		// speed isn't playing.
+		_, err = a.db.Exec(r.Context(), `
+			INSERT INTO video_positions (user_id, path, speed) VALUES ($1, $2, $3)
+			ON CONFLICT (user_id, path) DO UPDATE SET speed = EXCLUDED.speed
+		`, uid(r), absPath, *speed)
+	}
+	if err != nil {
+		httpErr(w, err, 500)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// fillTrackSpeeds sets Speed on each item from the user's remembered speeds,
+// so the player knows a track's speed before it starts (the gapless engine
+// fetches the next track, already time-stretched, ahead of the boundary).
+func (a *App) fillTrackSpeeds(ctx context.Context, userID int64, items []PlaylistItem) {
+	if len(items) == 0 {
+		return
+	}
+	paths := make([]string, len(items))
+	for i, it := range items {
+		paths[i] = it.Path
+	}
+	rows, err := a.db.Query(ctx, `
+		SELECT path, speed FROM video_positions
+		WHERE user_id = $1 AND speed IS NOT NULL AND path = ANY($2)
+	`, userID, paths)
+	if err != nil {
+		return
+	}
+	defer rows.Close()
+	speeds := map[string]float64{}
+	for rows.Next() {
+		var p string
+		var s float64
+		if rows.Scan(&p, &s) == nil {
+			speeds[p] = s
+		}
+	}
+	for i := range items {
+		items[i].Speed = speeds[items[i].Path]
+	}
+}
+
+// skipAudioResume: a short audio track shouldn't remember where it stopped.
+// durationSec <= 0 means the client doesn't know the length yet (e.g. still
+// buffering), in which case the position is kept as before.
+func skipAudioResume(absPath string, durationSec, minSec float64) bool {
+	return minSec > 0 && durationSec > 0 && durationSec < minSec &&
+		classifyExt(filepath.Ext(absPath)) == "audio"
+}
 
 type videoPositionResp struct {
 	Position   float64 `json:"position"`
 	WatchCount int64   `json:"watch_count"`
+	// Audio only: tracks shorter than this don't resume. The client checks
+	// it once the duration is known, so resume points saved before the
+	// threshold existed are ignored too.
+	ResumeMinSec float64 `json:"resume_min_sec,omitempty"`
+	// Remembered playback speed; 0/omitted = normal (1x).
+	Speed float64 `json:"speed,omitempty"`
 }
 
 type videoPositionReq struct {
@@ -19,6 +177,7 @@ type videoPositionReq struct {
 	Position  float64 `json:"position"`
 	Completed bool    `json:"completed"`
 	DeltaSec  int     `json:"delta_sec"`
+	Duration  float64 `json:"duration"` // seconds; 0 = unknown
 }
 
 func (a *App) handleGetVideoPosition(w http.ResponseWriter, r *http.Request) {
@@ -33,11 +192,18 @@ func (a *App) handleGetVideoPosition(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var resp videoPositionResp
+	var speed *float64
 	err := a.db.QueryRow(r.Context(),
-		`SELECT position_sec, watch_count FROM video_positions WHERE user_id = $1 AND path = $2`, uid(r), absPath,
-	).Scan(&resp.Position, &resp.WatchCount)
+		`SELECT position_sec, watch_count, speed FROM video_positions WHERE user_id = $1 AND path = $2`, uid(r), absPath,
+	).Scan(&resp.Position, &resp.WatchCount, &speed)
+	if err == nil && speed != nil {
+		resp.Speed = *speed
+	}
 	if err != nil {
 		resp = videoPositionResp{}
+	}
+	if classifyExt(filepath.Ext(absPath)) == "audio" {
+		resp.ResumeMinSec = a.audioResumeMinSecFor(r.Context(), uid(r))
 	}
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(resp)
@@ -194,6 +360,11 @@ func (a *App) handleSaveVideoPosition(w http.ResponseWriter, r *http.Request) {
 	mediaType := "video"
 	if classifyExt(filepath.Ext(absPath)) == "audio" {
 		mediaType = "audio"
+	}
+	if mediaType == "audio" && skipAudioResume(absPath, req.Duration, a.audioResumeMinSecFor(r.Context(), uid(r))) {
+		// Still upserted (not skipped) so updated_at and play-time stats
+		// carry on; position 0 just keeps it out of "Continue".
+		req.Position = 0
 	}
 	var err error
 	if req.Completed {

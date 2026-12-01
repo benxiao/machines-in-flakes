@@ -59,7 +59,8 @@ const browseTmpl = `{{define "content"}}
       <th>Plays</th>
     </tr></thead>
     <tbody>
-    {{range .Subdirs}}
+    {{range .Entries}}
+    {{with .Dir}}
     <tr class="dir-row" data-dir="{{.AbsPath}}" onclick="browseDir(this)">
       <td onclick="event.stopPropagation()"><input type="checkbox" class="row-check" value="{{.AbsPath}}" data-type="dir" onchange="updateSelBar()" onclick="event.stopPropagation()" style="cursor:pointer"></td>
       <td>
@@ -71,7 +72,7 @@ const browseTmpl = `{{define "content"}}
       <td></td>
     </tr>
     {{end}}
-    {{range .Files}}
+    {{with .File}}
     {{if eq .FileType "archive"}}
     <tr class="dir-row" data-dir="{{.AbsPath}}" onclick="browseDir(this)">
       <td onclick="event.stopPropagation()"><input type="checkbox" class="row-check" value="{{.AbsPath}}" data-type="other" data-ext="{{.Extension}}" onchange="updateSelBar()" onclick="event.stopPropagation()" style="cursor:pointer"></td>
@@ -95,7 +96,7 @@ const browseTmpl = `{{define "content"}}
     {{else}}
     <tr class="file-row" data-path="{{.AbsPath}}" data-name="{{.Filename}}" data-type="{{.FileType}}" onclick="openPreview(this, true)">
       <td><input type="checkbox" class="row-check" value="{{.AbsPath}}" data-type="{{.FileType}}" data-ext="{{.Extension}}" onchange="updateSelBar()" onclick="event.stopPropagation()" style="cursor:pointer"></td>
-      <td>{{.Filename}}</td>
+      <td>{{if eq .FileType "audio"}}<span class="fav-star" title="In favorites"{{if not .Favorite}} hidden{{end}}>&#9733;</span>{{end}}{{.Filename}}</td>
       <td><span class="badge badge-{{.FileType}}">{{upper .FileType}}</span></td>
       <td class="muted">{{.Size}}</td>
       <td class="muted">{{if eq $.SortBy "opened"}}{{.LastOpenedAt}}{{else}}{{.ModifiedAt}}{{end}}</td>
@@ -103,12 +104,14 @@ const browseTmpl = `{{define "content"}}
     </tr>
     {{end}}
     {{end}}
+    {{end}}
     </tbody>
     </table>
     </div>
     </div>
     <div id="view-grid" class="view-grid" style="display:none">
-    {{range .Subdirs}}
+    {{range .Entries}}
+    {{with .Dir}}
     <div class="grid-card" data-dir="{{.AbsPath}}" onclick="gridDirClick(event,this)">
       <input class="grid-chk row-check" type="checkbox" value="{{.AbsPath}}" data-type="dir" onchange="gridCheck(event,this)" onclick="event.stopPropagation()" style="cursor:pointer;width:14px;height:14px">
       {{if .AlbumArt}}
@@ -128,7 +131,7 @@ const browseTmpl = `{{define "content"}}
       <div class="grid-name">{{.Name}}</div>
     </div>
     {{end}}
-    {{range .Files}}
+    {{with .File}}
     {{if eq .FileType "photo"}}
     <div class="grid-card" data-path="{{.AbsPath}}" data-name="{{.Filename}}" data-type="photo" onclick="gridClick(event,this)">
       <input class="grid-chk row-check" type="checkbox" value="{{.AbsPath}}" data-type="photo" data-ext="{{.Extension}}" onchange="gridCheck(event,this)" onclick="event.stopPropagation()" style="cursor:pointer;width:14px;height:14px">
@@ -169,7 +172,7 @@ const browseTmpl = `{{define "content"}}
       {{else}}
       <div class="grid-icon"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="#bc60ff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></div>
       {{end}}
-      <div class="grid-name">{{.Filename}}</div>
+      <div class="grid-name"><span class="fav-star" title="In favorites"{{if not .Favorite}} hidden{{end}}>&#9733;</span>{{.Filename}}</div>
     </div>
     {{else if eq .FileType "pdf"}}
     <div class="grid-card" data-path="{{.AbsPath}}" data-name="{{.Filename}}" data-type="pdf" onclick="gridClick(event,this)">
@@ -210,6 +213,7 @@ const browseTmpl = `{{define "content"}}
         <div class="grid-name">{{.Filename}}</div>
       </a>
     </div>
+    {{end}}
     {{end}}
     {{end}}
     </div>
@@ -790,26 +794,14 @@ function favoriteSelected() {
       return fetch('/favorites/toggle', {method: 'POST', headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({path: c.value, is_folder: c.dataset.type === 'dir'})});
     })).then(function(){
+      todo.forEach(function(c){
+        if (c.dataset.type !== 'audio') return;
+        document.querySelectorAll('[data-path="' + CSS.escape(c.value) + '"] .fav-star').forEach(function(s){ s.hidden = false; });
+      });
       if (ok) { ok.style.display = ''; ok.textContent = todo.length + (todo.length === 1 ? ' item' : ' items') + ' added to favorites'; }
     }).catch(function(){});
   }).catch(function(){});
 }
-// Apply saved sort preference if URL has no sort param. 'opened' is the
-// server's default (an omitted/empty sort param already means "opened"), so
-// only a saved 'date' or 'name' preference needs to force it into the URL.
-(function() {
-  try {
-    var urlSort = new URLSearchParams(window.location.search).get('sort');
-    if (urlSort === null) {
-      var saved = _getStoredSort();
-      if (saved === 'date' || saved === 'name') {
-        var p = new URLSearchParams(window.location.search);
-        p.set('sort', saved);
-        window.location.replace('/browse?' + p.toString());
-      }
-    }
-  } catch(e) {}
-})();
 // Deep link from search results: ?open=<path> opens that file's preview
 // (playing, for video) once the folder listing it belongs to has rendered.
 // openPreview() itself is defined in baseTmpl's script, which comes AFTER

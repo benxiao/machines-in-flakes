@@ -90,3 +90,29 @@ func containsArg(args []string, flag string) bool {
 	}
 	return false
 }
+
+func TestStretchFilter(t *testing.T) {
+	if got, want := stretchFilter(0.8, false), "rubberband=tempo=0.8000"; got != want {
+		t.Errorf("R2: got %q, want %q", got, want)
+	}
+	if got, want := stretchFilter(0.8, true), "rubberband=tempo=0.8000:channels=536870912"; got != want {
+		t.Errorf("R3: got %q, want %q", got, want)
+	}
+}
+
+func TestParseAudioProbe(t *testing.T) {
+	for _, c := range []struct {
+		name, out, codec string
+		dur              float64
+	}{
+		{"codec and duration", "codec_name=flac\nduration=571.600000\n", "flac", 571.6},
+		{"unknown duration", "codec_name=aac\nduration=N/A\n", "aac", 0},
+		{"no audio stream", "duration=12.5\n", "", 12.5},
+		{"empty", "", "", 0},
+	} {
+		codec, dur := parseAudioProbe(c.out)
+		if codec != c.codec || dur != c.dur {
+			t.Errorf("%s: parseAudioProbe = %q, %v; want %q, %v", c.name, codec, dur, c.codec, c.dur)
+		}
+	}
+}

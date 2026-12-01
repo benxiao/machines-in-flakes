@@ -172,16 +172,25 @@ function plMseOk() {
   var lt = true; try { lt = localStorage.getItem('fb_lossless_transcode_enabled') !== '0'; } catch(e) {}
   return _PL_MSE && lt;
 }
+// A track's remembered speed (filled server-side into PLAYLIST_ITEMS; 0/absent = 1x).
+function plSpeedFor(item) {
+  var s = item && item.Speed;
+  return (s && isFinite(s)) ? s : 1;
+}
 // Server-side time-stretch: on the MSE path, non-1x speed is done by ffmpeg
 // (rubberband) instead of the browser's real-time WSOLA stretcher, which
-// warbles on sustained tones.
-function plServerStretch() {
-  return plMseOk() && Math.abs(DEFAULT_SPEED - 1) >= 0.01;
+// warbles on sustained tones. Per track: each track's stream is fetched at
+// its own speed, so a gapless queue can mix speeds. Returns the stretch the
+// track's stream is (or would be) encoded at, 1 = none.
+function plStretchFor(item) {
+  var s = plSpeedFor(item);
+  return (plMseOk() && Math.abs(s - 1) >= 0.01) ? s : 1;
 }
-// The rate the <audio> element itself should run at: 1 when the current MSE
-// stream is already tempo-stretched server-side, the user speed otherwise.
+// The rate the <audio> element itself should run at: 1 on the MSE path (any
+// non-1x speed is already in the server-stretched stream), the track speed
+// otherwise.
 function _plElementRate() {
-  return (_mse && _mse.speed && _mse.speed !== 1) ? 1 : DEFAULT_SPEED;
+  return _mse ? 1 : DEFAULT_SPEED;
 }
 var _plPreload = {path: null, blobUrl: null, blob: null, ctrl: null};
 var _plPreloadSkip = {};
@@ -191,7 +200,8 @@ function plAudioUrl(item) {
   var _kbps = '256'; try { _kbps = localStorage.getItem('fb_lossless_audio_kbps') || '256'; } catch(e) {}
   var tUrl = '/transcode/stream?path=' + encodeURIComponent(item.Path) + '&audio_kbps=' + _kbps;
   if (plMseOk()) {
-    if (plServerStretch()) tUrl += '&speed=' + DEFAULT_SPEED;
+    var sp = plStretchFor(item);
+    if (sp !== 1) tUrl += '&speed=' + sp;
     return tUrl;
   }
   var _losslessP = {'.flac':1,'.wav':1,'.aiff':1,'.alac':1,'.ape':1};
@@ -199,6 +209,8 @@ function plAudioUrl(item) {
   if (MOBILE && !!_losslessP[_extP] && _ltEnabled) return tUrl;
   return '/file?path=' + encodeURIComponent(item.Path);
 }
+// Source track length reported by /transcode/stream, 0 if not reported.
+function plSrcDur(r) { return parseFloat(r.headers.get('X-Source-Duration')) || 0; }
 function plStartPreload(idx, attempt) {
   if (!PLAYLIST_ITEMS || !PLAYLIST_ITEMS.length) return;
   idx = ((idx % PLAYLIST_ITEMS.length) + PLAYLIST_ITEMS.length) % PLAYLIST_ITEMS.length;
@@ -211,10 +223,12 @@ function plStartPreload(idx, attempt) {
   if (_plPreload.blobUrl) URL.revokeObjectURL(_plPreload.blobUrl);
   plLog('preload start idx=' + idx);
   var ctrl = new AbortController();
+  var srcDur = 0;
   _plPreload = {path: url, blobUrl: null, blob: null, ctrl: ctrl};
   fetch(url, {signal: ctrl.signal})
     .then(function(r) {
       if (!r.ok) throw new Error('http ' + r.status);
+      srcDur = plSrcDur(r);
       var len = parseInt(r.headers.get('Content-Length') || '0', 10);
       if (len > 50 * 1024 * 1024) { _plPreloadSkip[url] = true; return null; }
       return r.blob();
@@ -223,6 +237,7 @@ function plStartPreload(idx, attempt) {
       if (_plPreload.ctrl !== ctrl) return;
       if (!blob) { _plPreload = {path: null, blobUrl: null, blob: null, ctrl: null}; ctrl.abort(); return; }
       _plPreload.blob = blob;
+      _plPreload.srcDur = srcDur;
       _plPreload.blobUrl = URL.createObjectURL(blob);
       _plPreload.ctrl = null;
       plLog('preload ready idx=' + idx + ' bytes=' + blob.size);
@@ -289,15 +304,17 @@ function _mseInfo() {
   return s;
 }
 // Delivers a track's AAC bytes incrementally: onData(Uint8Array) per chunk
-// as it arrives off the wire, onEnd(ok, totalBytes) exactly once. The server
+// as it arrives off the wire, onEnd(ok, totalBytes) exactly once, and
+// onSrcDur(seconds) before the first chunk. The server
 // streams ffmpeg's output progressively, so reading the body as a stream
 // (instead of buffering the whole response) means the first seconds of audio
 // are appendable well under a second in — track starts and speed changes no
 // longer wait out the full encode of a 10+ minute movement.
-function plMseFetch(st, url, tag, onData, onEnd) {
+function plMseFetch(st, url, tag, onSrcDur, onData, onEnd) {
   function take() {
     plLog('mse fetch preload-hit ' + tag);
     var blob = _plPreload.blob, bu = _plPreload.blobUrl;
+    onSrcDur(_plPreload.srcDur || 0);
     _plPreload = {path: null, blobUrl: null, blob: null, ctrl: null};
     if (bu) { try { URL.revokeObjectURL(bu); } catch(e) {} }
     blob.arrayBuffer().then(
@@ -312,6 +329,7 @@ function plMseFetch(st, url, tag, onData, onEnd) {
     fetch(url, ctrl ? {signal: ctrl.signal} : undefined)
       .then(function(r) {
         if (!r.ok) throw new Error('http ' + r.status);
+        onSrcDur(plSrcDur(r));
         if (!r.body || !r.body.getReader) return r.arrayBuffer().then(function(buf) {
           got = buf.byteLength; onData(new Uint8Array(buf));
         });
@@ -411,7 +429,10 @@ function plMseAppendTrack(st, idx, onBuffered, ssReal) {
   // remainder, so speed changes / resumes mid-track don't wait for a
   // full-track re-encode. The skipped part is simply not in the buffer.
   if (ssReal > 0) url += '&ss=' + ssReal.toFixed(3);
-  var bound = {idx: idx, start: -1, dur: 0, off: ssReal || 0};
+  // sp: the stretch this track's bytes are encoded at (see plTrackPos).
+  // dur: buffered length, known only once fully appended. srcDur: the whole
+  // track's source length from the server, known as soon as the fetch answers.
+  var bound = {idx: idx, start: -1, dur: 0, srcDur: 0, off: ssReal || 0, sp: plStretchFor(item)};
   // 384KB ≈ 12s of 256k AAC per append: small enough that a phone with a
   // ~2MB SourceBuffer quota can still make append progress from the space
   // a routine eviction frees (1.5MB chunks required more free space than
@@ -440,7 +461,7 @@ function plMseAppendTrack(st, idx, onBuffered, ssReal) {
     }
     _msePump(st);
   }
-  plMseFetch(st, url, 'idx=' + idx, function(chunk) {
+  plMseFetch(st, url, 'idx=' + idx, function(d) { bound.srcDur = d; }, function(chunk) {
     if (_mse !== st) return;
     pending.push(chunk);
     pendingBytes += chunk.byteLength;
@@ -478,10 +499,11 @@ function plTrackPos() {
   // first b.off source-seconds aren't in the buffer at all. With speed=1 and
   // off=0 this is exactly the old element-time arithmetic, so position
   // saving, stats, seek and display all keep source-seconds semantics.
-  var sp = st.speed || 1, off = b.off || 0;
-  // dur 0 = still appending, real duration unknown — callers fall back to
-  // the element's own duration rather than treating "off" as the length.
-  return {idx: b.idx, pos: Math.max(0, cur - b.start) * sp + off, dur: b.dur ? b.dur * sp + off : 0, start: b.start, off: off, sp: sp};
+  var sp = b.sp || 1, off = b.off || 0;
+  // While still appending, the length is the server-reported one (0 if it
+  // sent none = unknown). Never the element's duration: that describes the
+  // whole multi-track stream, not this track.
+  return {idx: b.idx, pos: Math.max(0, cur - b.start) * sp + off, dur: b.dur ? b.dur * sp + off : b.srcDur, partial: !b.dur, start: b.start, off: off, sp: sp};
 }
 // Records a play into video_positions (what Recent reads from) regardless of
 // which of the three queue engines is playing — folder-play/favorites never
@@ -494,31 +516,38 @@ function plRecordPosition(completed) {
   if (!item) return;
   var media = getPlMedia();
   var pos = media ? media.currentTime : 0;
+  var dur = media && isFinite(media.duration) ? media.duration : 0;
   var tp = plTrackPos();
-  if (tp) pos = tp.pos;
+  // MSE engine: the element's duration spans the whole buffer, so use the
+  // track's own (0 = unknown, server keeps position).
+  if (tp) { pos = tp.pos; dur = tp.dur; }
   fetch('/video/position', {
     method: 'POST',
     headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({path: item.Path, position: completed ? 0 : pos, completed: !!completed, delta_sec: 0})
+    body: JSON.stringify({path: item.Path, position: completed ? 0 : pos, completed: !!completed, delta_sec: 0, duration: dur})
   });
 }
 // Seek the active audio element to a target position given in real
 // source-seconds (what plTrackPos() returns, and what bookmarks store) —
-// shared by the seek slider and bookmark jumps.
-function plSeekToPos(pos) {
+// shared by the seek slider and bookmark jumps. dragging: the slider is
+// still held, so don't start a new stream yet.
+var _plSeekDrag = null; // slider percent held while its target isn't buffered
+function plSeekToPos(pos, dragging) {
   var a = document.getElementById('pl-audio');
   var tp = plTrackPos();
+  _plSeekDrag = null;
   if (tp) {
-    if (pos < tp.off) {
-      // Before the stream's ss start point — that part was never fetched.
-      startPlaylistItem(tp.idx, pos, true);
-      return;
-    }
     var target = tp.start + (pos - tp.off) / tp.sp;
-    var evicted = false;
-    try { evicted = a.buffered.length > 0 && target < a.buffered.start(0); } catch(e) {}
-    if (evicted) { startPlaylistItem(tp.idx, pos, true); }
-    else { a.currentTime = target; }
+    // Not in the buffer: before the stream's ss start point, evicted, or past
+    // what a still-appending track has delivered so far.
+    var refetch = pos < tp.off;
+    try {
+      var b = a.buffered;
+      if (b.length && (target < b.start(0) || (tp.partial && target > b.end(b.length - 1)))) refetch = true;
+    } catch(e) {}
+    if (!refetch) { a.currentTime = target; }
+    else if (!dragging) { startPlaylistItem(tp.idx, pos, true); return; }
+    else if (tp.dur > 0) { _plSeekDrag = pos / tp.dur * 100; }
   } else if (a.duration && isFinite(a.duration)) {
     a.currentTime = pos;
   }
@@ -592,6 +621,10 @@ function plMseTick() {
       navigator.mediaSession.playbackState = 'playing';
       try { navigator.mediaSession.metadata = new MediaMetadata({ title: item.Name, album: 'filebrowser' }); } catch(e) {}
     }
+    // Gapless boundary: the new track's bytes were fetched at its own
+    // speed already; just show it on the slider.
+    DEFAULT_SPEED = plSpeedFor(item);
+    _plUpdateAudioUI();
     plLastSave = Date.now();
     savePlState();
     plRecordPosition(false);
@@ -678,11 +711,10 @@ function plMseStart(idx, seekTo, autoplay) {
   plMseTeardown();
   var ms = new MediaSource();
   var st = {ms: ms, sb: null, q: [], bounds: [], end: 0, fetchingIdx: -1, appendedIdx: -1, noMore: false, nextTryAt: 0, objUrl: null,
-            speed: plServerStretch() ? DEFAULT_SPEED : 1,
             ssOff: seekTo > 1 ? seekTo : 0};
   _mse = st;
   // Server-stretched streams already run at the requested tempo.
-  a.playbackRate = st.speed !== 1 ? 1 : DEFAULT_SPEED;
+  a.playbackRate = _plElementRate();
   st.objUrl = URL.createObjectURL(ms);
   a.src = st.objUrl;
   plMseBindEl(a);
@@ -726,7 +758,7 @@ function plMseStart(idx, seekTo, autoplay) {
     }, ssOff);
   }, {once: true});
   if (autoplay) plPlay(a);
-  plLog('mse start idx=' + idx + ' ap=' + !!autoplay + (seekTo > 1 ? ' seek=' + seekTo.toFixed(0) : '') + (st.speed !== 1 ? ' stretch=' + st.speed : ''));
+  plLog('mse start idx=' + idx + ' ap=' + !!autoplay + (seekTo > 1 ? ' seek=' + seekTo.toFixed(0) : '') + (plStretchFor(PLAYLIST_ITEMS[idx]) !== 1 ? ' stretch=' + plStretchFor(PLAYLIST_ITEMS[idx]) : ''));
 }
 function startPlaylistItem(idx, seekTo, autoplay) {
   if (!PLAYLIST_ITEMS || idx < 0 || idx >= PLAYLIST_ITEMS.length) return;
@@ -735,6 +767,10 @@ function startPlaylistItem(idx, seekTo, autoplay) {
   var rows = document.querySelectorAll('.pl-item');
   if (rows[idx]) rows[idx].scrollIntoView({block: 'nearest'});
   var item = PLAYLIST_ITEMS[idx];
+  // Each track plays at its own remembered speed (1x if none); the branches
+  // below apply DEFAULT_SPEED to whichever element plays it.
+  DEFAULT_SPEED = plSpeedFor(item);
+  _plPendingRate = null;
   recordOpen(item.Path);
   plLog('spi idx=' + idx + ' type=' + item.FileType + ' ap=' + !!autoplay + ' seek=' + (seekTo || 0).toFixed(0) + ' mse=' + plMseOk());
   var fileUrl = '/file?path=' + encodeURIComponent(item.Path);
@@ -896,16 +932,16 @@ function _plUpdateAudioUI() {
   if (btn) btn.innerHTML = a.paused ? '&#9654;' : '&#9646;&#9646;';
   var tp = plTrackPos();
   var curT = tp ? tp.pos : (a.currentTime || 0);
-  // tp.dur is 0 while the track is still appending (real length unknown) —
-  // fall back to the element's duration like the no-bounds case.
-  var durT = (tp && tp.dur > 0) ? tp.dur : ((a.duration && isFinite(a.duration)) ? a.duration : 0);
-  if (seek && durT > 0) {
-    var pct = Math.min(100, curT / durT * 100).toFixed(2);
+  var durT = tp ? tp.dur : ((a.duration && isFinite(a.duration)) ? a.duration : 0);
+  if (seek) {
+    // Unknown length shows an empty bar, never the previous track's values.
+    var pct = _plSeekDrag !== null ? _plSeekDrag : (durT > 0 ? Math.min(100, curT / durT * 100) : 0);
+    pct = pct.toFixed(2);
     seek.value = pct;
     seek.style.background = 'linear-gradient(to right,#bc60ff 0%,#bc60ff ' + pct + '%,var(--border) ' + pct + '%,var(--border) 100%)';
   }
   if (cur) cur.textContent = fmtTime(curT);
-  if (dur && durT > 0) dur.textContent = fmtTime(durT);
+  if (dur) dur.textContent = durT > 0 ? fmtTime(durT) : '--:--';
   if (vol) {
     var vp = Math.round((a.volume || 0) * 100);
     vol.value = vp;
@@ -920,21 +956,7 @@ function _plUpdateAudioUI() {
     // the thumb during a throttled drag.
     var rate = _plPendingRate !== null ? _plPendingRate :
       Math.round(Math.round(DEFAULT_SPEED / PL_SPEED_STEP) * PL_SPEED_STEP * 100) / 100;
-    speed.value = rate;
-    // Bipolar control: fill the band between the center (1x / normal speed)
-    // and wherever the thumb sits, rather than volume's fill-from-left, so
-    // it's visually obvious at a glance which direction and how far. Computed
-    // generally rather than assumed-50% so it stays correct if the range is
-    // ever widened to something not centered on 1x.
-    var pct = (rate - PL_SPEED_MIN) / (PL_SPEED_MAX - PL_SPEED_MIN) * 100;
-    var centerPct = (1 - PL_SPEED_MIN) / (PL_SPEED_MAX - PL_SPEED_MIN) * 100;
-    var lo = Math.min(centerPct, pct), hi = Math.max(centerPct, pct);
-    speed.style.background = 'linear-gradient(to right,var(--border) 0%,var(--border) ' + lo + '%,#58a6ff ' + lo + '%,#58a6ff ' + hi + '%,var(--border) ' + hi + '%,var(--border) 100%)';
-    var pctDelta = Math.round((rate - 1) * 100);
-    var pctText = pctDelta === 0 ? 'normal' : (pctDelta > 0 ? '+' : '') + pctDelta + '%';
-    speed.title = 'Speed: ' + pctText;
-    var label = document.getElementById('pl-speed-label');
-    if (label) label.textContent = pctText;
+    renderSpeedSlider(speed, document.getElementById('pl-speed-label'), rate);
   }
 }
 function plInitAudioUI() {
@@ -953,11 +975,13 @@ function plInitAudioUI() {
   // metadata is actually loaded, regardless of which loading path was used.
   a.addEventListener('loadedmetadata', function() { a.playbackRate = _plElementRate(); _plUpdateAudioUI(); });
   if (seek) {
-    seek.addEventListener('input', function() {
+    var onSeek = function(dragging) {
       var tp = plTrackPos();
-      var dur = tp && tp.dur > 0 ? tp.dur : ((a.duration && isFinite(a.duration)) ? a.duration : 0);
-      if (dur > 0) plSeekToPos(parseFloat(seek.value) / 100 * dur);
-    });
+      var dur = tp ? tp.dur : ((a.duration && isFinite(a.duration)) ? a.duration : 0);
+      if (dur > 0) plSeekToPos(parseFloat(seek.value) / 100 * dur, dragging);
+    };
+    seek.addEventListener('input', function() { onSeek(true); });
+    seek.addEventListener('change', function() { onSeek(false); });
   }
   var vol = document.getElementById('pl-vol');
   if (vol) {
@@ -983,22 +1007,25 @@ function plInitAudioUI() {
       if (_plSpeedTimer) { clearTimeout(_plSpeedTimer); _plSpeedTimer = null; }
       if (_plPendingRate === null) return;
       var rate = _plPendingRate;
+      var item = PLAYLIST_ITEMS[plCurrentIdx];
+      var curStretch = plStretchFor(item);
       var wantStretch = (plMseOk() && Math.abs(rate - 1) >= 0.01) ? rate : 1;
-      var needRestart = _mse && _mse.speed !== wantStretch;
+      var needRestart = _mse && curStretch !== wantStretch;
       // A server-stretch change means a stream re-fetch + ffmpeg re-encode:
       // only do that on release ('change'), never per throttled drag step —
       // otherwise a single drag stacks a dozen concurrent encodes.
       if (needRestart && !commit) return;
       _plPendingRate = null;
       DEFAULT_SPEED = rate;
-      try { localStorage.setItem('fb_default_speed', rate); } catch(e) {}
+      // Before any restart: startPlaylistItem/plAudioUrl read the item's speed.
+      if (item) item.Speed = Math.abs(rate - 1) < 0.005 ? 0 : rate;
       if (needRestart) {
         var tp = plTrackPos();
         // plTrackPos is null while the restarted stream's first fetch is
         // still in flight (nothing appended) — fall back to the stream's own
         // ss offset so back-to-back speed changes don't reset to 0.
         var pos = tp ? tp.pos : ((_mse && _mse.ssOff) || 0);
-        plLog('speed restart ' + _mse.speed + ' -> ' + wantStretch + ' pos=' + pos.toFixed(1));
+        plLog('speed restart ' + curStretch + ' -> ' + wantStretch + ' pos=' + pos.toFixed(1));
         startPlaylistItem(tp ? tp.idx : plCurrentIdx, pos, !a.paused);
       } else {
         a.playbackRate = _plElementRate();
@@ -1014,7 +1041,12 @@ function plInitAudioUI() {
       if (!_plSpeedTimer) _plSpeedTimer = setTimeout(function() { applySpeed(false); }, 200);
       _plUpdateAudioUI();
     });
-    speed.addEventListener('change', function() { applySpeed(true); });
+    // Release / reset: apply, then remember it for this track (1x forgets).
+    speed.addEventListener('change', function() {
+      applySpeed(true);
+      var item = PLAYLIST_ITEMS[plCurrentIdx];
+      if (item && item.FileType === 'audio') saveTrackSpeed(item.Path, DEFAULT_SPEED);
+    });
   }
 }
 `

@@ -794,6 +794,10 @@
                 extraEnv = {
                   FB_FFMPEG = "${unstable.ffmpeg-full}/bin/ffmpeg";
                   FB_MARKITDOWN = "${unstable.python3Packages.markitdown}/bin/markitdown";
+                  # default for audio shorter than this (seconds) restarting from the top
+                  # instead of resuming; 0 = resume every track. Each user can override
+                  # it under Settings → Playback.
+                  FB_AUDIO_RESUME_MIN_SEC = "900";
                 };
                 # Create filebrowser/.env (gitignored) with:
                 #   FB_ADMIN_USERNAME=admin

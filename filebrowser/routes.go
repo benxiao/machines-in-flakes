@@ -41,12 +41,15 @@ func (a *App) registerRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/folder/playlist-add", a.handleFolderPlaylistAdd)
 	mux.HandleFunc("GET /video/position", a.handleGetVideoPosition)
 	mux.HandleFunc("POST /video/position", a.handleSaveVideoPosition)
+	mux.HandleFunc("POST /video/speed", a.handleSaveTrackSpeed)
+	mux.HandleFunc("POST /browse/sort", a.handleSaveFolderSort)
 	mux.HandleFunc("POST /open", a.handleRecordOpen)
 	mux.HandleFunc("GET /api/bookmarks", a.handleListBookmarks)
 	mux.HandleFunc("POST /api/bookmarks", a.handleAddBookmark)
 	mux.HandleFunc("POST /api/bookmarks/{id}/delete", a.handleDeleteBookmark)
 	mux.HandleFunc("GET /play/stats", a.handlePlayStats)
 	mux.HandleFunc("GET /settings", a.handleSettingsPage)
+	mux.HandleFunc("POST /settings/audio-resume", a.handleSaveAudioResume)
 	mux.HandleFunc("GET /api/path-size", a.handlePathSize)
 	mux.HandleFunc("POST /paths", a.handlePathAdd)
 	mux.HandleFunc("POST /paths/{id}/delete", a.handlePathDelete)
@@ -84,4 +87,5 @@ func (a *App) registerRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /duplicates", a.handleDuplicatesPage)
 	mux.HandleFunc("POST /duplicates/scan", a.handleDuplicatesScan)
 	mux.HandleFunc("GET /duplicates/status", a.handleDuplicatesStatus)
+
 }

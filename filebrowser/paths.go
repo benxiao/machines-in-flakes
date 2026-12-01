@@ -143,12 +143,21 @@ func (a *App) handleSettingsPage(w http.ResponseWriter, r *http.Request) {
 	}
 	rows.Close()
 
+	var resumeSec *float64
+	a.db.QueryRow(ctx, `SELECT audio_resume_min_sec FROM users WHERE id = $1`, userID).Scan(&resumeSec)
+	resumeMin := ""
+	if resumeSec != nil {
+		resumeMin = fmtMinutes(*resumeSec)
+	}
+
 	pathErr := r.URL.Query().Get("err")
 	render(w, "settings", SettingsPage{
-		ActiveTab: "settings",
-		IsAdmin:   admin,
-		Paths:     paths,
-		PathError: pathErr,
+		ActiveTab:             "settings",
+		IsAdmin:               admin,
+		Paths:                 paths,
+		PathError:             pathErr,
+		AudioResumeMin:        resumeMin,
+		AudioResumeDefaultMin: fmtMinutes(a.audioResumeMinSec),
 	})
 }
 

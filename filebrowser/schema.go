@@ -95,6 +95,13 @@ CREATE TABLE IF NOT EXISTS track_bookmarks (
 	created_at   TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS track_bookmarks_path ON track_bookmarks (user_id, path);
+-- Per-folder listing order, only for folders not on the default ("opened").
+CREATE TABLE IF NOT EXISTS folder_sort (
+	user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+	path    TEXT NOT NULL,
+	sort_by TEXT NOT NULL,
+	PRIMARY KEY (user_id, path)
+);
 CREATE TABLE IF NOT EXISTS last_opened (
 	user_id   BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
 	path      TEXT NOT NULL,
@@ -161,6 +168,10 @@ DO $$ BEGIN
     ALTER TABLE play_time ADD PRIMARY KEY (user_id, day, media_type);
   END IF;
   ALTER TABLE last_opened ADD COLUMN IF NOT EXISTS is_folder BOOLEAN NOT NULL DEFAULT FALSE;
+  -- NULL = use the server default (FB_AUDIO_RESUME_MIN_SEC)
+  ALTER TABLE users ADD COLUMN IF NOT EXISTS audio_resume_min_sec DOUBLE PRECISION;
+  -- per-track playback speed; NULL = normal (1x)
+  ALTER TABLE video_positions ADD COLUMN IF NOT EXISTS speed DOUBLE PRECISION;
 END $$;
 `
 

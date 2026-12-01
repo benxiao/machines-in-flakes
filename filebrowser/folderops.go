@@ -41,6 +41,7 @@ func (a *App) purgeFolderRows(ctx context.Context, dir string) error {
 		`DELETE FROM favorites WHERE path LIKE $1 || '/%' ESCAPE '\' AND is_folder = FALSE`,
 		`DELETE FROM indexed_paths WHERE path LIKE $1 || '/%' ESCAPE '\'`,
 		`DELETE FROM file_hashes WHERE path LIKE $1 || '/%' ESCAPE '\'`,
+		`DELETE FROM folder_sort WHERE path LIKE $1 || '/%' ESCAPE '\'`,
 	} {
 		if _, err := tx.Exec(ctx, q, likeDir); err != nil {
 			return err
@@ -50,6 +51,7 @@ func (a *App) purgeFolderRows(ctx context.Context, dir string) error {
 	for _, q := range []string{
 		`DELETE FROM favorites WHERE path = $1 AND is_folder = TRUE`,
 		`DELETE FROM indexed_paths WHERE path = $1`,
+		`DELETE FROM folder_sort WHERE path = $1`,
 	} {
 		if _, err := tx.Exec(ctx, q, dir); err != nil {
 			return err
@@ -89,7 +91,11 @@ func (a *App) repathFolderRows(ctx context.Context, oldDir, newDir string) error
 		{`UPDATE file_hashes
 		  SET path = $3 || SUBSTRING(path FROM LENGTH($2)+1)
 		  WHERE path LIKE $1 || '/%' ESCAPE '\'`, []any{likeOld, oldDir, newDir}},
+		{`UPDATE folder_sort
+		  SET path = $3 || SUBSTRING(path FROM LENGTH($2)+1)
+		  WHERE path LIKE $1 || '/%' ESCAPE '\'`, []any{likeOld, oldDir, newDir}},
 		// Exact-match updates use unescaped oldDir
+		{`UPDATE folder_sort SET path = $2 WHERE path = $1`, []any{oldDir, newDir}},
 		{`UPDATE favorites SET path = $2 WHERE path = $1 AND is_folder = TRUE`, []any{oldDir, newDir}},
 		{`UPDATE indexed_paths SET path = $2 WHERE path = $1`, []any{oldDir, newDir}},
 	}

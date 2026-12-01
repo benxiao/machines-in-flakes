@@ -20,8 +20,12 @@ type App struct {
 	db               *pgxpool.Pool
 	ffmpegPath       string
 	markitdownPath   string
+	// Audio tracks shorter than this (seconds) don't keep a resume point —
+	// songs restart from the top, only long ones (audiobooks) resume.
+	audioResumeMinSec float64
 	reindexing       sync.Map    // key: int64 userID → bool
 	nvencOK          atomic.Bool // h264_nvenc usable (probed at startup)
+	rubberbandR3     atomic.Bool // rubberband R3 engine bit honoured (probed at startup)
 	pregenBusy       atomic.Bool // thumbnail pre-generation pass running
 	dupScanning      sync.Map    // key: int64 userID → bool
 	dupResults       sync.Map    // key: int64 userID → *dupScanResult
@@ -63,6 +67,8 @@ func main() {
 		ffmpegPath:     os.Getenv("FB_FFMPEG"),
 		markitdownPath: os.Getenv("FB_MARKITDOWN"),
 	}
+	app.audioResumeMinSec = parseAudioResumeMinSec(os.Getenv("FB_AUDIO_RESUME_MIN_SEC"))
+	log.Printf("audio resume threshold: %.0fs", app.audioResumeMinSec)
 	if err := app.initSchema(ctx); err != nil {
 		log.Fatalf("init schema: %v", err)
 	}
@@ -72,6 +78,12 @@ func main() {
 	if app.ffmpegPath != "" {
 		app.nvencOK.Store(detectNVENC(app.ffmpegPath))
 		log.Printf("nvenc: %v", app.nvencOK.Load())
+		app.rubberbandR3.Store(detectRubberbandR3(app.ffmpegPath))
+		if app.rubberbandR3.Load() {
+			log.Printf("rubberband: R3 engine")
+		} else {
+			log.Printf("WARNING rubberband: R3 engine bit not honoured by this ffmpeg, falling back to R2 (see rubberbandEngineFiner)")
+		}
 	}
 
 	// Reindex all users every 6 hours so the search index stays fresh.

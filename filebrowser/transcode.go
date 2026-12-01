@@ -505,12 +505,14 @@ func (a *App) handleTranscodeStream(w http.ResponseWriter, r *http.Request) {
 	}
 	// Sources that are already AAC (m4a/aac) remux losslessly to ADTS instead
 	// of re-encoding, so this endpoint is safe as the universal audio path.
-	codec := ""
+	// The duration goes out as a header: the player appends a long track over
+	// its whole runtime, so it can't learn the length from the stream itself.
+	codec, srcDur := "", 0.0
 	ffprobePath := filepath.Join(filepath.Dir(a.ffmpegPath), "ffprobe")
 	if out, err := exec.CommandContext(r.Context(), ffprobePath,
 		"-v", "error", "-select_streams", "a:0",
-		"-show_entries", "stream=codec_name", "-of", "csv=p=0", srcPath).Output(); err == nil {
-		codec = strings.TrimSpace(string(out))
+		"-show_entries", "stream=codec_name:format=duration", "-of", "default=nw=1", srcPath).Output(); err == nil {
+		codec, srcDur = parseAudioProbe(string(out))
 	}
 	var args []string
 	args = append(args, "-y")
@@ -522,7 +524,7 @@ func (a *App) handleTranscodeStream(w http.ResponseWriter, r *http.Request) {
 		args = append(args, "-c:a", "copy")
 	} else {
 		if speed != 1 {
-			args = append(args, "-af", fmt.Sprintf("rubberband=tempo=%.4f", speed))
+			args = append(args, "-af", stretchFilter(speed, a.rubberbandR3.Load()))
 		}
 		args = append(args, "-c:a", "aac", "-b:a", fmt.Sprintf("%dk", audioKbps))
 	}
@@ -533,7 +535,64 @@ func (a *App) handleTranscodeStream(w http.ResponseWriter, r *http.Request) {
 	cmd.Stderr = &stderr
 	w.Header().Set("Content-Type", "audio/aac")
 	w.Header().Set("Cache-Control", "private, max-age=3600")
+	if srcDur > 0 {
+		// Whole source track in source seconds, whatever ss and speed are.
+		w.Header().Set("X-Source-Duration", strconv.FormatFloat(srcDur, 'f', 3, 64))
+	}
 	if err := cmd.Run(); err != nil {
 		log.Printf("transcode stream %s: %v\n%s", absPath, err, stderr.String())
 	}
+}
+
+// parseAudioProbe reads ffprobe's key=value output for the first audio
+// stream's codec and the container duration (0 when unknown).
+func parseAudioProbe(out string) (codec string, duration float64) {
+	for _, line := range strings.Split(out, "\n") {
+		key, val, _ := strings.Cut(strings.TrimSpace(line), "=")
+		switch key {
+		case "codec_name":
+			codec = val
+		case "duration":
+			if d, err := strconv.ParseFloat(val, 64); err == nil && d > 0 {
+				duration = d
+			}
+		}
+	}
+	return codec, duration
+}
+
+// rubberbandEngineFiner is librubberband's RubberBandOptionEngineFiner
+// (rubberband-c.h). ffmpeg's rubberband filter has no engine option, but it
+// ORs all its option ints into the library's options word unchecked, so
+// passing the raw bit through one of them (channels: 0 = its default
+// "apart") selects the R3 engine. Chosen by ear over R2 in an A/B on the
+// phone (v1.34.0); athena encodes it at ~8x realtime vs R2's ~16x — still
+// far ahead of playback. Undocumented, hence detectRubberbandR3.
+const rubberbandEngineFiner = 0x20000000
+
+// stretchFilter builds the pitch-preserving tempo filter: rubberband R3
+// when r3 (the normal case), else R2, ffmpeg's default engine.
+func stretchFilter(speed float64, r3 bool) string {
+	f := fmt.Sprintf("rubberband=tempo=%.4f", speed)
+	if r3 {
+		f += fmt.Sprintf(":channels=%d", rubberbandEngineFiner)
+	}
+	return f
+}
+
+// detectRubberbandR3 checks at startup that the R3 bit still works with
+// this ffmpeg: stretches a 1s tone with both engines and requires R3 to
+// succeed AND differ from R2 (a future ffmpeg could reject the raw value, or
+// mask it off and silently run R2). False = fall back to R2.
+func detectRubberbandR3(ffmpegPath string) bool {
+	run := func(r3 bool) ([]byte, error) {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		return exec.CommandContext(ctx, ffmpegPath, "-hide_banner", "-loglevel", "error",
+			"-f", "lavfi", "-i", "sine=frequency=440:duration=1",
+			"-af", stretchFilter(0.8, r3), "-f", "s16le", "-").Output()
+	}
+	r2, err2 := run(false)
+	r3, err3 := run(true)
+	return err2 == nil && err3 == nil && len(r3) > 0 && !bytes.Equal(r2, r3)
 }

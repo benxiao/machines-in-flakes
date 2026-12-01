@@ -96,6 +96,7 @@ func (a *App) handlePlaylistDetail(w http.ResponseWriter, r *http.Request) {
 			items = append(items, it)
 		}
 	}
+	a.fillTrackSpeeds(r.Context(), uid(r), items)
 	var state PlaylistState
 	a.db.QueryRow(r.Context(), `SELECT current_index, position_sec FROM playlist_state WHERE playlist_id = $1`, id).Scan(&state.CurrentIndex, &state.PositionSec)
 	render(w, "playlist_detail", PlaylistDetailPage{ActiveTab: "playlists", IsAdmin: isAdmin(r), ID: id, Name: name, Items: items, State: state})
@@ -316,6 +317,7 @@ func (a *App) handleFolderPlay(w http.ResponseWriter, r *http.Request) {
 			items = append(items, PlaylistItem{Path: p, Name: e.Name(), FileType: "audio"})
 		}
 	}
+	a.fillTrackSpeeds(r.Context(), uid(r), items)
 	render(w, "folder-play", FolderPlayPage{
 		ActiveTab: "browse", IsAdmin: isAdmin(r),
 		Folder: filepath.Base(dir), Dir: dir, StartIdx: startIdx, Items: items,

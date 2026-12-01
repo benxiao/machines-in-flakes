@@ -150,6 +150,8 @@ tr:hover td { background: var(--bg-panel); }
 .grid-thumb img { width:100%; height:100%; object-fit:cover; display:block; }
 .grid-icon { width:88px; height:66px; display:flex; align-items:center; justify-content:center; margin-bottom:6px; flex-shrink:0; }
 .grid-name { font-size:12px; line-height:1.3; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; max-width:104px; width:100%; word-break:break-word; }
+.fav-star { color:#e3b341; margin-right:5px; }
+.fav-star[hidden] { display:none; }
 .grid-plays { position:absolute; top:6px; right:6px; font-size:10px; background:rgba(0,0,0,0.6); color:#fff; border-radius:4px; padding:1px 4px; }
 .continue-row { display:flex; gap:10px; overflow-x:auto; -webkit-overflow-scrolling:touch; padding-bottom:4px; margin-bottom:20px; }
 .continue-row .grid-card { flex:0 0 104px; }
@@ -566,6 +568,11 @@ const baseTmpl = `<!DOCTYPE html>
     <div id="modal-media-controls" style="display:none;justify-content:center;align-items:center;gap:12px;padding:10px;background:var(--bg);border-top:1px solid var(--border);flex-shrink:0">
       <button id="modal-seek-back" class="btn btn-edit btn-sm" onclick="seekActiveMedia(-15)">&#9664;&#9664; 15s</button>
       <button id="modal-seek-fwd" class="btn btn-edit btn-sm" onclick="seekActiveMedia(15)">15s &#9654;&#9654;</button>
+      <div id="modal-speed-wrap" class="pl-speed-wrap" style="display:none">
+        <span class="pl-speed-icon">&#177;</span>
+        <input type="range" class="pl-speed" id="modal-speed" value="1" min="0.7" max="1.3" step="0.01">
+        <span class="pl-speed-label" id="modal-speed-label" onclick="modalSetSpeed(1, true)" title="Reset to normal speed"></span>
+      </div>
       <span id="modal-resume-badge" style="color:var(--fg-muted);font-size:12px;margin-left:8px"></span>
     </div>
   </div>
@@ -607,7 +614,23 @@ var DEFAULT_VOL = 1; if (!window.matchMedia('(pointer: coarse)').matches) { try 
 // Unlike volume, speed has no OS-level equivalent on touch devices, so it's
 // not gated behind the coarse-pointer check.
 var PL_SPEED_MIN = 0.7, PL_SPEED_MAX = 1.3, PL_SPEED_STEP = 0.01;
-var DEFAULT_SPEED = 1; try { var _ds = parseFloat(localStorage.getItem('fb_default_speed')); if (!isNaN(_ds)) DEFAULT_SPEED = Math.max(PL_SPEED_MIN, Math.min(PL_SPEED_MAX, _ds)); } catch(e) {}
+// The CURRENT track's speed. Speed is remembered per track on the server
+// (video_positions.speed); a track with none plays at 1x, so this is reset
+// whenever a new track starts. (It used to be one global localStorage value.)
+var DEFAULT_SPEED = 1;
+// Retired keys: the old global speed, and the R2/R3 A/B toggle (R3 is now
+// always used server-side).
+try { localStorage.removeItem('fb_default_speed'); localStorage.removeItem('fb_stretch_engine'); } catch(e) {}
+// Remember (or, at 1x, forget) a track's speed. Called on slider release /
+// reset only, never per drag step.
+function saveTrackSpeed(path, rate) {
+  if (!path) return;
+  fetch('/video/speed', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({path: path, speed: rate})
+  });
+}
 function hlsParams() {
   try {
     var ls = localStorage;
@@ -642,21 +665,28 @@ var modal = document.getElementById('preview-modal');
   loadPlayStats();
   setInterval(loadPlayStats, 60000);
 })();
-function _getStoredSort() { try { return localStorage.getItem('fb_sort') || ''; } catch(e) { return ''; } }
-function _sortParam() {
-  var fromUrl = new URLSearchParams(window.location.search).get('sort');
-  var s = fromUrl !== null ? fromUrl : _getStoredSort();
-  return s ? '&sort=' + encodeURIComponent(s) : '';
-}
+// Sort order is remembered per folder on the server (folder_sort); folders
+// never set use the default ("opened"). It used to be one global
+// localStorage value carried into every folder via ?sort=.
+try { localStorage.removeItem('fb_sort'); } catch(e) {}
 function setSort(s) {
-  try { localStorage.setItem('fb_sort', s === 'opened' ? '' : s); } catch(e) {}
   var params = new URLSearchParams(window.location.search);
-  if (s === 'opened') { params.delete('sort'); } else { params.set('sort', s); }
-  params.set('dir', params.get('dir') || '');
-  window.location = '/browse?' + params.toString();
+  var dir = params.get('dir') || '';
+  var go = function() {
+    // No ?sort= after saving: the server now applies the folder's own order.
+    params.delete('sort');
+    params.set('dir', dir);
+    window.location = '/browse?' + params.toString();
+  };
+  if (!dir) { go(); return; }
+  fetch('/browse/sort', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({dir: dir, sort: s})
+  }).then(go, go);
 }
 function browseDir(el) {
-  window.location = '/browse?dir=' + encodeURIComponent(el.dataset.dir) + _sortParam();
+  window.location = '/browse?dir=' + encodeURIComponent(el.dataset.dir);
 }
 // onReady(videoEl) is called once the player is ready for seeking:
 // for hls.js that's after MANIFEST_PARSED; for others after loadedmetadata.
@@ -683,12 +713,126 @@ function attachVideo(videoEl, hlsUrl, directUrl, onReady) {
     if (onReady) videoEl.addEventListener('loadedmetadata', function() { onReady(videoEl); }, {once: true});
   }
 }
+// Stall watchdog for the preview modal's video. After a long pause the
+// browser can drop its connection to the file (or the server's transcode
+// for an HLS stream), and play() then just sits there. If playback hasn't
+// actually moved a few seconds after play / a stall, reload the source at
+// the same position. _fbSrc ({hls, direct}) is set by openPreview.
+var VIDEO_STALL_MS = 4000, VIDEO_STALL_AFTER_LONG_PAUSE_MS = 1500, VIDEO_LONG_PAUSE_MS = 5 * 60000;
+function videoReconnect(v, why) {
+  var src = v._fbSrc;
+  if (!src || !v.dataset.resumePath) return;
+  var now = Date.now();
+  v._fbReconnects = (v._fbReconnects || []).filter(function(t) { return now - t < 60000; });
+  if (v._fbReconnects.length >= 3) { plLog('video reconnect gave up (3 in 60s) why=' + why); return; }
+  v._fbReconnects.push(now);
+  var pos = v.currentTime, path = v.dataset.resumePath;
+  plLog('video reconnect why=' + why + ' t=' + pos.toFixed(1) + ' rs=' + v.readyState + ' net=' + v.networkState + ' hls=' + !!v.hlsInstance);
+  if (v._fbOnReconnect) v._fbOnReconnect(true);
+  var resume = function() {
+    if (v.dataset.resumePath !== path) return;
+    v.currentTime = pos;
+    var p = v.play(); if (p && p.catch) p.catch(function(e) { plLog('video reconnect play rejected: ' + e.name); });
+    v.addEventListener('playing', function() { if (v._fbOnReconnect) v._fbOnReconnect(false); }, {once: true});
+  };
+  if (v.hlsInstance && src.hls) {
+    attachVideo(v, src.hls, src.direct, resume);
+  } else {
+    v.src = src.direct; v.load();
+    v.addEventListener('loadedmetadata', resume, {once: true});
+  }
+}
+function guardVideoStall(v) {
+  if (v._fbGuarded) return;
+  v._fbGuarded = true;
+  var timer = null, pausedAt = 0;
+  var arm = function(ms, why) {
+    clearTimeout(timer);
+    var t0 = v.currentTime;
+    timer = setTimeout(function() {
+      if (v.paused || !v.dataset.resumePath) return;
+      if (Math.abs(v.currentTime - t0) < 0.1) videoReconnect(v, why);
+    }, ms);
+  };
+  v.addEventListener('play', function() {
+    var long = pausedAt && Date.now() - pausedAt > VIDEO_LONG_PAUSE_MS;
+    if (pausedAt) plLog('video play after ' + Math.round((Date.now() - pausedAt) / 1000) + 's pause rs=' + v.readyState + ' net=' + v.networkState);
+    pausedAt = 0;
+    arm(long ? VIDEO_STALL_AFTER_LONG_PAUSE_MS : VIDEO_STALL_MS, long ? 'long-pause' : 'play');
+  });
+  v.addEventListener('pause', function() { pausedAt = Date.now(); clearTimeout(timer); });
+  v.addEventListener('waiting', function() { if (!v.paused) arm(VIDEO_STALL_MS, 'waiting'); });
+  v.addEventListener('playing', function() { clearTimeout(timer); });
+  v.addEventListener('emptied', function() { clearTimeout(timer); pausedAt = 0; });
+  ['waiting','stalled','error','playing','pause','play'].forEach(function(ev) {
+    v.addEventListener(ev, function() {
+      if (!v.dataset.resumePath) return;
+      plLog('video ' + ev + ' t=' + (v.currentTime || 0).toFixed(1) + ' rs=' + v.readyState + ' net=' + v.networkState + (v.error ? ' err=' + v.error.code : ''));
+    });
+  });
+  document.addEventListener('visibilitychange', function() {
+    if (v.dataset.resumePath) plLog('video visibility t=' + (v.currentTime || 0).toFixed(1) + ' paused=' + v.paused);
+  });
+}
 function seekActiveMedia(secs) {
   var v = document.getElementById('modal-video');
   if (v && v.style.display !== 'none') { v.currentTime = Math.max(0, v.currentTime + secs); return; }
   var a = document.getElementById('modal-audio');
   if (a && a.style.display !== 'none') { a.currentTime = Math.max(0, a.currentTime + secs); }
 }
+// Shared by the player pages' #pl-speed and the preview modal's #modal-speed.
+// Bipolar control: fill the band between the center (1x / normal speed)
+// and wherever the thumb sits, rather than volume's fill-from-left, so
+// it's visually obvious at a glance which direction and how far. Computed
+// generally rather than assumed-50% so it stays correct if the range is
+// ever widened to something not centered on 1x.
+function renderSpeedSlider(input, label, rate) {
+  input.value = rate;
+  var pct = (rate - PL_SPEED_MIN) / (PL_SPEED_MAX - PL_SPEED_MIN) * 100;
+  var centerPct = (1 - PL_SPEED_MIN) / (PL_SPEED_MAX - PL_SPEED_MIN) * 100;
+  var lo = Math.min(centerPct, pct), hi = Math.max(centerPct, pct);
+  input.style.background = 'linear-gradient(to right,var(--border) 0%,var(--border) ' + lo + '%,#58a6ff ' + lo + '%,#58a6ff ' + hi + '%,var(--border) ' + hi + '%,var(--border) 100%)';
+  var pctDelta = Math.round((rate - 1) * 100);
+  var pctText = pctDelta === 0 ? 'normal' : (pctDelta > 0 ? '+' : '') + pctDelta + '%';
+  input.title = 'Speed: ' + pctText;
+  if (label) label.textContent = pctText;
+}
+// Preview-modal audio speed (desktop only — mobile audio hands off to
+// /folder/play, which has its own slider). Per-track like the player pages;
+// the saved speed arrives with the resume-position fetch. Plain element
+// playbackRate: no MSE/server-stretch path here.
+var _modalSpeedTimer = null, _modalPendingRate = null;
+function _modalSpeedRender() {
+  var input = document.getElementById('modal-speed');
+  if (!input) return;
+  var rate = _modalPendingRate !== null ? _modalPendingRate :
+    Math.round(Math.round(DEFAULT_SPEED / PL_SPEED_STEP) * PL_SPEED_STEP * 100) / 100;
+  renderSpeedSlider(input, document.getElementById('modal-speed-label'), rate);
+}
+// commit: also remember it for the track (slider release / label reset).
+function modalSetSpeed(rate, commit) {
+  if (_modalSpeedTimer) { clearTimeout(_modalSpeedTimer); _modalSpeedTimer = null; }
+  _modalPendingRate = null;
+  DEFAULT_SPEED = rate;
+  var a = document.getElementById('modal-audio');
+  if (a) { a.defaultPlaybackRate = rate; a.playbackRate = rate; }
+  _modalSpeedRender();
+  if (commit && a) saveTrackSpeed(a.dataset.resumePath, rate);
+}
+document.addEventListener('DOMContentLoaded', function() {
+  var input = document.getElementById('modal-speed');
+  if (!input) return;
+  // Throttled like the player pages: every playbackRate assignment re-seeds
+  // the pitch-preserving stretcher, so per-step drag updates crackle.
+  input.addEventListener('input', function() {
+    var v = parseFloat(input.value);
+    if (Math.abs(v - 1) < 0.015) { v = 1; input.value = 1; }
+    _modalPendingRate = v;
+    if (!_modalSpeedTimer) _modalSpeedTimer = setTimeout(function() { _modalSpeedTimer = null; if (_modalPendingRate !== null) modalSetSpeed(_modalPendingRate); }, 200);
+    _modalSpeedRender();
+  });
+  input.addEventListener('change', function() { modalSetSpeed(parseFloat(input.value), true); });
+});
 function fmtTime(s) {
   s = Math.floor(s); var m = Math.floor(s / 60); s = s % 60;
   return m + ':' + (s < 10 ? '0' : '') + s;
@@ -732,29 +876,47 @@ function _playDelta(path, pos) {
   var d = Math.round(pos - last);
   return (d > 0 && d <= 30) ? d : 0;
 }
-function saveVideoPos(path, time, completed) {
+// duration (seconds, optional) lets the server drop the resume point of a
+// short audio track; omitted/unknown keeps the position as before.
+function saveVideoPos(path, time, completed, duration) {
   var delta = _playDelta(path, time);
   if (completed) delete _posTracker[path];
   fetch('/video/position', {
     method: 'POST',
     headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({path: path, position: time, completed: !!completed, delta_sec: delta})
+    body: JSON.stringify({path: path, position: time, completed: !!completed, delta_sec: delta,
+                          duration: (duration && isFinite(duration)) ? duration : 0})
   });
 }
-function attachMediaResume(mediaEl, path, badge, countWord, onEnded) {
+// onInfo(d), optional: gets the raw /video/position response (e.g. speed).
+function attachMediaResume(mediaEl, path, badge, countWord, onEnded, onInfo) {
   mediaEl.dataset.resumePath = path;
   mediaEl._lastSave = 0;
   fetch('/video/position?path=' + encodeURIComponent(path))
     .then(function(r) { return r.json(); })
     .then(function(d) {
+      if (mediaEl.dataset.resumePath !== path) return;
+      if (onInfo) onInfo(d);
+      var countBadge = function() {
+        badge.textContent = d.watch_count > 0
+          ? countWord.charAt(0).toUpperCase() + countWord.slice(1) + ' ' + d.watch_count + '×' : '';
+      };
       if (d.position > 1) {
-        var doSeek = function() { mediaEl.currentTime = d.position; };
+        // Decided once the duration is known: a short audio track (below
+        // resume_min_sec) starts from the top even if an old resume point
+        // was saved for it.
+        var doSeek = function() {
+          if (mediaEl.dataset.resumePath !== path) return;
+          var dur = mediaEl.duration;
+          if (d.resume_min_sec > 0 && isFinite(dur) && dur > 0 && dur < d.resume_min_sec) { countBadge(); return; }
+          mediaEl.currentTime = d.position;
+          badge.textContent = 'Resumed from ' + fmtTime(d.position);
+          if (d.watch_count > 0) badge.textContent += ' · ' + countWord + ' ' + d.watch_count + '×';
+        };
         if (mediaEl.readyState >= 1) doSeek();
         else mediaEl.addEventListener('loadedmetadata', doSeek, {once: true});
-        badge.textContent = 'Resumed from ' + fmtTime(d.position);
-        if (d.watch_count > 0) badge.textContent += ' · ' + countWord + ' ' + d.watch_count + '×';
-      } else if (d.watch_count > 0) {
-        badge.textContent = countWord.charAt(0).toUpperCase() + countWord.slice(1) + ' ' + d.watch_count + '×';
+      } else {
+        countBadge();
       }
     });
   mediaEl.addEventListener('timeupdate', function onTU() {
@@ -762,12 +924,12 @@ function attachMediaResume(mediaEl, path, badge, countWord, onEnded) {
     var now = Date.now();
     if (now - (mediaEl._lastSave || 0) > 5000 && mediaEl.currentTime > 1) {
       mediaEl._lastSave = now;
-      saveVideoPos(path, mediaEl.currentTime, false);
+      saveVideoPos(path, mediaEl.currentTime, false, mediaEl.duration);
     }
   });
   mediaEl.addEventListener('ended', function() {
     if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'playing';
-    saveVideoPos(path, 0, true);
+    saveVideoPos(path, 0, true, mediaEl.duration);
     mediaEl.currentTime = 0;
     badge.textContent = '';
     if (onEnded) onEnded();
@@ -1031,6 +1193,7 @@ function openPreview(el, autoplay) {
   var seekFwd  = document.getElementById('modal-seek-fwd');
   wrap.style.display = video.style.display = audio.style.display = pdf.style.display = txt.style.display = 'none';
   ctrl.style.display = hint.style.display = 'none';
+  document.getElementById('modal-speed-wrap').style.display = 'none';
   document.getElementById('modal-pdf-controls').style.display = 'none';
   // Not stopped here: openPreview re-enters itself for photo->photo nav
   // (modalNavPhoto, including the slideshow timer's own ticks), so clearing
@@ -1071,10 +1234,14 @@ function openPreview(el, autoplay) {
     var _nv = dirNextMediaLooping(path);
     var _vext = path.slice(path.lastIndexOf('.')).toLowerCase();
     var _forceHLS = {'.wmv':1,'.avi':1,'.mkv':1,'.flv':1,'.mov':1}[_vext];
+    guardVideoStall(video);
+    video._fbReconnects = [];
     if (MOBILE || _forceHLS) {
-      attachVideo(video, '/hls/playlist?path=' + encodeURIComponent(path) + hlsParams(), fileUrl,
+      video._fbSrc = {hls: '/hls/playlist?path=' + encodeURIComponent(path) + hlsParams(), direct: fileUrl};
+      attachVideo(video, video._fbSrc.hls, fileUrl,
         autoplay ? function(v) { v.play(); } : null);
     } else {
+      video._fbSrc = {hls: null, direct: fileUrl};
       video.preload = 'auto';
       video.src = fileUrl;
       video.load();
@@ -1115,6 +1282,9 @@ function openPreview(el, autoplay) {
     plLog('preview audio start next=' + !!_na);
     audio.src = fileUrl;
     audio.load();
+    // 1x until the track's remembered speed (if any) arrives via attachMediaResume.
+    modalSetSpeed(1, false);
+    document.getElementById('modal-speed-wrap').style.display = '';
     if (autoplay) { var p = audio.play(); if (p && p.catch) p.catch(function(e){ plLog('preview play rejected: ' + e.name); }); }
     setMediaSession(name, {
       play:  function(){ var p = audio.play(); if (p && p.catch) p.catch(function(){}); },
@@ -1127,7 +1297,7 @@ function openPreview(el, autoplay) {
     attachMediaResume(audio, path, badge, 'played', function() {
       plLog('preview ended, advancing=' + !!_na);
       if (_na) openPreview({dataset: _na}, true);
-    });
+    }, function(d) { if (d.speed) modalSetSpeed(d.speed, false); });
   } else if (type === 'pdf') {
     pdf.src = fileUrl;
     pdf.dataset.mdPath = path;

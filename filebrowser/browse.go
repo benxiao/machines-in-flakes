@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"html/template"
@@ -217,8 +218,14 @@ func (a *App) handleBrowse(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	sortBy := r.URL.Query().Get("sort") // "" or "opened" = last opened first (default); "date" = newest modified first; "name" = alphabetical
+	// "opened" = last opened first (default); "date" = newest modified first;
+	// "name" = alphabetical. An explicit ?sort= wins (one-off view, not saved);
+	// otherwise the folder's remembered order, else the default.
+	sortBy := r.URL.Query().Get("sort")
 	if sortBy == "" {
+		sortBy = a.folderSort(ctx, userID, dirParam)
+	}
+	if !validFolderSort(sortBy) {
 		sortBy = "opened"
 	}
 
@@ -329,6 +336,20 @@ func (a *App) handleBrowse(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	// Mark favorited songs so the listing can show a star on them.
+	var audioPaths []string
+	for _, f := range files {
+		if f.FileType == "audio" {
+			audioPaths = append(audioPaths, f.AbsPath)
+		}
+	}
+	if len(audioPaths) > 0 {
+		favs := a.fetchFavoritePaths(ctx, userID, audioPaths)
+		for i := range files {
+			files[i].Favorite = favs[files[i].AbsPath]
+		}
+	}
+
 	albumArt := findAlbumArt(dirParam)
 
 	plRows, _ := a.db.Query(ctx, `SELECT id, name FROM playlists WHERE user_id = $1 ORDER BY name`, userID)
@@ -353,6 +374,7 @@ func (a *App) handleBrowse(w http.ResponseWriter, r *http.Request) {
 		DirName:       filepath.Base(dirParam),
 		Breadcrumbs:   buildBreadcrumb(dirParam, rootPath),
 		Subdirs:       subdirs,
+		Entries:       mergeEntries(subdirs, files, sortBy),
 		Files:         files,
 		Playlists:     pls,
 		PlaylistsJSON: template.JS(plJSON),
@@ -423,8 +445,8 @@ func chooseLandingPath(lastOpened string, lastOpenedValid bool, sidebarPaths []P
 	return ""
 }
 
-// sortEntries orders subdirs and files in place, independently of each other
-// (the template always lists folders above files regardless of sort mode).
+// sortEntries orders subdirs and files in place, independently of each other.
+// mergeEntries then decides how the two lists are interleaved for display.
 func sortEntries(subdirs []SubdirRow, files []FileRow, sortBy string) {
 	switch sortBy {
 	case "date":
@@ -443,6 +465,29 @@ func sortEntries(subdirs []SubdirRow, files []FileRow, sortBy string) {
 			return openedBefore(files[i].LastOpened, files[i].ModTime, files[j].LastOpened, files[j].ModTime)
 		})
 	}
+}
+
+// mergeEntries builds the display order. By-date is a true chronological
+// order, so folders and files are interleaved newest-first; every other mode
+// keeps folders grouped above files. Both inputs must already be sorted by
+// sortEntries.
+func mergeEntries(subdirs []SubdirRow, files []FileRow, sortBy string) []Entry {
+	out := make([]Entry, 0, len(subdirs)+len(files))
+	i, j := 0, 0
+	for i < len(subdirs) || j < len(files) {
+		takeDir := j >= len(files)
+		if !takeDir && i < len(subdirs) {
+			takeDir = sortBy != "date" || !files[j].ModTime.After(subdirs[i].ModTime)
+		}
+		if takeDir {
+			out = append(out, Entry{Dir: &subdirs[i]})
+			i++
+		} else {
+			out = append(out, Entry{File: &files[j]})
+			j++
+		}
+	}
+	return out
 }
 
 // openedBefore reports whether entry a should sort ahead of entry b under
@@ -506,4 +551,47 @@ func (a *App) handleServeFile(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, filename))
 	}
 	http.ServeFile(w, r, servePath)
+}
+
+func validFolderSort(s string) bool { return s == "opened" || s == "date" || s == "name" }
+
+// folderSort: the user's remembered order for dir, "opened" if none.
+func (a *App) folderSort(ctx context.Context, userID int64, dir string) string {
+	var s string
+	if a.db.QueryRow(ctx, `SELECT sort_by FROM folder_sort WHERE user_id = $1 AND path = $2`, userID, dir).Scan(&s) != nil {
+		return "opened"
+	}
+	return s
+}
+
+// handleSaveFolderSort remembers a folder's order from the sort buttons.
+// The default ("opened") deletes the row, so only non-default folders are kept.
+func (a *App) handleSaveFolderSort(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Dir  string `json:"dir"`
+		Sort string `json:"sort"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || !validFolderSort(req.Sort) {
+		http.Error(w, "bad request", http.StatusBadRequest)
+		return
+	}
+	dir := filepath.Clean(req.Dir)
+	if !a.isAllowedPath(r, dir) {
+		http.Error(w, "Forbidden", http.StatusForbidden)
+		return
+	}
+	var err error
+	if req.Sort == "opened" {
+		_, err = a.db.Exec(r.Context(), `DELETE FROM folder_sort WHERE user_id = $1 AND path = $2`, uid(r), dir)
+	} else {
+		_, err = a.db.Exec(r.Context(), `
+			INSERT INTO folder_sort (user_id, path, sort_by) VALUES ($1, $2, $3)
+			ON CONFLICT (user_id, path) DO UPDATE SET sort_by = EXCLUDED.sort_by
+		`, uid(r), dir, req.Sort)
+	}
+	if err != nil {
+		httpErr(w, err, 500)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }

@@ -52,6 +52,7 @@ func (a *App) handleFavoritesPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	a.fillTrackSpeeds(ctx, userID, tracks)
 	render(w, "favorites", FavoritesPage{ActiveTab: "favorites", IsAdmin: isAdmin(r), Items: favItems, Tracks: tracks})
 }
 
@@ -136,6 +137,23 @@ func (a *App) buildFavoritesQueue(ctx context.Context, userID int64, trimPath fu
 	}
 
 	return favItems, tracks, nil
+}
+
+// fetchFavoritePaths reports which of paths are in the user's favorites.
+func (a *App) fetchFavoritePaths(ctx context.Context, userID int64, paths []string) map[string]bool {
+	out := make(map[string]bool)
+	rows, err := a.db.Query(ctx, `SELECT path FROM favorites WHERE user_id = $1 AND path = ANY($2)`, userID, paths)
+	if err != nil {
+		return out
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var p string
+		if rows.Scan(&p) == nil {
+			out[p] = true
+		}
+	}
+	return out
 }
 
 func (a *App) handleFavoriteList(w http.ResponseWriter, r *http.Request) {
