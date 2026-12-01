@@ -540,7 +540,7 @@
                       ];
                       users.users.rxiao = {
                         isNormalUser = true;
-                        extraGroups = [ "wheel" "docker" ];
+                        extraGroups = [ "wheel" "docker" "dialout" ];
                       };
                       virtualisation.libvirtd.enable = true;
                       virtualisation.docker = {
