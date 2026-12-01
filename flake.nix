@@ -482,6 +482,15 @@
                       };
 
                       programs.gnome-disks.enable = true;
+                      programs.tmux = {
+                        enable = true;
+                        historyLimit = 50000;
+                        extraConfig = ''
+                          set -g mouse on
+                          # every new session starts as three equal-width side-by-side panes
+                          set-hook -g session-created 'split-window -h -c "#{pane_current_path}"; split-window -h -c "#{pane_current_path}"; select-layout even-horizontal; select-pane -t :.0'
+                        '';
+                      };
                       environment.systemPackages = with pkgs; [
                         bartib
                         btop
