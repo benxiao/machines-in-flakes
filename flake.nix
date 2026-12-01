@@ -111,29 +111,47 @@
       # Claude Code against the local model; start `bonsai serve` first.
       # Separate config dir: the normal login, plugins and MCP servers stay
       # out of it (they would not fit in the context anyway).
+      # Starts in bypassPermissions mode: the model runs commands and edits
+      # files without asking. A later `--permission-mode manual` overrides it.
       bonsai-code =
         let
           pkgs = nixpkgs-unstable.legacyPackages.x86_64-linux;
         in
         pkgs.writeShellApplication {
           name = "bonsai-code";
-          runtimeInputs = [ pkgs.curl ];
+          runtimeInputs = [ pkgs.curl pkgs.jq ];
           text = ''
             url=http://127.0.0.1:8090
             if ! curl -sf -m 5 "$url/health" >/dev/null; then
               echo "No model server at $url. Run 'bonsai serve' in another terminal." >&2
               exit 1
             fi
+            # Claude Code assumes 1M tokens for a model it doesn't know and then
+            # never compacts in time, so pass it the running server's size.
+            ctx=$(curl -sf -m 5 "$url/props" | jq -er .default_generation_settings.n_ctx) || {
+              echo "Could not read the context size from $url/props" >&2
+              exit 1
+            }
+            export CLAUDE_CODE_MAX_CONTEXT_TOKENS="''${CLAUDE_CODE_MAX_CONTEXT_TOKENS:-$ctx}"
             unset ANTHROPIC_API_KEY
             export CLAUDE_CONFIG_DIR="$HOME/.claude-local"
             export ANTHROPIC_BASE_URL="$url"
             export ANTHROPIC_AUTH_TOKEN=local
             export ANTHROPIC_MODEL=bonsai
             export ANTHROPIC_DEFAULT_HAIKU_MODEL=bonsai
-            export CLAUDE_CODE_MAX_OUTPUT_TOKENS=8192
+            # Hitting the limit throws the reply away and stops the task, so
+            # keep it generous (a runaway reply still ends after ~12 min at
+            # 46 t/s); a small window such as athena's 32768 keeps 8192.
+            out=8192
+            if [ "$ctx" -ge 131072 ]; then out=32768; fi
+            export CLAUDE_CODE_MAX_OUTPUT_TOKENS="''${CLAUDE_CODE_MAX_OUTPUT_TOKENS:-$out}"
             export CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1
             # claude itself comes from the system PATH
-            exec claude "$@"
+            # No subagents or workflows: llama-server has one slot, so an agent
+            # pushes the main conversation out of it and the whole history
+            # has to be processed again.
+            exec claude --permission-mode bypassPermissions \
+              --disallowedTools "Agent,Workflow,SendMessage,ListAgents" "$@"
           '';
         };
     in
