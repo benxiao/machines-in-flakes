@@ -29,6 +29,7 @@ type App struct {
 	pregenBusy       atomic.Bool // thumbnail pre-generation pass running
 	dupScanning      sync.Map    // key: int64 userID → bool
 	dupResults       sync.Map    // key: int64 userID → *dupScanResult
+	torrents         *torrentSearch
 }
 
 func systemTimezone() string {
@@ -73,6 +74,9 @@ func main() {
 		log.Fatalf("init schema: %v", err)
 	}
 	app.bootstrapAdmin(ctx, os.Getenv("FB_ADMIN_USERNAME"), os.Getenv("FB_ADMIN_PASSWORD"))
+	if err := app.initTorrentSearch(ctx); err != nil {
+		log.Printf("torrents: %v", err)
+	}
 	initTemplates()
 
 	if app.ffmpegPath != "" {

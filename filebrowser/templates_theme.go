@@ -532,6 +532,7 @@ const baseTmpl = `<!DOCTYPE html>
   {{if .IsAdmin}}<a href="/users" {{if eq .ActiveTab "users"}}class="active"{{end}}>Users</a>{{end}}
   {{if .IsAdmin}}<a href="/trash" {{if eq .ActiveTab "trash"}}class="active"{{end}}>Trash</a>{{end}}
   {{if .IsAdmin}}<a href="/duplicates" {{if eq .ActiveTab "duplicates"}}class="active"{{end}}>Duplicates</a>{{end}}
+  {{if .IsAdmin}}<a href="/torrents" {{if eq .ActiveTab "torrents"}}class="active"{{end}}>Torrents</a>{{end}}
   <a href="/settings"   {{if eq .ActiveTab "settings"}}class="active"{{end}}>Settings</a>
   <form action="/logout" method="post" style="margin:0;display:flex;align-items:center;padding:0 4px;flex-shrink:0;margin-left:auto">
     <button type="submit" style="background:transparent;border:1px solid var(--border);color:var(--fg-muted);padding:4px 12px;border-radius:6px;font-size:13px;cursor:pointer;line-height:1.4;white-space:nowrap">Logout</button>

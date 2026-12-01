@@ -88,4 +88,12 @@ func (a *App) registerRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /duplicates/scan", a.handleDuplicatesScan)
 	mux.HandleFunc("GET /duplicates/status", a.handleDuplicatesStatus)
 
+	mux.HandleFunc("GET /torrents", a.handleTorrentsPage)
+	mux.HandleFunc("GET /api/torrents/search", a.handleTorrentSearch)
+	mux.HandleFunc("POST /api/torrents/add", a.handleTorrentAdd)
+	mux.HandleFunc("GET /api/torrents/plugins", a.handleTorrentPluginList)
+	mux.HandleFunc("POST /api/torrents/plugins/preview", a.handleTorrentPluginPreview)
+	mux.HandleFunc("POST /api/torrents/plugins", a.handleTorrentPluginSave)
+	mux.HandleFunc("POST /api/torrents/plugins/{name}/toggle", a.handleTorrentPluginToggle)
+	mux.HandleFunc("POST /api/torrents/plugins/{name}/delete", a.handleTorrentPluginDelete)
 }

@@ -783,7 +783,7 @@
               })
               (makeGoService {
                 pname = "filebrowser";
-                version = "1.33.0";
+                version = "1.39.2";
                 src = ./filebrowser;
                 vendorHash = "sha256-R3f71rgvNDjl++YkFdmm4sXlu2LW9QvUvmVysQQRFJc=";
                 description = "File Browser";
@@ -794,6 +794,10 @@
                 extraEnv = {
                   FB_FFMPEG = "${unstable.ffmpeg-full}/bin/ffmpeg";
                   FB_MARKITDOWN = "${unstable.python3Packages.markitdown}/bin/markitdown";
+                  # Torrents page: qBittorrent search plugins run under this
+                  # python inside a bubblewrap sandbox (network only, no files).
+                  FB_PYTHON = "${unstable.python3}/bin/python3";
+                  FB_BWRAP = "${unstable.bubblewrap}/bin/bwrap";
                   # default for audio shorter than this (seconds) restarting from the top
                   # instead of resuming; 0 = resume every track. Each user can override
                   # it under Settings → Playback.
@@ -802,6 +806,9 @@
                 # Create filebrowser/.env (gitignored) with:
                 #   FB_ADMIN_USERNAME=admin
                 #   FB_ADMIN_PASSWORD=your-password
+                #   FB_QBT_URL=http://127.0.0.1:20080   (qbittorrent-nox, for Torrents → Send)
+                #   FB_QBT_USER=...
+                #   FB_QBT_PASS=...
                 environmentFile = "/home/rxiao/machines-in-flakes/filebrowser/.env";
               })
               ({ lib, ... }: {
