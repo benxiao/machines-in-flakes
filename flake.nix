@@ -310,14 +310,6 @@
             };
           });
 
-          ollamaModule = ({ ... }: {
-            services.ollama = {
-              enable = true;
-              package = unstable.ollama-cuda;
-            };
-            environment.systemPackages = [ unstable.opencode ];
-          });
-
           makeRouterMonitorModule = { routerIp ? "192.168.30.1" }: ({ pkgs, ... }: {
             systemd.services.router-monitor = {
               description = "Router Monitor Service";
@@ -890,8 +882,7 @@
                   };
                 };
               })
-              ollamaModule
-              { environment.systemPackages = [ bonsai-wotan bonsai-code ]; }
+              { environment.systemPackages = [ bonsai-wotan bonsai-code unstable.opencode ]; }
             ];
           });
           # amd ryzen 3950x
