@@ -13,14 +13,15 @@
   outputs = { self, nixpkgs, nixpkgs-unstable, nixpkgs-master, nixos-hardware, vscode-server, home-manager }:
     let
       # Qwen 3.8 27B as PrismML's ternary "Bonsai 2.5", on athena's RTX 2070
-      # (8 GB) and wotan's RTX 30-series. The PTQ1_0 weights need PrismML's llama.cpp fork; stock
+      # (8 GB) and wotan's RTX 3090 (24 GB). The PTQ1_0 weights need PrismML's llama.cpp fork; stock
       # llama.cpp and ollama cannot load them.
       #   nix run .#bonsai            # chat in the terminal
       #   nix run .#bonsai -- serve   # web UI + OpenAI API on localhost:8090
       # cudaArch: one GPU generation only, much faster build (75 = Turing,
       # 86 = Ampere). `.#bonsai` is athena's; on wotan use the installed
       # `bonsai` command or `.#bonsai-wotan`.
-      makeBonsai = { cudaArch }:
+      # ctx: default context size, overridden at run time by BONSAI_CTX.
+      makeBonsai = { cudaArch, ctx ? 32768 }:
         let
           pkgs = import nixpkgs-unstable {
             system = "x86_64-linux";
@@ -95,7 +96,7 @@
             # free VRAM (other users such as Frigate keep theirs) and runs
             # the rest on the CPU. Extra arguments override these defaults.
             exec "${llama-cpp-prism}/bin/$bin" -m "$model" \
-              -c "''${BONSAI_CTX:-32768}" -fa on -ctk q8_0 -ctv q8_0 \
+              -c "''${BONSAI_CTX:-${toString ctx}}" -fa on -ctk q8_0 -ctv q8_0 \
               --fit-target "''${BONSAI_VRAM_MARGIN:-384}" \
               --temp 1.0 --top-p 0.95 --top-k 20 --min-p 0 \
               --chat-template-kwargs '{"reasoning_effort":"medium"}' \
@@ -104,7 +105,8 @@
         };
 
       bonsai = makeBonsai { cudaArch = "75"; };
-      bonsai-wotan = makeBonsai { cudaArch = "86"; };
+      # the model's full context; its q8 KV cache takes about 9 GB
+      bonsai-wotan = makeBonsai { cudaArch = "86"; ctx = 262144; };
 
       # Claude Code against the local model; start `bonsai serve` first.
       # Separate config dir: the normal login, plugins and MCP servers stay
