@@ -11,7 +11,135 @@
     inputs.nixpkgs.follows = "nixpkgs";
   };
   outputs = { self, nixpkgs, nixpkgs-unstable, nixpkgs-master, nixos-hardware, vscode-server, home-manager }:
+    let
+      # Qwen 3.8 27B as PrismML's ternary "Bonsai 2.5", on athena's RTX 2070
+      # (8 GB) and wotan's RTX 30-series. The PTQ1_0 weights need PrismML's llama.cpp fork; stock
+      # llama.cpp and ollama cannot load them.
+      #   nix run .#bonsai            # chat in the terminal
+      #   nix run .#bonsai -- serve   # web UI + OpenAI API on localhost:8090
+      # cudaArch: one GPU generation only, much faster build (75 = Turing,
+      # 86 = Ampere). `.#bonsai` is athena's; on wotan use the installed
+      # `bonsai` command or `.#bonsai-wotan`.
+      makeBonsai = { cudaArch }:
+        let
+          pkgs = import nixpkgs-unstable {
+            system = "x86_64-linux";
+            config.allowUnfree = true;
+          };
+
+          llama-cpp-prism = (pkgs.llama-cpp.override {
+            cudaSupport = true;
+            # 13.3 builds of the fork are reported to segfault on Linux
+            cudaPackages = pkgs.cudaPackages_12_8;
+            # nodejs_latest (web UI build) is not in the cache and takes
+            # hours to compile
+            nodejs_latest = pkgs.nodejs_24;
+          }).overrideAttrs (old: rec {
+            pname = "llama-cpp-prism";
+            version = "b12232-f702476";
+            src = pkgs.fetchFromGitHub {
+              owner = "PrismML-Eng";
+              repo = "llama.cpp";
+              rev = "prism-${version}";
+              hash = "sha256-16G8aMoQ96nLrQ7AhSyjA83s3Q8/I3KcwAgcNN9YqVc=";
+            };
+            npmDepsHash = "sha256-XLtEZsSFdk+2SyfXzBp8HQ2e27PQPpDCn1YjePU1/9w=";
+            # The fork keeps the older upstream layout (web UI in tools/ui,
+            # no publint step); current nixpkgs expects ui/lib/ui.
+            npmRoot = "tools/ui";
+            preConfigure = ''
+              pushd tools/ui
+              LLAMA_BUILD_NUMBER=12232 npm run build
+              popd
+            '';
+            # later -D flags win over the ones inherited from nixpkgs
+            cmakeFlags = old.cmakeFlags ++ [
+              "-DCMAKE_CUDA_ARCHITECTURES=${cudaArch}"
+              "-DGGML_CUDA_FA_ALL_QUANTS=ON" # quantized KV cache + flash attention
+              "-DLLAMA_BUILD_NUMBER=12232"
+              "-DLLAMA_BUILD_COMMIT=f702476"
+            ];
+            doCheck = false;
+          });
+        in
+        pkgs.writeShellApplication {
+          name = "bonsai";
+          runtimeInputs = [ pkgs.curl pkgs.coreutils ];
+          text = ''
+            dir="''${BONSAI_DIR:-$HOME/models/bonsai}"
+            file=Ternary-Bonsai-2.5-27B-PTQ1_0.gguf
+            model="$dir/$file"
+
+            if [ ! -f "$model" ]; then
+              mkdir -p "$dir"
+              echo "Downloading $file (6.0 GB) to $dir" >&2
+              curl -fL --retry 5 -C - -o "$model.part" \
+                "https://huggingface.co/prism-ml/Ternary-Bonsai-2.5-27B-GGUF/resolve/main/$file"
+              echo "929560ec9d37cf3cadd4b00cc87b51c570082a628dd830b4692dc0b2ed18dbbe  $model.part" \
+                | sha256sum -c -
+              mv "$model.part" "$model"
+            fi
+
+            bin=llama-cli
+            extra=()
+            if [ "''${1:-}" = serve ]; then
+              shift
+              bin=llama-server
+              extra=(--host "''${BONSAI_HOST:-127.0.0.1}" --port 8090 -np 1
+                # the model's own template, except that it accepts system
+                # messages after the first one (Claude Code sends them)
+                --chat-template-file ${./bonsai-chat-template.jinja})
+            fi
+
+            # No -ngl: llama.cpp fits as many layers on the GPU as there is
+            # free VRAM (other users such as Frigate keep theirs) and runs
+            # the rest on the CPU. Extra arguments override these defaults.
+            exec "${llama-cpp-prism}/bin/$bin" -m "$model" \
+              -c "''${BONSAI_CTX:-32768}" -fa on -ctk q8_0 -ctv q8_0 \
+              --fit-target "''${BONSAI_VRAM_MARGIN:-384}" \
+              --temp 1.0 --top-p 0.95 --top-k 20 --min-p 0 \
+              --chat-template-kwargs '{"reasoning_effort":"medium"}' \
+              "''${extra[@]}" "$@"
+          '';
+        };
+
+      bonsai = makeBonsai { cudaArch = "75"; };
+      bonsai-wotan = makeBonsai { cudaArch = "86"; };
+
+      # Claude Code against the local model; start `bonsai serve` first.
+      # Separate config dir: the normal login, plugins and MCP servers stay
+      # out of it (they would not fit in the context anyway).
+      bonsai-code =
+        let
+          pkgs = nixpkgs-unstable.legacyPackages.x86_64-linux;
+        in
+        pkgs.writeShellApplication {
+          name = "bonsai-code";
+          runtimeInputs = [ pkgs.curl ];
+          text = ''
+            url=http://127.0.0.1:8090
+            if ! curl -sf -m 5 "$url/health" >/dev/null; then
+              echo "No model server at $url. Run 'bonsai serve' in another terminal." >&2
+              exit 1
+            fi
+            unset ANTHROPIC_API_KEY
+            export CLAUDE_CONFIG_DIR="$HOME/.claude-local"
+            export ANTHROPIC_BASE_URL="$url"
+            export ANTHROPIC_AUTH_TOKEN=local
+            export ANTHROPIC_MODEL=bonsai
+            export ANTHROPIC_DEFAULT_HAIKU_MODEL=bonsai
+            export CLAUDE_CODE_MAX_OUTPUT_TOKENS=8192
+            export CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1
+            # claude itself comes from the system PATH
+            exec claude "$@"
+          '';
+        };
+    in
     {
+      packages.x86_64-linux.bonsai = bonsai;
+      packages.x86_64-linux.bonsai-wotan = bonsai-wotan;
+      packages.x86_64-linux.bonsai-code = bonsai-code;
+
       nixosConfigurations =
         let
           system = "x86_64-linux";
@@ -674,6 +802,7 @@
               (makeRouterMonitorModule { })
               nvidiaModule
               (makeGpuClockLockModule { minClockMHz = 300; maxClockMHz = 900; })
+              { environment.systemPackages = [ bonsai bonsai-code ]; }
               (makeStorageModule {
                 extraPools = [ "blue2t" "c7" "exos12" "exos16" "tm1t" ];
               })
@@ -723,6 +852,7 @@
                 };
               })
               ollamaModule
+              { environment.systemPackages = [ bonsai-wotan bonsai-code ]; }
             ];
           });
           # amd ryzen 3950x
