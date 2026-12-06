@@ -74,6 +74,12 @@ type HeatDay struct {
 type DroneListPage struct {
 	ActiveTab string
 	Drones    []DroneRow
+	Groups    []DroneGroup
+}
+
+type DroneGroup struct {
+	Title  string
+	Drones []DroneRow
 }
 
 type DroneRow struct {
@@ -88,6 +94,7 @@ type DroneRow struct {
 	FirstPhotoID   int
 	HasFlightToday bool
 	DaysInStatus   int
+	DaysSinceFlown int // -1 = never flown
 }
 
 type DronePhotoRow struct {
@@ -1045,7 +1052,7 @@ hr { border: none; border-top: 1px solid #30363d; margin: 32px 0; }
   .bottomnav a { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 0 6px; color: #8b949e; font-size: 11px; }
   .bottomnav a:hover { text-decoration: none; }
   .bottomnav a.active { color: #58a6ff; }
-  .page-header { flex-direction: column; align-items: flex-start; gap: 10px; }
+  .page-header { flex-wrap: wrap; gap: 10px; }
   .section-header { flex-wrap: wrap; gap: 8px; }
   .form-row { flex-direction: column; gap: 0; }
   .form-page { max-width: 100%; }
@@ -1135,17 +1142,16 @@ document.addEventListener('submit', function(e) {
 
 const droneListTmpl = `{{define "content"}}
 <style>
+.drone-group { margin-bottom: 32px; }
+.drone-group-title { display: flex; align-items: baseline; gap: 8px; }
+.drone-group-title .count { color: #8b949e; font-weight: 400; font-size: 13px; }
 .drone-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 16px;
-  margin-top: 4px;
-}
-@media (max-width: 900px) {
-  .drone-grid { grid-template-columns: repeat(2, 1fr); }
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 14px;
 }
 @media (max-width: 640px) {
-  .drone-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .drone-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 }
 .drone-card {
   background: #161b22;
@@ -1162,7 +1168,7 @@ const droneListTmpl = `{{define "content"}}
 .drone-card-photo {
   position: relative;
   width: 100%;
-  aspect-ratio: 4/3;
+  aspect-ratio: 3/2;
   background: #21262d;
   display: flex;
   align-items: center;
@@ -1171,18 +1177,29 @@ const droneListTmpl = `{{define "content"}}
   flex-shrink: 0;
 }
 .drone-card-photo img { width:100%;height:100%;object-fit:cover;display:block; }
-.drone-card-photo-icon { font-size:36px;color:#8b949e; }
-.drone-card-body { padding:10px 12px 6px;flex:1; }
+.drone-card-photo-icon { color:#484f58; }
+.drone-card-body { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
+.drone-card-top { display: flex; align-items: center; gap: 8px; }
 .drone-card-name {
   font-weight: 600;
   font-size: 14px;
+  color: #f0f6fc;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  margin-bottom: 4px;
+  flex: 1;
+  min-width: 0;
 }
-.drone-card-meta { font-size:12px;color:#8b949e;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center; }
-.drone-card-footer { padding:8px 12px;border-top:1px solid #21262d;display:flex;justify-content:flex-end; }
+.drone-card-meta { font-size:12px;color:#8b949e;display:flex;flex-wrap:wrap;gap:2px 10px;align-items:center; }
+.drone-card-bottom { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: auto; }
+.last-flown { font-size: 12px; color: #8b949e; white-space: nowrap; }
+.drone-card .btn-sm { white-space: nowrap; }
+.last-flown.stale { color: #d29922; }
+.drone-card .btn-sm { min-height: 0; padding: 2px 9px; }
+@media (max-width: 640px) {
+  .drone-card-body { padding: 8px 10px 10px; }
+  .drone-card .btn-sm { padding: 4px 10px; }
+}
 </style>
 <div class="page-header">
   <div class="page-header-left">
@@ -1191,40 +1208,50 @@ const droneListTmpl = `{{define "content"}}
   <a href="/drones/new" class="btn btn-primary">+ Add Drone</a>
 </div>
 {{if .Drones}}
+{{range .Groups}}{{if .Drones}}
+<div class="drone-group">
+<h3 class="drone-group-title">{{.Title}} <span class="count">{{len .Drones}}</span></h3>
 <div class="drone-grid">
 {{range .Drones}}
 <div class="drone-card{{if eq .Status "retired"}} retired{{end}}" onclick="window.location='/drones/{{.ID}}'">
   <div class="drone-card-photo">
     {{if .FirstPhotoID}}
-    <img src="/drone-photos/{{.FirstPhotoID}}" alt="{{.Name}}" onclick="event.stopPropagation();openLightbox('/drone-photos/{{.FirstPhotoID}}')">
+    <img src="/drone-photos/{{.FirstPhotoID}}" alt="{{.Name}}" loading="lazy" onclick="event.stopPropagation();openLightbox('/drone-photos/{{.FirstPhotoID}}')">
     {{else}}
-    <span class="drone-card-photo-icon">✈</span>
+    <svg class="drone-card-photo-icon" viewBox="0 0 32 32" width="44" height="44" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="16" y1="16" x2="7" y2="7"/><line x1="16" y1="16" x2="25" y2="7"/><line x1="16" y1="16" x2="7" y2="25"/><line x1="16" y1="16" x2="25" y2="25"/><circle cx="7" cy="7" r="3.5"/><circle cx="25" cy="7" r="3.5"/><circle cx="7" cy="25" r="3.5"/><circle cx="25" cy="25" r="3.5"/></svg>
     {{end}}
   </div>
   <div class="drone-card-body">
-    <div class="drone-card-name" title="{{.Name}}">{{.Name}}</div>
+    <div class="drone-card-top">
+      <div class="drone-card-name" title="{{.Name}}">{{.Name}}</div>
+      {{if or (eq .Status "build") (eq .Status "repairing")}}<span class="badge {{badgeClass .Status}}">{{.Status}}{{if eq .Status "repairing"}} {{.DaysInStatus}}d{{end}}</span>{{end}}
+    </div>
     <div class="drone-card-meta">
-      <span class="badge {{badgeClass .Status}}">{{.Status}}</span>
-      {{if eq .Status "repairing"}}<span style="color:#d29922" title="In repair since status change">{{.DaysInStatus}}d</span>{{end}}
       {{if .SizeInch}}<span>{{.SizeInch}}"</span>{{end}}
       {{if .CellLabel}}<span>{{.CellLabel}}</span>{{end}}
-      {{if gt .FlightCount 0}}<span>{{.FlightCount}} flights</span>{{end}}
-      {{if gt .PacksFlown 0}}<span>{{.PacksFlown}} packs</span>{{end}}
+      {{if gt .FlightCount 0}}<span>{{.FlightCount}} flight{{if ne .FlightCount 1}}s{{end}}</span>{{end}}
       {{if .Sub250g}}<span style="color:#3fb950">sub 250g</span>{{end}}
     </div>
-  </div>
-  <div class="drone-card-footer" onclick="event.stopPropagation()">
-    {{if .HasFlightToday}}
-    <button class="btn btn-sm btn-secondary" disabled title="Already flown today">+ Flight</button>
-    {{else}}
-    <form class="inline" method="POST" action="/drones/{{.ID}}/quick-flight">
-      <button class="btn btn-sm btn-secondary" type="submit" title="Log quick flight" onclick="return confirm('Log a quick flight for {{.Name}}?')">+ Flight</button>
-    </form>
-    {{end}}
+    <div class="drone-card-bottom">
+      <span class="last-flown{{if and (eq .Status "flying") (gt .DaysSinceFlown 90)}} stale{{end}}">{{if lt .DaysSinceFlown 0}}never flown{{else if eq .DaysSinceFlown 0}}flown today{{else}}<span class="hide-mobile">flown </span>{{.DaysSinceFlown}}d ago{{end}}</span>
+      {{if ne .Status "retired"}}
+      <span onclick="event.stopPropagation()">
+      {{if .HasFlightToday}}
+      <button class="btn btn-sm btn-secondary" disabled title="Already flown today">+ Flight</button>
+      {{else}}
+      <form class="inline" method="POST" action="/drones/{{.ID}}/quick-flight">
+        <button class="btn btn-sm btn-secondary" type="submit" title="Log quick flight" onclick="return confirm('Log a quick flight for {{.Name}}?')">+ Flight</button>
+      </form>
+      {{end}}
+      </span>
+      {{end}}
+    </div>
   </div>
 </div>
 {{end}}
 </div>
+</div>
+{{end}}{{end}}
 {{else}}
 <p class="muted">No drones yet. <a href="/drones/new">Add your first drone.</a></p>
 {{end}}

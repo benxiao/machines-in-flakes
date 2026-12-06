@@ -249,7 +249,8 @@ func (a *App) handleDrones(w http.ResponseWriter, r *http.Request) {
                COALESCE(sz.label,''), COALESCE(c.label,''),
                d.sub_250g,
                fl.flight_count, COALESCE(dp.id,0), fl.has_today,
-               GREATEST(CURRENT_DATE - d.status_changed_at::date, 0)::int, pk.packs
+               GREATEST(CURRENT_DATE - d.status_changed_at::date, 0)::int, pk.packs,
+               COALESCE(CURRENT_DATE - fl.last_flown, -1)::int
         FROM drones d
         LEFT JOIN sizes sz ON sz.id=d.size_id
         LEFT JOIN cells c ON c.id=d.cell_id
@@ -258,7 +259,8 @@ func (a *App) handleDrones(w http.ResponseWriter, r *http.Request) {
         ) dp ON true
         LEFT JOIN LATERAL (
             SELECT COUNT(*)::int AS flight_count,
-                   COALESCE(bool_or(s.session_date=CURRENT_DATE), false) AS has_today
+                   COALESCE(bool_or(s.session_date=CURRENT_DATE), false) AS has_today,
+                   MAX(s.session_date) AS last_flown
             FROM session_drones sd
             JOIN sessions s ON s.id=sd.session_id
             WHERE sd.drone_id=d.id AND s.type='flight'
@@ -269,7 +271,7 @@ func (a *App) handleDrones(w http.ResponseWriter, r *http.Request) {
             JOIN sessions s2 ON s2.id=sdb.session_id AND s2.type='flight'
             WHERE sdb.drone_id=d.id
         ) pk ON true
-        ORDER BY d.name`)
+        ORDER BY fl.last_flown DESC NULLS LAST, d.name`)
 	if err != nil {
 		httpErr(w, err)
 		return
@@ -279,7 +281,7 @@ func (a *App) handleDrones(w http.ResponseWriter, r *http.Request) {
 	for rows.Next() {
 		var d DroneRow
 		if err := rows.Scan(&d.ID, &d.Name, &d.Status,
-			&d.SizeInch, &d.CellLabel, &d.Sub250g, &d.FlightCount, &d.FirstPhotoID, &d.HasFlightToday, &d.DaysInStatus, &d.PacksFlown); err != nil {
+			&d.SizeInch, &d.CellLabel, &d.Sub250g, &d.FlightCount, &d.FirstPhotoID, &d.HasFlightToday, &d.DaysInStatus, &d.PacksFlown, &d.DaysSinceFlown); err != nil {
 			httpErr(w, err)
 			return
 		}
@@ -289,7 +291,20 @@ func (a *App) handleDrones(w http.ResponseWriter, r *http.Request) {
 		httpErr(w, err)
 		return
 	}
-	render(w, "drone-list", DroneListPage{ActiveTab: "drones", Drones: drones})
+	// Group by status: flying, then on the bench (build/repairing), then retired.
+	// Within a group the query order (most recently flown first) is kept.
+	groups := []DroneGroup{{Title: "Flying"}, {Title: "On the bench"}, {Title: "Retired"}}
+	for _, d := range drones {
+		switch d.Status {
+		case "flying":
+			groups[0].Drones = append(groups[0].Drones, d)
+		case "retired":
+			groups[2].Drones = append(groups[2].Drones, d)
+		default:
+			groups[1].Drones = append(groups[1].Drones, d)
+		}
+	}
+	render(w, "drone-list", DroneListPage{ActiveTab: "drones", Drones: drones, Groups: groups})
 }
 
 func (a *App) motorOptions(r *http.Request) ([]OptionItem, error) {
