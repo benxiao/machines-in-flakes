@@ -901,6 +901,8 @@ h3 { font-size: 16px; font-weight: 600; margin: 0 0 12px; color: #f0f6fc; }
 .page-header-left h2 { margin-bottom: 4px; }
 .summary { color: #8b949e; font-size: 13px; }
 .crumb { display: inline-block; color: #8b949e; font-size: 13px; margin-bottom: 6px; }
+.add-link { color: #8b949e; font-size: 13px; border-bottom: 1px dashed #30363d; }
+.add-link:hover { color: #58a6ff; border-bottom-color: #58a6ff; text-decoration: none; }
 .crumb:hover { color: #58a6ff; text-decoration: none; }
 table { width: 100%; border-collapse: collapse; }
 th {
@@ -1104,6 +1106,15 @@ const baseTmpl = `<!DOCTYPE html>
 {{template "content" .}}
 </main>
 <script>
+// Hide columns that are empty ("—" or blank) in every body row.
+document.querySelectorAll('table.hide-empty-cols').forEach(function(t){
+  var rows=t.tBodies[0]?Array.from(t.tBodies[0].rows):[]; if(!rows.length)return;
+  var heads=t.tHead?t.tHead.rows[0].cells:[];
+  for(var i=heads.length-1;i>=0;i--){
+    var empty=rows.every(function(r){var c=r.cells[i];if(!c)return true;var v=c.textContent.trim();return (v===''||v==='—')&&!c.querySelector('img,svg,input,button,select,form');});
+    if(empty){heads[i].style.display='none';rows.forEach(function(r){if(r.cells[i])r.cells[i].style.display='none';});}
+  }
+});
 document.addEventListener('submit', function(e) {
   var action = e.target.getAttribute('action') || '';
   if (action.indexOf('/delete') !== -1) {
@@ -1752,7 +1763,7 @@ const inventoryTmpl = `{{define "content"}}
   </div>
   {{if .Frames}}
   <div class="table-wrap">
-  <table>
+  <table class="hide-empty-cols">
   <thead><tr><th></th><th class="hide-mobile">Brand</th><th>Name</th><th class="hide-mobile">Size</th><th>Owned</th><th class="hide-mobile">Installed</th><th>Avail.</th><th class="hide-mobile">Installed On</th><th></th></tr></thead>
   <tbody>
   {{range .Frames}}
@@ -1784,7 +1795,7 @@ const inventoryTmpl = `{{define "content"}}
   </div>
   {{if .FCs}}
   <div class="table-wrap">
-  <table>
+  <table class="hide-empty-cols">
   <thead><tr><th></th><th class="hide-mobile">Brand</th><th>Name</th><th class="hide-mobile">MCU</th><th class="hide-mobile">Firmware</th><th>Owned</th><th class="hide-mobile">Installed</th><th>Avail.</th><th class="hide-mobile">Installed On</th><th></th></tr></thead>
   <tbody>
   {{range .FCs}}
@@ -1817,7 +1828,7 @@ const inventoryTmpl = `{{define "content"}}
   </div>
   {{if .ESCs}}
   <div class="table-wrap">
-  <table>
+  <table class="hide-empty-cols">
   <thead><tr><th></th><th class="hide-mobile">Brand</th><th>Name</th><th class="hide-mobile">Current</th><th class="hide-mobile">Max Cell</th><th>Owned</th><th class="hide-mobile">Installed</th><th>Avail.</th><th class="hide-mobile">Installed On</th><th></th></tr></thead>
   <tbody>
   {{range .ESCs}}
@@ -1850,7 +1861,7 @@ const inventoryTmpl = `{{define "content"}}
   </div>
   {{if .Motors}}
   <div class="table-wrap">
-  <table>
+  <table class="hide-empty-cols">
   <thead><tr><th></th><th class="hide-mobile">Brand</th><th>Name</th><th class="hide-mobile">Stator</th><th class="hide-mobile">KV</th><th>Owned</th><th class="hide-mobile">Installed</th><th>Avail.</th><th class="hide-mobile">Installed On</th><th></th></tr></thead>
   <tbody>
   {{range .Motors}}
@@ -1883,7 +1894,7 @@ const inventoryTmpl = `{{define "content"}}
   </div>
   {{if .VTXs}}
   <div class="table-wrap">
-  <table>
+  <table class="hide-empty-cols">
   <thead><tr><th></th><th class="hide-mobile">Brand</th><th>Name</th><th>Owned</th><th class="hide-mobile">Installed</th><th>Avail.</th><th class="hide-mobile">Installed On</th><th></th></tr></thead>
   <tbody>
   {{range .VTXs}}
@@ -1914,7 +1925,7 @@ const inventoryTmpl = `{{define "content"}}
   </div>
   {{if .GPSs}}
   <div class="table-wrap">
-  <table>
+  <table class="hide-empty-cols">
   <thead><tr><th></th><th class="hide-mobile">Brand</th><th>Name</th><th>Owned</th><th class="hide-mobile">Installed</th><th>Avail.</th><th class="hide-mobile">Installed On</th><th></th></tr></thead>
   <tbody>
   {{range .GPSs}}
@@ -1945,7 +1956,7 @@ const inventoryTmpl = `{{define "content"}}
   </div>
   {{if .RXs}}
   <div class="table-wrap">
-  <table>
+  <table class="hide-empty-cols">
   <thead><tr><th></th><th class="hide-mobile">Brand</th><th>Name</th><th class="hide-mobile">Protocol</th><th>Owned</th><th class="hide-mobile">Installed</th><th>Avail.</th><th class="hide-mobile">Installed On</th><th></th></tr></thead>
   <tbody>
   {{range .RXs}}
@@ -2477,7 +2488,7 @@ const batteryListTmpl = `{{define "content"}}
 </div>
 {{if .Batteries}}
 <div class="table-wrap">
-<table>
+<table class="hide-empty-cols">
 <thead><tr>
   <th></th><th class="hide-mobile">Brand</th><th>Name</th><th class="hide-mobile">Cell</th><th>mAh</th><th class="hide-mobile">Weight</th><th>Owned</th><th title="Total packs used across sessions">Cycles</th><th class="hide-mobile">Last Used</th><th>Assigned To</th><th></th>
 </tr></thead>
@@ -2595,7 +2606,7 @@ const propListTmpl = `{{define "content"}}
 </div>
 {{if .Propellers}}
 <div class="table-wrap">
-<table>
+<table class="hide-empty-cols">
 <thead><tr>
   <th></th><th class="hide-mobile">Brand</th><th>Name</th><th class="hide-mobile">Size</th><th class="hide-mobile">Pitch</th><th class="hide-mobile">Blades</th>
   <th>Qty</th><th class="hide-mobile">Reorder At</th><th class="hide-mobile">Drone</th>
@@ -2713,7 +2724,7 @@ const logListTmpl = `{{define "content"}}
 </div>
 {{if .Sessions}}
 <div class="table-wrap">
-<table>
+<table class="hide-empty-cols">
 <thead><tr>
   <th>Date</th><th>Title / Notes</th><th>Drone</th><th class="hide-mobile">Type</th><th class="hide-mobile">Duration</th><th class="hide-mobile">Location</th><th class="hide-mobile">Batteries</th>
 </tr></thead>
@@ -2883,9 +2894,9 @@ const sessionDetailTmpl = `{{define "content"}}
 <tr><td class="muted" style="padding:6px 12px 6px 0;width:120px">Drones</td><td>{{.DroneNames}}</td></tr>
 <tr><td class="muted" style="padding:6px 12px 6px 0">Type</td><td><span class="badge {{badgeClass .Type}}">{{.Type}}</span></td></tr>
 <tr><td class="muted" style="padding:6px 12px 6px 0">Date</td><td>{{.Date}}</td></tr>
-<tr><td class="muted" style="padding:6px 12px 6px 0">Duration</td><td>{{if gt .Duration 0}}{{.Duration}} min{{else}}—{{end}}</td></tr>
-<tr><td class="muted" style="padding:6px 12px 6px 0">Location</td><td>{{dash .Location}}</td></tr>
-<tr><td class="muted" style="padding:6px 12px 6px 0;vertical-align:top">Notes</td><td style="white-space:pre-wrap">{{dash .Notes}}</td></tr>
+<tr><td class="muted" style="padding:6px 12px 6px 0">Duration</td><td>{{if gt .Duration 0}}{{.Duration}} min{{else}}<a class="add-link" href="/log/{{.ID}}/edit">+ add duration</a>{{end}}</td></tr>
+<tr><td class="muted" style="padding:6px 12px 6px 0">Location</td><td>{{if .Location}}{{.Location}}{{else}}<a class="add-link" href="/log/{{.ID}}/edit">+ add location</a>{{end}}</td></tr>
+<tr><td class="muted" style="padding:6px 12px 6px 0;vertical-align:top">Notes</td><td style="white-space:pre-wrap">{{if .Notes}}{{.Notes}}{{else}}<a class="add-link" href="/log/{{.ID}}/edit">+ add notes</a>{{end}}</td></tr>
 </table>
 
 {{if .Checklist}}
