@@ -498,6 +498,11 @@ type SessionRow struct {
 	BatteryList       string
 	IsQuickFlight     bool
 	ChecklistComplete bool
+	MonthLabel        string   // set on the first session of each month
+	DayLabel          string   // e.g. "Sat 5"
+	DayName           string   // "Sat"
+	DayNum            string   // "5"
+	Drones            []string // DroneNames split, for chips
 }
 
 type BatteryCheck struct {
@@ -1125,7 +1130,7 @@ const baseTmpl = `<!DOCTYPE html>
 <script>
 // Hide columns that are empty ("—" or blank) in every body row.
 document.querySelectorAll('table.hide-empty-cols').forEach(function(t){
-  var rows=t.tBodies[0]?Array.from(t.tBodies[0].rows):[]; if(!rows.length)return;
+  var rows=t.tBodies[0]?Array.from(t.tBodies[0].rows).filter(function(r){return !r.classList.contains('group-row');}):[]; if(!rows.length)return;
   var heads=t.tHead?t.tHead.rows[0].cells:[];
   for(var i=heads.length-1;i>=0;i--){
     var empty=rows.every(function(r){var c=r.cells[i];if(!c)return true;var v=c.textContent.trim();return (v===''||v==='—')&&!c.querySelector('img,svg,input,button,select,form');});
@@ -2794,25 +2799,56 @@ const logListTmpl = `{{define "content"}}
   <a href="/log/new" class="btn btn-primary">+ Log Session</a>
 </div>
 {{if .Sessions}}
-<div class="table-wrap">
+<style>
+tr.group-row td { background: #0d1117; color: #f0f6fc; font-weight: 600; font-size: 13px; padding: 14px 12px 6px; border-bottom: 1px solid #30363d; cursor: default; }
+tr.group-row:hover td { background: #0d1117; }
+.log-cards { display: none; }
+.log-month { font-weight: 600; color: #f0f6fc; margin: 18px 0 8px; font-size: 13px; }
+.log-month:first-child { margin-top: 0; }
+.log-card { display: flex; gap: 12px; background: #161b22; border: 1px solid #30363d; border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; color: inherit; }
+.log-card:hover { text-decoration: none; border-color: #58a6ff; }
+.log-card-day { flex: 0 0 38px; text-align: center; color: #8b949e; font-size: 11px; line-height: 1.2; padding-top: 2px; }
+.log-card-day b { display: block; font-size: 18px; color: #f0f6fc; font-weight: 600; }
+.log-card-main { flex: 1; min-width: 0; }
+.log-card-title { font-weight: 500; color: #f0f6fc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.chip { font-size: 11px; padding: 1px 7px; border-radius: 10px; background: #21262d; color: #c9d1d9; }
+.log-card-sub { font-size: 12px; color: #8b949e; margin-top: 4px; }
+@media (max-width: 640px) { .log-table { display: none; } .log-cards { display: block; } }
+</style>
+<div class="table-wrap log-table">
 <table class="hide-empty-cols">
 <thead><tr>
-  <th>Date</th><th>Title / Notes</th><th>Drone</th><th class="hide-mobile">Type</th><th class="hide-mobile">Duration</th><th class="hide-mobile">Location</th><th class="hide-mobile">Batteries</th>
+  <th>Date</th><th>Title / Notes</th><th>Drone</th><th></th><th>Duration</th><th>Location</th><th>Batteries</th>
 </tr></thead>
 <tbody>
 {{range .Sessions}}
+{{if .MonthLabel}}<tr class="group-row"><td colspan="7">{{.MonthLabel}}</td></tr>{{end}}
 <tr {{if .IsQuickFlight}}class="quick-flight-row"{{end}} style="cursor:pointer" onclick="window.location='/log/{{.ID}}'">
-  <td class="muted" style="white-space:nowrap">{{.SessionDate}}</td>
-  <td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{if .Title}}<strong>{{.Title}}</strong>{{else}}<span class="muted">{{dash .Notes}}</span>{{end}}</td>
-  <td><strong>{{.DroneNames}}</strong></td>
-  <td class="hide-mobile"><span class="badge {{badgeClass .Type}}">{{.Type}}</span>{{if .ChecklistComplete}}&nbsp;<span title="Preflight complete" style="color:#3fb950;font-size:13px">✓</span>{{end}}</td>
-  <td class="muted hide-mobile">{{if gt .DurationMin 0}}{{.DurationMin}}m{{else}}—{{end}}</td>
-  <td class="muted hide-mobile">{{dash .Location}}</td>
-  <td class="muted hide-mobile" style="font-size:12px">{{dash .BatteryList}}</td>
+  <td class="muted" style="white-space:nowrap">{{.DayLabel}}</td>
+  <td style="max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{if .Title}}<strong>{{.Title}}</strong>{{else}}<span class="muted">{{dash .Notes}}</span>{{end}}</td>
+  <td>{{.DroneNames}}</td>
+  <td style="white-space:nowrap">{{if ne .Type "flight"}}<span class="badge {{badgeClass .Type}}">{{.Type}}</span>{{end}}{{if .ChecklistComplete}} <span title="Preflight complete" style="color:#3fb950;font-size:13px">✓</span>{{end}}</td>
+  <td class="muted">{{if gt .DurationMin 0}}{{.DurationMin}}m{{else}}—{{end}}</td>
+  <td class="muted">{{dash .Location}}</td>
+  <td class="muted" style="font-size:12px">{{dash .BatteryList}}</td>
 </tr>
 {{end}}
 </tbody>
 </table>
+</div>
+<div class="log-cards">
+{{range .Sessions}}
+{{if .MonthLabel}}<div class="log-month">{{.MonthLabel}}</div>{{end}}
+<a class="log-card{{if .IsQuickFlight}} quick-flight-row{{end}}" href="/log/{{.ID}}">
+  <div class="log-card-day">{{.DayName}}<b>{{.DayNum}}</b></div>
+  <div class="log-card-main">
+    <div class="log-card-title">{{if .Title}}{{.Title}}{{else if .Notes}}{{.Notes}}{{else}}<span class="muted">Untitled session</span>{{end}}{{if ne .Type "flight"}} <span class="badge {{badgeClass .Type}}">{{.Type}}</span>{{end}}</div>
+    <div class="chips">{{range .Drones}}<span class="chip">{{.}}</span>{{end}}</div>
+    {{if or .Location .BatteryList}}<div class="log-card-sub">{{.Location}}{{if and .Location .BatteryList}} · {{end}}{{.BatteryList}}</div>{{end}}
+  </div>
+</a>
+{{end}}
 </div>
 {{else}}
 <p class="muted">No sessions logged. <a href="/log/new">Log your first session.</a></p>
@@ -2820,7 +2856,13 @@ const logListTmpl = `{{define "content"}}
 <script>
 (function(){
   var show=localStorage.getItem('showQuickFlights')==='1';
-  document.querySelectorAll('tr.quick-flight-row').forEach(function(r){r.style.display=show?'':'none';});
+  document.querySelectorAll('.quick-flight-row').forEach(function(r){r.style.display=show?'':'none';});
+  // hide month headers whose sessions are all hidden
+  document.querySelectorAll('tr.group-row, .log-month').forEach(function(h){
+    var n=h.nextElementSibling, any=false;
+    while(n && !n.classList.contains('group-row') && !n.classList.contains('log-month')){ if(n.style.display!=='none'){any=true;break;} n=n.nextElementSibling; }
+    if(!any) h.style.display='none';
+  });
 })();
 </script>
 {{end}}`

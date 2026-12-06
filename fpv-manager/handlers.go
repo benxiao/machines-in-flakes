@@ -2498,12 +2498,23 @@ func (a *App) handleLog(w http.ResponseWriter, r *http.Request) {
 	}
 	defer rows.Close()
 	var sessions []SessionRow
+	prevMonth := ""
 	for rows.Next() {
 		var s SessionRow
 		if err := rows.Scan(&s.ID, &s.Title, &s.Type, &s.SessionDate,
 			&s.DurationMin, &s.Location, &s.Notes, &s.DroneNames, &s.BatteryList, &s.IsQuickFlight, &s.ChecklistComplete); err != nil {
 			httpErr(w, err)
 			return
+		}
+		if d, err := time.Parse("2006-01-02", s.SessionDate); err == nil {
+			s.DayLabel = d.Format("Mon 2")
+			s.DayName, s.DayNum = d.Format("Mon"), d.Format("2")
+			if m := d.Format("January 2006"); m != prevMonth {
+				s.MonthLabel, prevMonth = m, m
+			}
+		}
+		if s.DroneNames != "" {
+			s.Drones = strings.Split(s.DroneNames, ", ")
 		}
 		sessions = append(sessions, s)
 	}
