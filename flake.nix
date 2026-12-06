@@ -904,6 +904,17 @@
                   FPV_FFMPEG = "${unstable.ffmpeg-full}/bin/ffmpeg";
                 };
               })
+              # MCP server for Claude Code (stdio); on PATH as fpv-manager-mcp
+              ({ pkgs, ... }: {
+                environment.systemPackages = [
+                  (pkgs.buildGoModule {
+                    pname = "fpv-manager-mcp";
+                    version = "1.0.0";
+                    src = ./fpv-manager-mcp;
+                    vendorHash = "sha256-U3vMO5ZssiExX2olrvlO5uHTS6Z1pHeJVUSLgRm9ZyE=";
+                  })
+                ];
+              })
               (makeGoService {
                 pname = "kanban";
                 version = "0.1.0";
