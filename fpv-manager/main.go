@@ -15,6 +15,7 @@ import (
 var appVersion = "dev"
 
 type App struct {
+	routes     []string // registered route patterns (for the usage report)
 	db         *pgxpool.Pool
 	videoDir   string
 	ffmpegPath string
@@ -78,8 +79,9 @@ func main() {
 	if addr == "" {
 		addr = ":10091"
 	}
-	mux := http.NewServeMux()
+	mux := &routeMux{ServeMux: http.NewServeMux()}
 	app.registerRoutes(mux)
+	app.routes = mux.patterns
 	log.Printf("fpv-manager listening on %s", addr)
-	log.Fatal(http.ListenAndServe(addr, mux))
+	log.Fatal(http.ListenAndServe(addr, app.withUsage(mux.ServeMux)))
 }

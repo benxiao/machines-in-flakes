@@ -108,6 +108,11 @@ func (a *App) handleStats(w http.ResponseWriter, r *http.Request) {
 	}
 	page.Weeks = weeks
 
+	page.Usage, err = a.usageReport(ctx, a.routes)
+	if err != nil {
+		httpErr(w, err)
+		return
+	}
 	render(w, "stats", page)
 }
 

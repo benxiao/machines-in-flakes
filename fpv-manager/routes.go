@@ -2,7 +2,7 @@ package main
 
 import "net/http"
 
-func (a *App) registerRoutes(mux *http.ServeMux) {
+func (a *App) registerRoutes(mux *routeMux) {
 	for _, o := range photoOwners {
 		mux.HandleFunc("POST /"+o.Prefix+"/{id}/photos", a.photoUpload(o))
 	}

@@ -20,6 +20,7 @@ type PartOption struct {
 
 type StatsPage struct {
 	ActiveTab    string
+	Usage        UsageReport
 	TotalFlights int
 	FlightDays   int
 	TotalMinutes int

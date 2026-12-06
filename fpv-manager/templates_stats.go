@@ -97,4 +97,39 @@ const statsTmpl = `{{define "content"}}
 
 </div>
 </div>
+
+<div class="section" id="usage">
+<h3 style="margin-bottom:4px">How the app is used <span class="muted" style="font-weight:400;font-size:12px">(last {{if lt .Usage.Days 90}}{{.Usage.Days}} day{{if ne .Usage.Days 1}}s{{end}}{{else}}90 days{{end}}{{if .Usage.Since}}, tracking since {{.Usage.Since}}{{end}})</span></h3>
+{{if not .Usage.Since}}<p class="muted">Nothing recorded yet — page views and actions are counted from now on.</p>
+{{else}}
+<div class="stats-grid">
+<div>
+<h3 style="font-size:13px;margin:12px 0 4px" class="muted">Pages viewed <span style="font-weight:400">· count, then mobile / desktop</span></h3>
+{{range .Usage.Pages}}
+<div class="bar-row">
+  <div class="bar-name" style="font-family:ui-monospace,monospace;font-size:12px" title="{{.Pattern}}">{{.Pattern}}</div>
+  <div class="bar-track"><div class="bar-fill" style="width:{{.BarPct}}%"></div></div>
+  <div class="bar-val">{{.Total}}</div>
+  <div class="bar-last" title="mobile / desktop · last {{.LastSeen}}">{{.Mobile}} / {{.Desktop}}</div>
+</div>
+{{end}}
+</div>
+<div>
+<h3 style="font-size:13px;margin:12px 0 4px" class="muted">Actions</h3>
+{{range .Usage.Actions}}
+<div class="bar-row">
+  <div class="bar-name" style="font-family:ui-monospace,monospace;font-size:12px" title="{{.Pattern}}">{{.Pattern}}</div>
+  <div class="bar-track"><div class="bar-fill green" style="width:{{.BarPct}}%"></div></div>
+  <div class="bar-val">{{.Total}}</div>
+  <div class="bar-last" title="mobile / desktop · last {{.LastSeen}}">{{.Mobile}} / {{.Desktop}}</div>
+</div>
+{{else}}<p class="muted">No actions yet.</p>{{end}}
+{{if and .Usage.Unvisited (ge .Usage.Days 14)}}
+<h3 style="font-size:13px;margin:18px 0 4px" class="muted">Never opened</h3>
+<p style="font-family:ui-monospace,monospace;font-size:12px;color:#8b949e;line-height:1.8">{{range $i, $p := .Usage.Unvisited}}{{if $i}} · {{end}}{{$p}}{{end}}</p>
+{{end}}
+</div>
+</div>
+{{end}}
+</div>
 {{end}}`
