@@ -77,8 +77,8 @@ func (a *App) handlePropNew(w http.ResponseWriter, r *http.Request) {
 		_, err := a.db.Exec(ctx,
 			`INSERT INTO propellers (brand_id,name,size_id,pitch,blade_count,quantity,reorder_threshold,notes)
              VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
-			nullIntPtr(r.FormValue("brand_id")), name,
-			nullIntPtr(r.FormValue("size_id")), nullFloat64(r.FormValue("pitch")),
+			nullID(r.FormValue("brand_id")), name,
+			nullID(r.FormValue("size_id")), nullFloat64(r.FormValue("pitch")),
 			bc, qty, rt, r.FormValue("notes"))
 		if err != nil {
 			httpErr(w, err)
@@ -121,8 +121,8 @@ func (a *App) handlePropEdit(w http.ResponseWriter, r *http.Request) {
 		_, err := a.db.Exec(ctx,
 			`UPDATE propellers SET brand_id=$1,name=$2,size_id=$3,pitch=$4,blade_count=$5,
              quantity=$6,reorder_threshold=$7,notes=$8 WHERE id=$9`,
-			nullIntPtr(r.FormValue("brand_id")), name,
-			nullIntPtr(r.FormValue("size_id")), nullFloat64(r.FormValue("pitch")),
+			nullID(r.FormValue("brand_id")), name,
+			nullID(r.FormValue("size_id")), nullFloat64(r.FormValue("pitch")),
 			bc, qty, rt, r.FormValue("notes"), id)
 		if err != nil {
 			httpErr(w, err)

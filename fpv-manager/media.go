@@ -53,7 +53,7 @@ func (a *App) handleVideoUpload(w http.ResponseWriter, r *http.Request) {
 
 	_, err = a.db.Exec(ctx,
 		`INSERT INTO session_videos (session_id,filename,original_name,drone_id) VALUES ($1,$2,$3,$4)`,
-		id, filename, header.Filename, nullIntPtr(r.FormValue("drone_id")))
+		id, filename, header.Filename, nullID(r.FormValue("drone_id")))
 	if err != nil {
 		os.Remove(dst)
 		httpErr(w, err)
@@ -371,7 +371,7 @@ func (a *App) handleVideoDrone(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	a.db.Exec(ctx, `UPDATE session_videos SET drone_id=$1 WHERE id=$2`, nullIntPtr(r.FormValue("drone_id")), id)
+	a.db.Exec(ctx, `UPDATE session_videos SET drone_id=$1 WHERE id=$2`, nullID(r.FormValue("drone_id")), id)
 	http.Redirect(w, r, fmt.Sprintf("/log/%d", sessionID), http.StatusSeeOther)
 }
 

@@ -26,6 +26,15 @@ func nullIntPtr(s string) *int {
 	return &v
 }
 
+// nullID parses a foreign-key form value; blank, invalid or <=0 ("— none —"
+// options use 0) become NULL.
+func nullID(s string) *int {
+	if p := nullIntPtr(s); p != nil && *p > 0 {
+		return p
+	}
+	return nil
+}
+
 func nullFloat64(s string) *float64 {
 	s = strings.TrimSpace(s)
 	if s == "" {

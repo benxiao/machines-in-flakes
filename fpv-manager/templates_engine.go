@@ -89,13 +89,7 @@ func initTemplates() {
 	add("drone-edit", droneEditTmpl)
 	add("drone-form", droneFormTmpl)
 	add("inventory", inventoryTmpl)
-	add("frame-form", frameFormTmpl)
-	add("fc-form", fcFormTmpl)
-	add("esc-form", escFormTmpl)
-	add("motor-form", motorFormTmpl)
-	add("vtx-form", vtxFormTmpl)
-	add("gps-form", gpsFormTmpl)
-	add("rx-form", rxFormTmpl)
+	add("part-form", partFormTmpl)
 	add("battery-list", batteryListTmpl)
 	add("battery-form", batteryFormTmpl)
 	add("prop-list", propListTmpl)
@@ -397,7 +391,13 @@ const baseTmpl = `<!DOCTYPE html>
 <main>
 {{template "content" .}}
 </main>
+<div id="lightbox" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:9999;align-items:center;justify-content:center" onclick="closeLightbox()">
+  <img id="lightbox-img" src="" style="max-width:90vw;max-height:90vh;border-radius:8px;object-fit:contain;box-shadow:0 8px 40px rgba(0,0,0,.6)">
+</div>
 <script>
+function openLightbox(src){var lb=document.getElementById('lightbox');document.getElementById('lightbox-img').src=src;lb.style.display='flex';}
+function closeLightbox(){document.getElementById('lightbox').style.display='none';}
+document.addEventListener('keydown',function(e){if(e.key==='Escape')closeLightbox();});
 // Hide columns that are empty ("—" or blank) in every body row.
 document.querySelectorAll('table.hide-empty-cols').forEach(function(t){
   var rows=t.tBodies[0]?Array.from(t.tBodies[0].rows).filter(function(r){return !r.classList.contains('group-row');}):[]; if(!rows.length)return;

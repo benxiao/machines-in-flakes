@@ -79,8 +79,8 @@ func (a *App) handleBatteryNew(w http.ResponseWriter, r *http.Request) {
 		_, err := a.db.Exec(ctx,
 			`INSERT INTO batteries (brand_id,name,cell_id,capacity_mah,weight_g,count,notes)
              VALUES ($1,$2,$3,$4,$5,$6,$7)`,
-			nullIntPtr(r.FormValue("brand_id")), name,
-			nullIntPtr(r.FormValue("cell_id")), cap,
+			nullID(r.FormValue("brand_id")), name,
+			nullID(r.FormValue("cell_id")), cap,
 			nullIntPtr(r.FormValue("weight_g")), qty, r.FormValue("notes"))
 		if err != nil {
 			httpErr(w, err)
@@ -122,8 +122,8 @@ func (a *App) handleBatteryEdit(w http.ResponseWriter, r *http.Request) {
 		}
 		_, err := a.db.Exec(ctx,
 			`UPDATE batteries SET brand_id=$1,name=$2,cell_id=$3,capacity_mah=$4,weight_g=$5,count=$6,notes=$7 WHERE id=$8`,
-			nullIntPtr(r.FormValue("brand_id")), name,
-			nullIntPtr(r.FormValue("cell_id")), cap,
+			nullID(r.FormValue("brand_id")), name,
+			nullID(r.FormValue("cell_id")), cap,
 			nullIntPtr(r.FormValue("weight_g")), qty, r.FormValue("notes"), id)
 		if err != nil {
 			httpErr(w, err)

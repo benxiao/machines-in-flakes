@@ -118,14 +118,6 @@ const droneListTmpl = `{{define "content"}}
 <p class="muted">No drones yet. <a href="/drones/new">Add your first drone.</a></p>
 {{end}}
 
-<div id="lightbox" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:9999;align-items:center;justify-content:center" onclick="closeLightbox()">
-  <img id="lightbox-img" src="" style="max-width:90vw;max-height:90vh;border-radius:8px;object-fit:contain;box-shadow:0 8px 40px rgba(0,0,0,.6)">
-</div>
-<script>
-function openLightbox(src){var lb=document.getElementById('lightbox');document.getElementById('lightbox-img').src=src;lb.style.display='flex';}
-function closeLightbox(){document.getElementById('lightbox').style.display='none';}
-document.addEventListener('keydown',function(e){if(e.key==='Escape')closeLightbox();});
-</script>
 {{end}}`
 
 const droneEditTmpl = `{{define "content"}}
@@ -460,14 +452,6 @@ function toggleLogForm(){var f=document.getElementById('log-form');f.classList.t
 function showHero(img){var h=document.getElementById('hero-img');if(h)h.src=img.src;document.querySelectorAll('.thumb').forEach(function(t){t.classList.toggle('active',t.contains(img));});}
 function dleOpen(btn){var it=btn.closest('.tl-item');it.querySelector('.tl-body').style.display='none';it.querySelector('.dle-form').style.display='flex';btn.style.display='none';}
 function dleClose(btn){var it=btn.closest('.tl-item');it.querySelector('.tl-body').style.display='';it.querySelector('.dle-form').style.display='none';it.querySelector('.tl-edit-btn').style.display='';}
-</script>
-<div id="lightbox" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:9999;align-items:center;justify-content:center" onclick="closeLightbox()">
-  <img id="lightbox-img" src="" style="max-width:90vw;max-height:90vh;border-radius:8px;object-fit:contain;box-shadow:0 8px 40px rgba(0,0,0,.6)">
-</div>
-<script>
-function openLightbox(src){var lb=document.getElementById('lightbox');document.getElementById('lightbox-img').src=src;lb.style.display='flex';}
-function closeLightbox(){document.getElementById('lightbox').style.display='none';}
-document.addEventListener('keydown',function(e){if(e.key==='Escape')closeLightbox();});
 </script>
 {{end}}`
 
