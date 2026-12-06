@@ -722,6 +722,44 @@ func (a *App) handleDroneDetail(w http.ResponseWriter, r *http.Request) {
 	page.Photos = a.fetchItemPhotos(ctx, "drone_photos", "drone_id", id)
 	page.Parts = a.partOptions(ctx)
 
+	var spec struct { size, cell, weight, built, frame, fc, esc, motor, vtx, rx, gps, batteries, props string }
+	if err := a.db.QueryRow(ctx, `
+        SELECT COALESCE(sz.label||'"',''), COALESCE(c.label,''),
+               COALESCE(d.weight_g::text||' g',''), COALESCE(TO_CHAR(d.build_date,'YYYY-MM-DD'),''),
+               COALESCE((SELECT COALESCE(b.name||' ','')||x.name FROM frames x LEFT JOIN brands b ON b.id=x.brand_id WHERE x.id=d.frame_id),''),
+               COALESCE((SELECT COALESCE(b.name||' ','')||x.name FROM flight_controllers x LEFT JOIN brands b ON b.id=x.brand_id WHERE x.id=d.fc_id),''),
+               COALESCE((SELECT COALESCE(b.name||' ','')||x.name FROM escs x LEFT JOIN brands b ON b.id=x.brand_id WHERE x.id=d.esc_id),''),
+               COALESCE((SELECT COALESCE(b.name||' ','')||x.name||COALESCE(' '||x.kv||'kv','')||' ×'||d.motor_count
+                         FROM motors x LEFT JOIN brands b ON b.id=x.brand_id WHERE x.id=d.motor_id),''),
+               COALESCE((SELECT COALESCE(b.name||' ','')||x.name FROM vtx_units x LEFT JOIN brands b ON b.id=x.brand_id WHERE x.id=d.vtx_id),''),
+               COALESCE((SELECT COALESCE(b.name||' ','')||x.name FROM radio_receivers x LEFT JOIN brands b ON b.id=x.brand_id WHERE x.id=d.rx_id),''),
+               COALESCE((SELECT COALESCE(b.name||' ','')||x.name FROM gps_modules x LEFT JOIN brands b ON b.id=x.brand_id WHERE x.id=d.gps_id),''),
+               COALESCE((SELECT string_agg(COALESCE(br.name||' ','')||b.name, ', ' ORDER BY b.name)
+                         FROM drone_batteries db JOIN batteries b ON b.id=db.battery_id
+                         LEFT JOIN brands br ON br.id=b.brand_id WHERE db.drone_id=d.id),''),
+               COALESCE((SELECT string_agg(COALESCE(br.name||' ','')||p.name, ', ' ORDER BY p.name)
+                         FROM drone_props dp JOIN propellers p ON p.id=dp.prop_id
+                         LEFT JOIN brands br ON br.id=p.brand_id WHERE dp.drone_id=d.id),'')
+        FROM drones d
+        LEFT JOIN sizes sz ON sz.id=d.size_id
+        LEFT JOIN cells c ON c.id=d.cell_id
+        WHERE d.id=$1`, id).Scan(&spec.size, &spec.cell, &spec.weight, &spec.built,
+		&spec.frame, &spec.fc, &spec.esc, &spec.motor, &spec.vtx, &spec.rx, &spec.gps,
+		&spec.batteries, &spec.props); err != nil {
+		httpErr(w, err)
+		return
+	}
+	for _, kv := range [][2]string{
+		{"Frame", spec.frame}, {"FC", spec.fc}, {"ESC", spec.esc}, {"Motors", spec.motor},
+		{"VTX", spec.vtx}, {"Receiver", spec.rx}, {"GPS", spec.gps},
+		{"Size", strings.TrimSpace(spec.size + " " + spec.cell)}, {"Weight", spec.weight},
+		{"Batteries", spec.batteries}, {"Props", spec.props}, {"Built", spec.built},
+	} {
+		if kv[1] != "" {
+			page.Spec = append(page.Spec, SpecRow{Label: kv[0], Value: kv[1]})
+		}
+	}
+
 	logRows, err := a.db.Query(ctx,
 		`SELECT id, logged_at, body FROM drone_log_entries WHERE drone_id=$1`, id)
 	if err != nil {

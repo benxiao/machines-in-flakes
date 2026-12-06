@@ -129,6 +129,11 @@ type DroneTimelineEntry struct {
 	Location     string
 }
 
+type SpecRow struct {
+	Label string
+	Value string
+}
+
 type DronePage struct {
 	ActiveTab    string
 	ID           int
@@ -155,6 +160,7 @@ type DronePage struct {
 	Batteries    []BatteryCheck
 	Photos       []DronePhotoRow
 	Timeline     []DroneTimelineEntry
+	Spec         []SpecRow
 	Sizes        []OptionItem
 	Cells        []OptionItem
 	Frames       []FrameOption
@@ -1442,129 +1448,163 @@ const droneTmpl = `{{define "content"}}
   </div>
 </div>
 
-{{if .Photos}}
-<div class="section">
-<h3 style="margin-bottom:12px">Photos</h3>
-<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:16px;max-width:900px;margin-bottom:16px">
-{{range .Photos}}
-<div style="background:#161b22;border:1px solid #30363d;border-radius:6px;padding:10px">
-  <img src="/drone-photos/{{.ID}}" style="width:100%;border-radius:4px;display:block;max-height:160px;object-fit:cover;cursor:zoom-in" onclick="openLightbox('/drone-photos/{{.ID}}')">
-  <form method="POST" action="/drone-photos/{{.ID}}/delete" style="margin-top:6px">
-    <button class="btn btn-sm btn-danger" type="submit">Delete</button>
-  </form>
-</div>
-{{end}}
-</div>
-{{end}}
-<div class="section" style="padding-top:0">
-<form method="POST" action="/drones/{{.ID}}/photos" enctype="multipart/form-data" class="upload-form">
-  <label class="btn btn-secondary">Upload Photo<input type="file" name="photo" accept="image/*" style="display:none" onchange="this.closest('form').requestSubmit()"></label>
-</form>
+<style>
+.drone-hero { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 24px; margin-bottom: 32px; align-items: start; }
+.hero-photo { position: relative; aspect-ratio: 3/2; background: #161b22; border: 1px solid #30363d; border-radius: 10px; overflow: hidden; display: flex; align-items: center; justify-content: center; color: #484f58; }
+.hero-photo img { width: 100%; height: 100%; object-fit: cover; cursor: zoom-in; display: block; }
+.thumbs { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+.thumb { position: relative; width: 64px; height: 48px; border-radius: 6px; overflow: hidden; border: 1px solid #30363d; }
+.thumb img { width: 100%; height: 100%; object-fit: cover; cursor: pointer; display: block; }
+.thumb.active { border-color: #58a6ff; }
+.thumb-del { position: absolute; top: 1px; right: 1px; margin: 0; display: none; }
+.thumb:hover .thumb-del { display: block; }
+.thumb-del button { background: rgba(13,17,23,.8); border: none; color: #f85149; font-size: 12px; line-height: 1; padding: 2px 4px; border-radius: 4px; cursor: pointer; }
+.thumb-add { width: 64px; height: 48px; border: 1px dashed #30363d; border-radius: 6px; display: flex; align-items: center; justify-content: center; color: #8b949e; cursor: pointer; font-size: 20px; margin: 0; }
+.thumb-add:hover { border-color: #58a6ff; color: #58a6ff; }
+.spec-card { background: #161b22; border: 1px solid #30363d; border-radius: 10px; padding: 6px 16px; }
+.spec-row { display: grid; grid-template-columns: 90px 1fr; gap: 12px; padding: 8px 0; border-bottom: 1px solid #21262d; font-size: 13px; }
+.spec-row:last-child { border-bottom: none; }
+.spec-row dt { color: #8b949e; }
+.spec-row dd { margin: 0; color: #c9d1d9; }
+.tl-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; max-width: 760px; }
+.tl-head h3 { margin: 0; }
+.log-form { display: none; background: #161b22; border: 1px solid #30363d; border-radius: 10px; padding: 16px; margin-bottom: 16px; max-width: 760px; }
+.log-form.open { display: block; }
+.timeline { display: flex; flex-direction: column; gap: 8px; max-width: 760px; }
+.tl-item { background: #161b22; border: 1px solid #30363d; border-left: 3px solid #30363d; border-radius: 6px; padding: 10px 14px; display: flex; gap: 12px; align-items: flex-start; }
+.tl-item.flight { border-left-color: #58a6ff; }
+.tl-item.crash { border-left-color: #f85149; }
+.tl-item.maint { border-left-color: #d29922; }
+.tl-icon { flex: 0 0 auto; padding-top: 2px; color: #8b949e; }
+.tl-item.flight .tl-icon { color: #58a6ff; }
+.tl-item.crash .tl-icon { color: #f85149; }
+.tl-item.maint .tl-icon { color: #d29922; }
+.tl-date { flex: 0 0 auto; color: #8b949e; font-size: 13px; white-space: nowrap; padding-top: 1px; min-width: 84px; }
+.tl-main { flex: 1; min-width: 0; }
+.tl-main a.tl-title { color: #c9d1d9; font-weight: 500; }
+.tl-body { white-space: pre-wrap; word-break: break-word; }
+.tl-edit-btn { background: none; border: none; color: #8b949e; cursor: pointer; padding: 2px 4px; border-radius: 4px; opacity: 0; }
+.tl-item:hover .tl-edit-btn, .tl-edit-btn:focus { opacity: 1; }
+.tl-edit-btn:hover { color: #f0f6fc; background: #21262d; }
+.dle-form { display: none; flex-direction: column; gap: 8px; }
+@media (max-width: 900px) { .drone-hero { grid-template-columns: 1fr; } }
+@media (pointer: coarse) { .tl-edit-btn { opacity: 1; } .thumb-del { display: block; } }
+@media (max-width: 640px) { .tl-date { min-width: 0; } .tl-item { flex-wrap: wrap; } }
+</style>
+
+<div class="drone-hero">
+  <div>
+    <div class="hero-photo">
+      {{if .Photos}}{{with index .Photos 0}}<img id="hero-img" src="/drone-photos/{{.ID}}" alt="" onclick="openLightbox(this.src)">{{end}}
+      {{else}}<svg viewBox="0 0 32 32" width="64" height="64" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="16" y1="16" x2="7" y2="7"/><line x1="16" y1="16" x2="25" y2="7"/><line x1="16" y1="16" x2="7" y2="25"/><line x1="16" y1="16" x2="25" y2="25"/><circle cx="7" cy="7" r="3.5"/><circle cx="25" cy="7" r="3.5"/><circle cx="7" cy="25" r="3.5"/><circle cx="25" cy="25" r="3.5"/></svg>{{end}}
+    </div>
+    <div class="thumbs">
+      {{range $i, $p := .Photos}}
+      <div class="thumb{{if eq $i 0}} active{{end}}">
+        <img src="/drone-photos/{{$p.ID}}" alt="" loading="lazy" onclick="showHero(this)">
+        <form class="thumb-del" method="POST" action="/drone-photos/{{$p.ID}}/delete"><button type="submit" title="Delete photo">✕</button></form>
+      </div>
+      {{end}}
+      <form method="POST" action="/drones/{{.ID}}/photos" enctype="multipart/form-data" style="margin:0">
+        <label class="thumb-add" title="Upload photo">+<input type="file" name="photo" accept="image/*" style="display:none" onchange="this.closest('form').requestSubmit()"></label>
+      </form>
+    </div>
+  </div>
+  <div>
+    {{if .Spec}}
+    <dl class="spec-card" style="margin:0">
+      {{range .Spec}}<div class="spec-row"><dt>{{.Label}}</dt><dd>{{.Value}}</dd></div>{{end}}
+    </dl>
+    {{else}}
+    <div class="spec-card" style="padding:16px"><span class="muted">No parts recorded yet.</span> <a href="/drones/{{.ID}}/edit">Add the build →</a></div>
+    {{end}}
+  </div>
 </div>
 
 <div class="section">
-  <h3 style="margin-bottom:12px">Add Log Entry</h3>
-  <form method="POST" action="/drones/{{.ID}}/log" style="display:flex;flex-direction:column;gap:10px;max-width:600px">
+  <div class="tl-head">
+    <h3>History</h3>
+    <button class="btn btn-sm btn-secondary" type="button" onclick="toggleLogForm()">+ Log entry</button>
+  </div>
+  <div class="log-form" id="log-form">
+  <form method="POST" action="/drones/{{.ID}}/log" style="display:flex;flex-direction:column;gap:10px">
     <div style="display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap">
-      <div class="form-group" style="flex:0 0 auto">
+      <div class="form-group" style="flex:0 0 auto;margin:0">
         <label>Date &amp; Time</label>
         <input type="datetime-local" name="logged_at" id="log_at" style="width:200px">
       </div>
-      <div class="form-group" style="flex:1 1 300px">
+      <div class="form-group" style="flex:1 1 300px;margin:0">
         <label>Note</label>
-        <textarea name="body" rows="3" placeholder="e.g. replaced motor, adjusted PID, tuned rates…" style="resize:vertical"></textarea>
+        <textarea name="body" id="log_body" rows="3" placeholder="e.g. replaced motor, adjusted PID, tuned rates…" style="resize:vertical"></textarea>
       </div>
     </div>
     {{if .Parts}}
     <div style="display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap">
-      <div class="form-group" style="flex:1 1 300px;max-width:420px">
+      <div class="form-group" style="flex:1 1 300px;max-width:420px;margin:0">
         <label>Part used (optional — decrements stock)</label>
         <select name="part">
           <option value="">— none —</option>
           {{range .Parts}}<option value="{{.Value}}">{{.Label}}</option>{{end}}
         </select>
       </div>
-      <div class="form-group" style="max-width:80px">
+      <div class="form-group" style="max-width:80px;margin:0">
         <label>Qty</label>
         <input type="number" name="part_qty" value="1" min="1">
       </div>
     </div>
     {{end}}
-    <div><button class="btn btn-primary" type="submit">Add</button></div>
+    <div style="display:flex;gap:8px"><button class="btn btn-primary" type="submit">Add entry</button><button class="btn btn-cancel" type="button" onclick="toggleLogForm()">Cancel</button></div>
   </form>
-  <script>
-    (function(){
-      var el=document.getElementById('log_at');
-      if(el&&!el.value){var n=new Date();n.setMinutes(n.getMinutes()-n.getTimezoneOffset());el.value=n.toISOString().slice(0,16);}
-    })();
-  </script>
-</div>
+  </div>
 
-<div class="section">
 {{if .Timeline}}
-<div style="display:flex;flex-direction:column;gap:10px;max-width:700px">
+<div class="timeline">
 {{range .Timeline}}
 {{if eq .Kind "session"}}
-<div style="background:#161b22;border:1px solid #30363d;border-radius:6px;padding:12px 16px;display:flex;gap:12px;align-items:baseline">
-  <div style="flex:0 0 auto;color:#8b949e;font-size:13px;white-space:nowrap">{{.Date}}</div>
-  <div style="flex:0 0 auto"><span class="badge {{if eq .SessionType "crash"}}badge-danger{{else if eq .SessionType "maintenance"}}badge-warning{{else}}badge-ok{{end}}">{{.SessionType}}</span></div>
-  <div style="flex:1;min-width:0">
-    <a href="/log/{{.SessionID}}" style="color:#c9d1d9;text-decoration:none;font-weight:500">{{if .SessionTitle}}{{.SessionTitle}}{{else}}<span class="muted">Untitled session</span>{{end}}</a>
+<div class="tl-item {{if eq .SessionType "crash"}}crash{{else if eq .SessionType "maintenance"}}maint{{else}}flight{{end}}">
+  <span class="tl-icon"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 16l20-8-8 14-3-6z"/></svg></span>
+  <span class="tl-date">{{.Date}}</span>
+  <div class="tl-main">
+    <a class="tl-title" href="/log/{{.SessionID}}">{{if .SessionTitle}}{{.SessionTitle}}{{else}}<span class="muted">Untitled session</span>{{end}}</a>
+    {{if ne .SessionType "flight"}}<span class="badge {{badgeClass .SessionType}}" style="margin-left:6px">{{.SessionType}}</span>{{end}}
     {{if .Location}}<span class="muted" style="font-size:13px;margin-left:8px">@ {{.Location}}</span>{{end}}
   </div>
-  {{if gt .DurationMin 0}}<div style="flex:0 0 auto;color:#8b949e;font-size:13px">{{.DurationMin}} min</div>{{end}}
+  {{if gt .DurationMin 0}}<span class="muted" style="font-size:13px">{{.DurationMin}} min</span>{{end}}
 </div>
 {{else}}
-<div style="background:#161b22;border:1px solid #30363d;border-radius:6px;padding:14px 16px">
-  <div class="dle-entry-row" style="display:flex;gap:12px;align-items:flex-start">
-    <div class="dle-view" style="display:flex;gap:12px;align-items:flex-start;flex:1;min-width:0">
-      <div style="flex:0 0 auto;color:#8b949e;font-size:13px;padding-top:2px;white-space:nowrap">{{.LoggedAt}}</div>
-      <div style="flex:1;white-space:pre-wrap;word-break:break-word;min-width:0">{{.Body}}</div>
-    </div>
-    <form class="dle-form" method="POST" action="/drone-log/{{.LogID}}/edit" style="display:none;flex:1;gap:10px;flex-direction:column;min-width:0">
-      <div style="display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap">
-        <input type="datetime-local" name="logged_at" value="{{.LoggedAtInput}}" style="flex:0 0 auto;font-size:13px">
+<div class="tl-item maint">
+  <span class="tl-icon"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg></span>
+  <span class="tl-date">{{.LoggedAt}}</span>
+  <div class="tl-main">
+    <div class="tl-body">{{.Body}}</div>
+    <form class="dle-form" method="POST" action="/drone-log/{{.LogID}}/edit">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-start">
+        <input type="datetime-local" name="logged_at" value="{{.LoggedAtInput}}" style="flex:0 0 auto;width:auto;font-size:13px">
         <textarea name="body" rows="3" style="flex:1;min-width:200px;resize:vertical;font-size:14px">{{.Body}}</textarea>
       </div>
+      <div style="display:flex;gap:6px;align-items:center">
+        <button class="btn btn-sm btn-primary" type="submit">Save</button>
+        <button class="btn btn-sm btn-cancel" type="button" onclick="dleClose(this)">Cancel</button>
+        <span style="flex:1"></span>
+        <button class="btn btn-sm btn-danger" type="submit" formaction="/drone-log/{{.LogID}}/delete" onclick="return confirm('Delete this log entry?')">Delete</button>
+      </div>
     </form>
-    <div class="dle-entry-btns" style="display:flex;gap:6px;flex-shrink:0">
-      <button class="btn btn-sm btn-edit dle-edit-btn" onclick="dleEdit(this)">Edit</button>
-      <form method="POST" action="/drone-log/{{.LogID}}/delete" style="display:inline">
-        <button class="btn btn-sm btn-danger" type="submit">Delete</button>
-      </form>
-    </div>
   </div>
+  <button class="tl-edit-btn" type="button" title="Edit entry" onclick="dleOpen(this)"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg></button>
 </div>
 {{end}}
 {{end}}
-<script>
-function dleEdit(btn) {
-  var card = btn.closest('div[style*="background:#161b22"]');
-  var view = card.querySelector('.dle-view');
-  var form = card.querySelector('.dle-form');
-  if (btn.textContent === 'Edit') {
-    view.style.display = 'none';
-    form.style.display = 'flex';
-    btn.textContent = 'Save';
-    btn.onclick = function() {
-      var body = new URLSearchParams(new FormData(form));
-      fetch(form.action, {method:'POST', body:body}).then(function() {
-        var ta = form.querySelector('textarea');
-        view.querySelector('div:last-child').textContent = ta ? ta.value : '';
-        view.style.display = 'flex';
-        form.style.display = 'none';
-        btn.textContent = 'Edit';
-        btn.onclick = null;
-      });
-    };
-  }
-}
-</script>
 </div>
 {{else}}
-<p class="muted">No log entries yet.</p>
+<p class="muted">No history yet.</p>
 {{end}}
 </div>
+<script>
+function toggleLogForm(){var f=document.getElementById('log-form');f.classList.toggle('open');if(f.classList.contains('open')){var el=document.getElementById('log_at');if(el&&!el.value){var n=new Date();n.setMinutes(n.getMinutes()-n.getTimezoneOffset());el.value=n.toISOString().slice(0,16);}document.getElementById('log_body').focus();}}
+function showHero(img){var h=document.getElementById('hero-img');if(h)h.src=img.src;document.querySelectorAll('.thumb').forEach(function(t){t.classList.toggle('active',t.contains(img));});}
+function dleOpen(btn){var it=btn.closest('.tl-item');it.querySelector('.tl-body').style.display='none';it.querySelector('.dle-form').style.display='flex';btn.style.display='none';}
+function dleClose(btn){var it=btn.closest('.tl-item');it.querySelector('.tl-body').style.display='';it.querySelector('.dle-form').style.display='none';it.querySelector('.tl-edit-btn').style.display='';}
+</script>
 <div id="lightbox" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:9999;align-items:center;justify-content:center" onclick="closeLightbox()">
   <img id="lightbox-img" src="" style="max-width:90vw;max-height:90vh;border-radius:8px;object-fit:contain;box-shadow:0 8px 40px rgba(0,0,0,.6)">
 </div>
