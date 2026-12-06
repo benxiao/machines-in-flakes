@@ -29,19 +29,19 @@ type partField struct {
 }
 
 type partType struct {
-	Key         string // item_counts.item_type
-	Table       string
-	URL         string // route prefix, e.g. "frames" → /frames/{id}/edit
-	Title       string // singular, e.g. "Frame"
-	Section     string // inventory section heading
-	AddLabel    string // "+ Add …" button text
-	DroneCol    string // drones column referencing this table
-	Motor       bool   // installed = SUM(motor_count) instead of COUNT
-	NameHint    string
-	PhotoTable  string
-	PhotoFK     string
-	PhotoURL    string // e.g. "frame-photos"
-	Fields      []partField
+	Key        string // item_counts.item_type
+	Table      string
+	URL        string // route prefix, e.g. "frames" → /frames/{id}/edit
+	Title      string // singular, e.g. "Frame"
+	Section    string // inventory section heading
+	AddLabel   string // "+ Add …" button text
+	DroneCol   string // drones column referencing this table
+	Motor      bool   // installed = SUM(motor_count) instead of COUNT
+	NameHint   string
+	PhotoTable string
+	PhotoFK    string
+	PhotoURL   string // e.g. "frame-photos"
+	Fields     []partField
 }
 
 var partTypes = []*partType{
@@ -415,4 +415,3 @@ func (a *App) adjustItemCount(w http.ResponseWriter, r *http.Request, itemType s
 	}
 	http.Redirect(w, r, "/inventory", http.StatusSeeOther)
 }
-
