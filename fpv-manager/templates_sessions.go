@@ -3,7 +3,7 @@ package main
 const logListTmpl = `{{define "content"}}
 <div class="page-header">
   <div class="page-header-left"><h2>Flight Log</h2></div>
-  <div style="display:flex;gap:8px"><a href="/log/new" class="btn btn-secondary">Full form</a><a href="/field" class="btn btn-primary">+ Log Session</a></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap"><a href="/log/import" class="btn btn-secondary">Import videos</a><a href="/log/new" class="btn btn-secondary">Full form</a><a href="/field" class="btn btn-primary">+ Log Session</a></div>
 </div>
 {{if .Sessions}}
 <style>
