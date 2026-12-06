@@ -10,6 +10,19 @@ const inventoryTmpl = `{{define "content"}}
   <ul>{{range .OverInstalled}}<li>{{.}}</li>{{end}}</ul>
 </details>
 {{end}}
+<details class="bin" open>
+  <summary><span class="bin-title">Parts bin</span>
+    <span class="bin-verdict">{{if gt .Bin.Buildable 0}}Spares for <b>{{.Bin.Buildable}}</b> complete quad{{if ne .Bin.Buildable 1}}s{{end}}{{else}}Not enough spares for a complete quad{{end}} · limited by {{.Bin.Limit}}</span></summary>
+  <div class="bin-grid">
+    {{range .Bin.Categories}}
+    <div class="bin-cat{{if and .Required (eq .Sets 0)}} empty{{end}}">
+      <div class="bin-cat-h">{{.Title}} <span>{{.Total}}</span></div>
+      {{range .Items}}<div class="bin-item">{{.Name}} <span class="muted">×{{.Spare}}</span></div>{{else}}<div class="muted" style="font-size:12px">none spare{{if not .Required}} (optional){{end}}</div>{{end}}
+    </div>
+    {{end}}
+  </div>
+  <p class="muted" style="font-size:12px;margin:8px 0 0">Counts owned minus installed on non-retired drones; doesn't check that sizes match. Motors count in sets of 4.</p>
+</details>
 {{range .Sections}}{{$pt := .PT}}
 <div class="section">
   <div class="section-header">

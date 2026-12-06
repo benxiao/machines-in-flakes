@@ -120,6 +120,63 @@ type InventoryPage struct {
 	ActiveTab     string
 	Sections      []PartSection
 	OverInstalled []string // "Speedybee F405 AIO (7 on drones, 1 owned)"
+	Bin           PartsBin
+}
+
+// ---- Parts bin: spares on hand and how many complete quads they make ----
+
+type BinItem struct {
+	Name  string
+	Spare int
+}
+
+type BinCategory struct {
+	Title    string
+	Items    []BinItem
+	Total    int  // spare units
+	Sets     int  // complete sets for a build (motors come in 4s)
+	Required bool // needed for a flyable quad
+}
+
+type PartsBin struct {
+	Categories []BinCategory
+	Buildable  int    // complete quads the spares make (ignores size matching)
+	Limit      string // categories that cap Buildable
+}
+
+// buildPartsBin summarises spares per component type. GPS is optional; motors
+// are counted in sets of motorsPerBuild.
+func buildPartsBin(sections []PartSection) PartsBin {
+	const motorsPerBuild = 4
+	var bin PartsBin
+	bin.Buildable = -1
+	for _, s := range sections {
+		c := BinCategory{Title: s.PT.Section, Required: s.PT.Key != "gps"}
+		for _, p := range s.Rows {
+			if p.Available > 0 {
+				c.Items = append(c.Items, BinItem{Name: strings.TrimSpace(p.Brand + " " + p.Name), Spare: p.Available})
+				c.Total += p.Available
+				if s.PT.Motor {
+					c.Sets += p.Available / motorsPerBuild // a build uses one motor model
+				} else {
+					c.Sets += p.Available
+				}
+			}
+		}
+		if c.Required {
+			switch {
+			case bin.Buildable < 0 || c.Sets < bin.Buildable:
+				bin.Buildable, bin.Limit = c.Sets, c.Title
+			case c.Sets == bin.Buildable:
+				bin.Limit += ", " + c.Title
+			}
+		}
+		bin.Categories = append(bin.Categories, c)
+	}
+	if bin.Buildable < 0 {
+		bin.Buildable = 0
+	}
+	return bin
 }
 
 func (a *App) listParts(r *http.Request, pt *partType) ([]PartRow, error) {
@@ -183,6 +240,7 @@ func (a *App) handleInventory(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+	page.Bin = buildPartsBin(page.Sections)
 	render(w, "inventory", page)
 }
 
