@@ -239,6 +239,44 @@
 
       bonsai-code = makeLocalCode { name = "bonsai"; port = 8090; };
       inkling-code = makeLocalCode { name = "inkling"; port = 8093; };
+
+      # LocModel (NEXORA SOFTWARE): closed-source Tauri desktop app that installs
+      # llama.cpp backends and runs GGUF / image / video models. Upstream ships
+      # only .deb and AppImage, so it runs in appimageTools' FHS env, where the
+      # prebuilt backends and Python wheels it downloads at runtime can find a
+      # normal /usr/lib. No checksum is published; the hash is from our download.
+      locmodel =
+        let
+          pkgs = nixpkgs.legacyPackages.x86_64-linux;
+          pname = "locmodel";
+          version = "3.7.2";
+          src = pkgs.fetchurl {
+            url = "https://dl.locmodel.com/LocModel_${version}_amd64.AppImage";
+            hash = "sha256-hB4CDTuJnj7DuQYE0kV6TDtnt0c7s4k3ZeGLDW13e10=";
+          };
+          contents = pkgs.appimageTools.extractType2 { inherit pname version src; };
+          # The app launcher puts the bundle's usr/lib on LD_LIBRARY_PATH, and the
+          # llama-server backends it downloads inherit that. The bundle ships only
+          # libcrypto (OpenSSL 3.0.13, from Ubuntu 24.04), no libssl, so a backend
+          # paired the bundle's libcrypto with the FHS env's newer libssl and died
+          # with "version `OPENSSL_3.x.0' not found". Dropping the bundled copy
+          # makes everything use the FHS env's matching libssl + libcrypto.
+          fixedContents = pkgs.runCommand "${pname}-${version}-no-bundled-libcrypto" { } ''
+            cp -r ${contents} $out
+            chmod -R u+w $out
+            rm $out/usr/lib/libcrypto.so.3
+          '';
+        in
+        pkgs.appimageTools.wrapAppImage {
+          inherit pname version;
+          src = fixedContents;
+          extraPkgs = p: [ p.python3 p.git ];
+          extraInstallCommands = ''
+            install -Dm444 ${contents}/LocModel.desktop $out/share/applications/locmodel.desktop
+            substituteInPlace $out/share/applications/locmodel.desktop --replace-fail 'Exec=LocModel' 'Exec=locmodel'
+            cp -r ${contents}/usr/share/icons $out/share/icons
+          '';
+        };
     in
     {
       packages.x86_64-linux.bonsai = bonsai;
@@ -246,6 +284,7 @@
       packages.x86_64-linux.bonsai-code = bonsai-code;
       packages.x86_64-linux.inkling = inkling;
       packages.x86_64-linux.inkling-code = inkling-code;
+      packages.x86_64-linux.locmodel = locmodel;
 
       nixosConfigurations =
         let
@@ -989,7 +1028,7 @@
                   };
                 };
               })
-              { environment.systemPackages = [ bonsai-wotan bonsai-code inkling inkling-code unstable.opencode ]; }
+              { environment.systemPackages = [ bonsai-wotan bonsai-code inkling inkling-code locmodel unstable.opencode ]; }
             ];
           });
           # amd ryzen 3950x
