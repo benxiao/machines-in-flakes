@@ -167,7 +167,13 @@
             if [ "''${1:-}" = serve ]; then
               shift
               bin=llama-server
-              extra=(--host "''${INKLING_HOST:-127.0.0.1}" --port 8093 -np 1)
+              # The server also logs to a file, so its log can be read from
+              # outside the terminal it runs in; each start overwrites it.
+              log="''${INKLING_LOG:-$HOME/inkling.log}"
+              mkdir -p "$(dirname "$log")"
+              echo "Logging to $log" >&2
+              extra=(--host "''${INKLING_HOST:-127.0.0.1}" --port 8093 -np 1
+                --log-file "$log")
             fi
 
             # The experts that don't fit in VRAM run from system RAM; at 262144
