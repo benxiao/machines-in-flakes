@@ -106,7 +106,7 @@ func (a *App) handleLog(w http.ResponseWriter, r *http.Request) {
 	rows, err := a.db.Query(ctx, `
         SELECT s.id, s.title, s.type,
                TO_CHAR(s.session_date,'YYYY-MM-DD'),
-               s.duration_min, COALESCE((SELECT NULLIF(pl.short_name,'') FROM places pl WHERE pl.name=s.location LIMIT 1), s.location), s.notes,
+               session_minutes(s.id), COALESCE((SELECT NULLIF(pl.short_name,'') FROM places pl WHERE pl.name=s.location LIMIT 1), s.location), s.notes,
                COALESCE((SELECT string_agg(d.name,', ' ORDER BY d.name)
                          FROM session_drones sd JOIN drones d ON d.id=sd.drone_id
                          WHERE sd.session_id=s.id),''),
@@ -240,13 +240,14 @@ func (a *App) handleSessionDetail(w http.ResponseWriter, r *http.Request) {
 	var page SessionDetailPage
 	err := a.db.QueryRow(ctx, `
         SELECT s.id, s.title, s.type, TO_CHAR(s.session_date,'YYYY-MM-DD'),
-               s.duration_min, s.location, s.notes,
+               session_minutes(s.id), s.location, s.notes,
                COALESCE((SELECT string_agg(d.name,', ' ORDER BY d.name)
                          FROM session_drones sd JOIN drones d ON d.id=sd.drone_id
-                         WHERE sd.session_id=s.id),'')
+                         WHERE sd.session_id=s.id),''),
+               s.duration_min = 0
         FROM sessions s WHERE s.id=$1`, id).
 		Scan(&page.ID, &page.Title, &page.Type, &page.Date,
-			&page.Duration, &page.Location, &page.Notes, &page.DroneNames)
+			&page.Duration, &page.Location, &page.Notes, &page.DroneNames, &page.DurationFromVideo)
 	if err == pgx.ErrNoRows {
 		http.NotFound(w, r)
 		return

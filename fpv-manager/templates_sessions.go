@@ -216,7 +216,7 @@ const sessionDetailTmpl = `{{define "content"}}
 <tr><td class="muted" style="padding:6px 12px 6px 0;width:120px">Drones</td><td>{{.DroneNames}}</td></tr>
 <tr><td class="muted" style="padding:6px 12px 6px 0">Type</td><td><span class="badge {{badgeClass .Type}}">{{.Type}}</span></td></tr>
 <tr><td class="muted" style="padding:6px 12px 6px 0">Date</td><td>{{.Date}}</td></tr>
-<tr><td class="muted" style="padding:6px 12px 6px 0">Duration</td><td>{{if gt .Duration 0}}{{.Duration}} min{{else}}<a class="add-link" href="/log/{{.ID}}/edit">+ add duration</a>{{end}}</td></tr>
+<tr><td class="muted" style="padding:6px 12px 6px 0">Duration</td><td>{{if gt .Duration 0}}{{.Duration}} min{{if .DurationFromVideo}} <span class="muted" style="font-size:12px">(from videos)</span>{{end}}{{else}}<a class="add-link" href="/log/{{.ID}}/edit">+ add duration</a>{{end}}</td></tr>
 <tr><td class="muted" style="padding:6px 12px 6px 0">Location</td><td>{{if .Location}}{{.Location}}{{else}}<a class="add-link" href="/log/{{.ID}}/edit">+ add location</a>{{end}}</td></tr>
 <tr><td class="muted" style="padding:6px 12px 6px 0;vertical-align:top">Notes</td><td style="white-space:pre-wrap">{{if .Notes}}{{.Notes}}{{else}}<a class="add-link" href="/log/{{.ID}}/edit">+ add notes</a>{{end}}</td></tr>
 </table>

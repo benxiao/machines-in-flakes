@@ -51,14 +51,16 @@ func (a *App) handleVideoUpload(w http.ResponseWriter, r *http.Request) {
 	}
 	out.Close()
 
-	_, err = a.db.Exec(ctx,
-		`INSERT INTO session_videos (session_id,filename,original_name,drone_id) VALUES ($1,$2,$3,$4)`,
-		id, filename, header.Filename, nullID(r.FormValue("drone_id")))
+	var videoID int
+	err = a.db.QueryRow(ctx,
+		`INSERT INTO session_videos (session_id,filename,original_name,drone_id) VALUES ($1,$2,$3,$4) RETURNING id`,
+		id, filename, header.Filename, nullID(r.FormValue("drone_id"))).Scan(&videoID)
 	if err != nil {
 		os.Remove(dst)
 		httpErr(w, err)
 		return
 	}
+	a.storeVideoMeta(ctx, videoID, filename)
 	http.Redirect(w, r, fmt.Sprintf("/log/%d", id), http.StatusSeeOther)
 }
 

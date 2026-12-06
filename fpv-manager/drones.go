@@ -565,7 +565,7 @@ func (a *App) handleDroneDetail(w http.ResponseWriter, r *http.Request) {
 
 	sessRows, _ := a.db.Query(ctx, `
         SELECT s.id, s.title, s.type, TO_CHAR(s.session_date,'YYYY-MM-DD'),
-               s.duration_min, COALESCE((SELECT NULLIF(pl.short_name,'') FROM places pl WHERE pl.name=s.location LIMIT 1), s.location)
+               session_minutes(s.id), COALESCE((SELECT NULLIF(pl.short_name,'') FROM places pl WHERE pl.name=s.location LIMIT 1), s.location)
         FROM sessions s
         JOIN session_drones sd ON sd.session_id=s.id
         WHERE sd.drone_id=$1`, id)

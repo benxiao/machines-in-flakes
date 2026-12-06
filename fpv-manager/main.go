@@ -71,6 +71,7 @@ func main() {
 		app.nvencOK.Store(detectNVENC(ffmpegPath))
 		log.Printf("nvenc: %v", app.nvencOK.Load())
 	}
+	go app.backfillVideoMeta(context.Background())
 	initTemplates()
 
 	addr := os.Getenv("FPV_LISTEN")

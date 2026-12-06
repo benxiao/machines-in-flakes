@@ -373,20 +373,21 @@ type DroneBatterySection struct {
 }
 
 type SessionDetailPage struct {
-	ActiveTab      string
-	ID             int
-	Title          string
-	DroneNames     string
-	Type           string
-	Date           string
-	Duration       int
-	Location       string
-	Notes          string
-	DroneBatteries []SessionDroneBatteryRow
-	Videos         []VideoRow
-	Photos         []PhotoRow
-	Drones         []OptionItem
-	Checklist      []SessionChecklistItem
+	ActiveTab         string
+	ID                int
+	Title             string
+	DroneNames        string
+	Type              string
+	Date              string
+	Duration          int
+	DurationFromVideo bool // Duration is the total video length, not typed in
+	Location          string
+	Notes             string
+	DroneBatteries    []SessionDroneBatteryRow
+	Videos            []VideoRow
+	Photos            []PhotoRow
+	Drones            []OptionItem
+	Checklist         []SessionChecklistItem
 }
 
 type SessionDroneBatteryRow struct {

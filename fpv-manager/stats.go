@@ -15,7 +15,7 @@ func (a *App) handleStats(w http.ResponseWriter, r *http.Request) {
 	if err := a.db.QueryRow(ctx, `
         SELECT COUNT(*) FILTER (WHERE type='flight'),
                COUNT(DISTINCT session_date) FILTER (WHERE type='flight'),
-               COALESCE(SUM(duration_min) FILTER (WHERE type='flight'),0),
+               COALESCE(SUM(session_minutes(id)) FILTER (WHERE type='flight'),0),
                COUNT(*) FILTER (WHERE type='crash')
         FROM sessions`).Scan(&page.TotalFlights, &page.FlightDays, &page.TotalMinutes, &page.Crashes); err != nil {
 		httpErr(w, err)
