@@ -936,6 +936,9 @@ tr.retired td { opacity: 0.5; }
 }
 .btn-primary { background: #238636; border-color: #2ea043; color: #fff; }
 .btn-primary:hover { background: #2ea043; text-decoration: none; color: #fff; }
+.btn-secondary { background: #21262d; border-color: #30363d; color: #c9d1d9; }
+.btn-secondary:hover { background: #30363d; border-color: #8b949e; text-decoration: none; color: #f0f6fc; }
+.btn:disabled { opacity: 0.35; cursor: not-allowed; }
 .btn-sm { padding: 3px 10px; font-size: 12px; }
 .btn-edit { background: transparent; border-color: #30363d; color: #c9d1d9; }
 .btn-edit:hover { background: #21262d; text-decoration: none; color: #c9d1d9; }
@@ -1146,10 +1149,10 @@ const droneListTmpl = `{{define "content"}}
   </div>
   <div class="drone-card-footer" onclick="event.stopPropagation()">
     {{if .HasFlightToday}}
-    <button class="btn btn-sm" disabled style="opacity:0.35;cursor:not-allowed" title="Already flown today">+ Flight</button>
+    <button class="btn btn-sm btn-secondary" disabled title="Already flown today">+ Flight</button>
     {{else}}
     <form class="inline" method="POST" action="/drones/{{.ID}}/quick-flight">
-      <button class="btn btn-sm btn-primary" type="submit" title="Log quick flight" onclick="return confirm('Log a quick flight for {{.Name}}?')">+ Flight</button>
+      <button class="btn btn-sm btn-secondary" type="submit" title="Log quick flight" onclick="return confirm('Log a quick flight for {{.Name}}?')">+ Flight</button>
     </form>
     {{end}}
   </div>
@@ -1362,7 +1365,7 @@ const droneTmpl = `{{define "content"}}
 {{end}}
 <div class="section" style="padding-top:0">
 <form method="POST" action="/drones/{{.ID}}/photos" enctype="multipart/form-data" class="upload-form">
-  <label class="btn btn-primary">Upload Photo<input type="file" name="photo" accept="image/*" style="display:none" onchange="this.closest('form').requestSubmit()"></label>
+  <label class="btn btn-secondary">Upload Photo<input type="file" name="photo" accept="image/*" style="display:none" onchange="this.closest('form').requestSubmit()"></label>
 </form>
 </div>
 
@@ -1661,7 +1664,7 @@ const droneFormTmpl = `{{define "content"}}
 <p class="muted" style="margin-bottom:8px">No photos yet.</p>
 {{end}}
 <form method="POST" action="/drones/{{.ID}}/photos" enctype="multipart/form-data" class="upload-form">
-  <label class="btn btn-primary">Upload Photo<input type="file" name="photo" accept="image/*" style="display:none" onchange="this.closest('form').requestSubmit()"></label>
+  <label class="btn btn-secondary">Upload Photo<input type="file" name="photo" accept="image/*" style="display:none" onchange="this.closest('form').requestSubmit()"></label>
 </form>
 {{end}}
 </div>
@@ -1694,7 +1697,7 @@ const inventoryTmpl = `{{define "content"}}
 <div class="section">
   <div class="section-header">
     <h3>Frames</h3>
-    <a href="/frames/new" class="btn btn-sm btn-primary">+ Add Frame</a>
+    <a href="/frames/new" class="btn btn-sm btn-secondary">+ Add Frame</a>
   </div>
   {{if .Frames}}
   <div class="table-wrap">
@@ -1726,7 +1729,7 @@ const inventoryTmpl = `{{define "content"}}
 <div class="section">
   <div class="section-header">
     <h3>Flight Controllers</h3>
-    <a href="/fcs/new" class="btn btn-sm btn-primary">+ Add FC</a>
+    <a href="/fcs/new" class="btn btn-sm btn-secondary">+ Add FC</a>
   </div>
   {{if .FCs}}
   <div class="table-wrap">
@@ -1759,7 +1762,7 @@ const inventoryTmpl = `{{define "content"}}
 <div class="section">
   <div class="section-header">
     <h3>ESCs</h3>
-    <a href="/escs/new" class="btn btn-sm btn-primary">+ Add ESC</a>
+    <a href="/escs/new" class="btn btn-sm btn-secondary">+ Add ESC</a>
   </div>
   {{if .ESCs}}
   <div class="table-wrap">
@@ -1792,7 +1795,7 @@ const inventoryTmpl = `{{define "content"}}
 <div class="section">
   <div class="section-header">
     <h3>Motors</h3>
-    <a href="/motors/new" class="btn btn-sm btn-primary">+ Add Motor</a>
+    <a href="/motors/new" class="btn btn-sm btn-secondary">+ Add Motor</a>
   </div>
   {{if .Motors}}
   <div class="table-wrap">
@@ -1825,7 +1828,7 @@ const inventoryTmpl = `{{define "content"}}
 <div class="section">
   <div class="section-header">
     <h3>VTX / Air Units</h3>
-    <a href="/vtx/new" class="btn btn-sm btn-primary">+ Add VTX</a>
+    <a href="/vtx/new" class="btn btn-sm btn-secondary">+ Add VTX</a>
   </div>
   {{if .VTXs}}
   <div class="table-wrap">
@@ -1856,7 +1859,7 @@ const inventoryTmpl = `{{define "content"}}
 <div class="section">
   <div class="section-header">
     <h3>GPS Modules</h3>
-    <a href="/gps/new" class="btn btn-sm btn-primary">+ Add GPS</a>
+    <a href="/gps/new" class="btn btn-sm btn-secondary">+ Add GPS</a>
   </div>
   {{if .GPSs}}
   <div class="table-wrap">
@@ -1887,7 +1890,7 @@ const inventoryTmpl = `{{define "content"}}
 <div class="section">
   <div class="section-header">
     <h3>Radio Receivers</h3>
-    <a href="/rx/new" class="btn btn-sm btn-primary">+ Add RX</a>
+    <a href="/rx/new" class="btn btn-sm btn-secondary">+ Add RX</a>
   </div>
   {{if .RXs}}
   <div class="table-wrap">
@@ -1987,7 +1990,7 @@ const frameFormTmpl = `{{define "content"}}
 <p class="muted" style="margin-bottom:8px">No photos yet.</p>
 {{end}}
 <form method="POST" action="/frames/{{.ID}}/photos" enctype="multipart/form-data" class="upload-form">
-  <label class="btn btn-primary">Upload Photo<input type="file" name="photo" accept="image/*" style="display:none" onchange="this.closest('form').requestSubmit()"></label>
+  <label class="btn btn-secondary">Upload Photo<input type="file" name="photo" accept="image/*" style="display:none" onchange="this.closest('form').requestSubmit()"></label>
 </form>
 {{end}}
 </div>
@@ -2063,7 +2066,7 @@ const fcFormTmpl = `{{define "content"}}
 <p class="muted" style="margin-bottom:8px">No photos yet.</p>
 {{end}}
 <form method="POST" action="/fcs/{{.ID}}/photos" enctype="multipart/form-data" class="upload-form">
-  <label class="btn btn-primary">Upload Photo<input type="file" name="photo" accept="image/*" style="display:none" onchange="this.closest('form').requestSubmit()"></label>
+  <label class="btn btn-secondary">Upload Photo<input type="file" name="photo" accept="image/*" style="display:none" onchange="this.closest('form').requestSubmit()"></label>
 </form>
 {{end}}
 </div>
@@ -2139,7 +2142,7 @@ const escFormTmpl = `{{define "content"}}
 <p class="muted" style="margin-bottom:8px">No photos yet.</p>
 {{end}}
 <form method="POST" action="/escs/{{.ID}}/photos" enctype="multipart/form-data" class="upload-form">
-  <label class="btn btn-primary">Upload Photo<input type="file" name="photo" accept="image/*" style="display:none" onchange="this.closest('form').requestSubmit()"></label>
+  <label class="btn btn-secondary">Upload Photo<input type="file" name="photo" accept="image/*" style="display:none" onchange="this.closest('form').requestSubmit()"></label>
 </form>
 {{end}}
 </div>
@@ -2210,7 +2213,7 @@ const motorFormTmpl = `{{define "content"}}
 <p class="muted" style="margin-bottom:8px">No photos yet.</p>
 {{end}}
 <form method="POST" action="/motors/{{.ID}}/photos" enctype="multipart/form-data" class="upload-form">
-  <label class="btn btn-primary">Upload Photo<input type="file" name="photo" accept="image/*" style="display:none" onchange="this.closest('form').requestSubmit()"></label>
+  <label class="btn btn-secondary">Upload Photo<input type="file" name="photo" accept="image/*" style="display:none" onchange="this.closest('form').requestSubmit()"></label>
 </form>
 {{end}}
 </div>
@@ -2279,7 +2282,7 @@ const vtxFormTmpl = `{{define "content"}}
 <p class="muted" style="margin-bottom:8px">No photos yet.</p>
 {{end}}
 <form method="POST" action="/vtx/{{.ID}}/photos" enctype="multipart/form-data" class="upload-form">
-  <label class="btn btn-primary">Upload Photo<input type="file" name="photo" accept="image/*" style="display:none" onchange="this.closest('form').requestSubmit()"></label>
+  <label class="btn btn-secondary">Upload Photo<input type="file" name="photo" accept="image/*" style="display:none" onchange="this.closest('form').requestSubmit()"></label>
 </form>
 {{end}}
 </div>
@@ -2340,7 +2343,7 @@ const gpsFormTmpl = `{{define "content"}}
 <p class="muted" style="margin-bottom:8px">No photos yet.</p>
 {{end}}
 <form method="POST" action="/gps/{{.ID}}/photos" enctype="multipart/form-data" class="upload-form">
-  <label class="btn btn-primary">Upload Photo<input type="file" name="photo" accept="image/*" style="display:none" onchange="this.closest('form').requestSubmit()"></label>
+  <label class="btn btn-secondary">Upload Photo<input type="file" name="photo" accept="image/*" style="display:none" onchange="this.closest('form').requestSubmit()"></label>
 </form>
 {{end}}
 </div>
@@ -2410,7 +2413,7 @@ const rxFormTmpl = `{{define "content"}}
 <p class="muted" style="margin-bottom:8px">No photos yet.</p>
 {{end}}
 <form method="POST" action="/rx/{{.ID}}/photos" enctype="multipart/form-data" class="upload-form">
-  <label class="btn btn-primary">Upload Photo<input type="file" name="photo" accept="image/*" style="display:none" onchange="this.closest('form').requestSubmit()"></label>
+  <label class="btn btn-secondary">Upload Photo<input type="file" name="photo" accept="image/*" style="display:none" onchange="this.closest('form').requestSubmit()"></label>
 </form>
 {{end}}
 </div>
@@ -2528,7 +2531,7 @@ const batteryFormTmpl = `{{define "content"}}
 <p class="muted" style="margin-bottom:8px">No photos yet.</p>
 {{end}}
 <form method="POST" action="/batteries/{{.ID}}/photos" enctype="multipart/form-data" class="upload-form">
-  <label class="btn btn-primary">Upload Photo<input type="file" name="photo" accept="image/*" style="display:none" onchange="this.closest('form').requestSubmit()"></label>
+  <label class="btn btn-secondary">Upload Photo<input type="file" name="photo" accept="image/*" style="display:none" onchange="this.closest('form').requestSubmit()"></label>
 </form>
 {{end}}
 </div>
@@ -2646,7 +2649,7 @@ const propFormTmpl = `{{define "content"}}
 <p class="muted" style="margin-bottom:8px">No photos yet.</p>
 {{end}}
 <form method="POST" action="/props/{{.ID}}/photos" enctype="multipart/form-data" class="upload-form">
-  <label class="btn btn-primary">Upload Photo<input type="file" name="photo" accept="image/*" style="display:none" onchange="this.closest('form').requestSubmit()"></label>
+  <label class="btn btn-secondary">Upload Photo<input type="file" name="photo" accept="image/*" style="display:none" onchange="this.closest('form').requestSubmit()"></label>
 </form>
 {{end}}
 </div>
@@ -2888,7 +2891,7 @@ updateAllClear();
 </div>
 {{end}}
 
-<label class="btn btn-primary" style="margin-bottom:8px">Upload Media<input type="file" id="media-upload-input" accept="video/*,image/*" style="display:none" onchange="handleMediaUpload(this,{{.ID}})"></label>
+<label class="btn btn-secondary" style="margin-bottom:8px">Upload Media<input type="file" id="media-upload-input" accept="video/*,image/*" style="display:none" onchange="handleMediaUpload(this,{{.ID}})"></label>
 <h3>Videos</h3>
 <div id="upload-progress" style="display:none;margin-bottom:16px;max-width:860px">
   <div style="background:#30363d;border-radius:4px;height:8px;overflow:hidden">
@@ -3253,7 +3256,7 @@ document.getElementById('pref-show-quick').checked = localStorage.getItem('showQ
 <div class="section">
   <div class="section-header">
     <h3>Preflight Checklist</h3>
-    <a href="/checklist-items/new" class="btn btn-sm btn-primary">+ Add</a>
+    <a href="/checklist-items/new" class="btn btn-sm btn-secondary">+ Add</a>
   </div>
   {{if .ChecklistItems}}
   <div class="table-wrap"><table>
@@ -3271,7 +3274,7 @@ document.getElementById('pref-show-quick').checked = localStorage.getItem('showQ
 <div class="section">
   <div class="section-header">
     <h3>Brands</h3>
-    <a href="/brands/new" class="btn btn-sm btn-primary">+ Add</a>
+    <a href="/brands/new" class="btn btn-sm btn-secondary">+ Add</a>
   </div>
   {{if .Brands}}
   <div class="table-wrap"><table>
@@ -3287,7 +3290,7 @@ document.getElementById('pref-show-quick').checked = localStorage.getItem('showQ
 <div class="section">
   <div class="section-header">
     <h3>Sizes</h3>
-    <a href="/sizes/new" class="btn btn-sm btn-primary">+ Add</a>
+    <a href="/sizes/new" class="btn btn-sm btn-secondary">+ Add</a>
   </div>
   {{if .Sizes}}
   <div class="table-wrap"><table>
@@ -3303,7 +3306,7 @@ document.getElementById('pref-show-quick').checked = localStorage.getItem('showQ
 <div class="section">
   <div class="section-header">
     <h3>Cells</h3>
-    <a href="/cells/new" class="btn btn-sm btn-primary">+ Add</a>
+    <a href="/cells/new" class="btn btn-sm btn-secondary">+ Add</a>
   </div>
   {{if .Cells}}
   <div class="table-wrap"><table>
@@ -3319,7 +3322,7 @@ document.getElementById('pref-show-quick').checked = localStorage.getItem('showQ
 <div class="section">
   <div class="section-header">
     <h3>Radio Protocols</h3>
-    <a href="/radio-protocols/new" class="btn btn-sm btn-primary">+ Add</a>
+    <a href="/radio-protocols/new" class="btn btn-sm btn-secondary">+ Add</a>
   </div>
   {{if .RadioProtocols}}
   <div class="table-wrap"><table>
@@ -3335,7 +3338,7 @@ document.getElementById('pref-show-quick').checked = localStorage.getItem('showQ
 <div class="section">
   <div class="section-header">
     <h3>MCUs</h3>
-    <a href="/mcus/new" class="btn btn-sm btn-primary">+ Add</a>
+    <a href="/mcus/new" class="btn btn-sm btn-secondary">+ Add</a>
   </div>
   {{if .MCUs}}
   <div class="table-wrap"><table>
