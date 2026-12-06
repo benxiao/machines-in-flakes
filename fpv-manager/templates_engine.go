@@ -95,6 +95,7 @@ func initTemplates() {
 	add("prop-list", propListTmpl)
 	add("prop-form", propFormTmpl)
 	add("log-list", logListTmpl)
+	add("field", fieldTmpl)
 	add("session-form", sessionFormTmpl)
 	add("session-detail", sessionDetailTmpl)
 	add("place-list", placeListTmpl)

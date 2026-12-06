@@ -50,6 +50,7 @@ func (a *App) registerRoutes(mux *http.ServeMux) {
 
 	mux.HandleFunc("/log", a.handleLog)
 	mux.HandleFunc("/log/new", a.handleSessionNew)
+	mux.HandleFunc("GET /field", a.handleField)
 	mux.HandleFunc("/log/{id}", a.handleSessionDetail)
 	mux.HandleFunc("/log/{id}/edit", a.handleSessionEdit)
 	mux.HandleFunc("POST /log/{id}/delete", a.handleSessionDelete)
