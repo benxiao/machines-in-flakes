@@ -215,6 +215,7 @@ func (a *App) handleDroneNew(w http.ResponseWriter, r *http.Request) {
 	}
 	page := DroneFormPage{ActiveTab: "drones", Status: "build", BuildDate: time.Now().Format("2006-01-02")}
 	a.fillDroneFormOptions(r, &page)
+	page.Spare = a.partSpares(ctx, 0)
 	page.Batteries, _ = a.droneBatteryChecks(r, 0)
 	page.Props, _ = a.dronePropChecks(r, 0)
 	render(w, "drone-form", page)
@@ -296,6 +297,7 @@ func (a *App) handleDroneEdit(w http.ResponseWriter, r *http.Request) {
 		}
 		page.PropNames = strings.Join(propNames, ", ")
 		a.fillDronePageOptions(r, &page)
+		page.Spare = a.partSpares(ctx, id)
 		page.ActiveTab = "drones"
 		render(w, "drone-edit", page)
 		return
@@ -419,6 +421,7 @@ func (a *App) handleDroneEdit(w http.ResponseWriter, r *http.Request) {
 	}
 	page.ActiveTab = "drones"
 	a.fillDroneFormOptions(r, &page)
+	page.Spare = a.partSpares(ctx, id)
 	page.Batteries, _ = a.droneBatteryChecks(r, id)
 	page.Props, _ = a.dronePropChecks(r, id)
 	render(w, "drone-form", page)

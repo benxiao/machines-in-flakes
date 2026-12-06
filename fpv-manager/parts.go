@@ -117,8 +117,9 @@ type PartSection struct {
 }
 
 type InventoryPage struct {
-	ActiveTab string
-	Sections  []PartSection
+	ActiveTab     string
+	Sections      []PartSection
+	OverInstalled []string // "Speedybee F405 AIO (7 on drones, 1 owned)"
 }
 
 func (a *App) listParts(r *http.Request, pt *partType) ([]PartRow, error) {
@@ -175,6 +176,12 @@ func (a *App) handleInventory(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		page.Sections = append(page.Sections, PartSection{PT: pt, Rows: rows})
+		for _, p := range rows {
+			if p.Available < 0 {
+				page.OverInstalled = append(page.OverInstalled,
+					fmt.Sprintf("%s (%d installed, %d owned)", strings.TrimSpace(p.Brand+" "+p.Name), p.Installed, p.Total))
+			}
+		}
 	}
 	render(w, "inventory", page)
 }

@@ -128,6 +128,7 @@ type SpecRow struct {
 
 type DronePage struct {
 	ActiveTab    string
+	Spare        map[string]map[string]int
 	ID           int
 	Name         string
 	Status       string
@@ -166,6 +167,7 @@ type DronePage struct {
 
 type DroneFormPage struct {
 	ActiveTab  string
+	Spare      map[string]map[string]int
 	Error      string
 	ID         int
 	Name       string

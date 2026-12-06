@@ -281,6 +281,38 @@ function filterFrames() {
 }
 filterFrames();
 </script>
+<script>
+// Label part options with how many are spare, and warn when the pick has none.
+(function(){
+  var SPARE = {{.Spare}} || {};
+  Object.keys(SPARE).forEach(function(col){
+    var sel = document.querySelector('select[name="' + col + '"]'); if (!sel) return;
+    var cur = sel.value;
+    Array.from(sel.options).forEach(function(o){
+      if (!o.value || !(o.value in SPARE[col])) return;
+      var n = SPARE[col][o.value];
+      o.dataset.spare = n;
+      o.text = o.text + (o.value === cur ? '' : n > 0 ? '  · ' + n + ' spare' : '  · none spare');
+    });
+    var warn = document.createElement('div');
+    warn.className = 'spare-warn'; warn.style.cssText = 'color:#d29922;font-size:12px;margin-top:4px;display:none';
+    sel.insertAdjacentElement('afterend', warn);
+    function check(){
+      var o = sel.options[sel.selectedIndex], need = 1;
+      if (col === 'motor_id') { var mc = document.querySelector('input[name="motor_count"]'); need = mc ? (+mc.value || 4) : 4; }
+      var n = o && o.dataset.spare !== undefined ? +o.dataset.spare : null;
+      if (n !== null && n < need) {
+        warn.textContent = sel.value === cur
+          ? '⚠ Over-installed: other drones already use ' + (n <= 0 ? 'all you own' : 'all but ' + n) + ' — check Owned in Inventory.'
+          : '⚠ You own ' + (n <= 0 ? 'no spare' : 'only ' + n + ' spare') + (col === 'motor_id' ? ' (need ' + need + ')' : '') + ' — this will show as over-installed in Inventory.';
+        warn.style.display = '';
+      }
+      else warn.style.display = 'none';
+    }
+    sel.addEventListener('change', check); check();
+  });
+})();
+</script>
 {{end}}`
 
 const droneTmpl = `{{define "content"}}
@@ -658,6 +690,38 @@ const droneFormTmpl = `{{define "content"}}
   }
   sizeSelect.addEventListener('change', filterFrames);
   filterFrames();
+})();
+</script>
+<script>
+// Label part options with how many are spare, and warn when the pick has none.
+(function(){
+  var SPARE = {{.Spare}} || {};
+  Object.keys(SPARE).forEach(function(col){
+    var sel = document.querySelector('select[name="' + col + '"]'); if (!sel) return;
+    var cur = sel.value;
+    Array.from(sel.options).forEach(function(o){
+      if (!o.value || !(o.value in SPARE[col])) return;
+      var n = SPARE[col][o.value];
+      o.dataset.spare = n;
+      o.text = o.text + (o.value === cur ? '' : n > 0 ? '  · ' + n + ' spare' : '  · none spare');
+    });
+    var warn = document.createElement('div');
+    warn.className = 'spare-warn'; warn.style.cssText = 'color:#d29922;font-size:12px;margin-top:4px;display:none';
+    sel.insertAdjacentElement('afterend', warn);
+    function check(){
+      var o = sel.options[sel.selectedIndex], need = 1;
+      if (col === 'motor_id') { var mc = document.querySelector('input[name="motor_count"]'); need = mc ? (+mc.value || 4) : 4; }
+      var n = o && o.dataset.spare !== undefined ? +o.dataset.spare : null;
+      if (n !== null && n < need) {
+        warn.textContent = sel.value === cur
+          ? '⚠ Over-installed: other drones already use ' + (n <= 0 ? 'all you own' : 'all but ' + n) + ' — check Owned in Inventory.'
+          : '⚠ You own ' + (n <= 0 ? 'no spare' : 'only ' + n + ' spare') + (col === 'motor_id' ? ' (need ' + need + ')' : '') + ' — this will show as over-installed in Inventory.';
+        warn.style.display = '';
+      }
+      else warn.style.display = 'none';
+    }
+    sel.addEventListener('change', check); check();
+  });
 })();
 </script>
 {{end}}`

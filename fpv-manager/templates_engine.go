@@ -190,6 +190,9 @@ details.checklist[open] > summary::before { transform: rotate(90deg); }
 .avail-pos { color: #3fb950; font-weight: 500; }
 .avail-neg { color: #f85149; font-weight: 600; }
 @media (pointer: coarse) { .stepper button { width: 32px; height: 32px; } }
+.warn-banner { background: rgba(210,153,34,.1); border: 1px solid rgba(210,153,34,.4); color: #d29922; border-radius: 8px; padding: 10px 14px; margin-bottom: 20px; font-size: 13px; }
+.warn-banner summary { cursor: pointer; }
+.warn-banner ul { margin: 8px 0 0; padding-left: 20px; color: #c9d1d9; }
 .crumb:hover { color: #58a6ff; text-decoration: none; }
 table { width: 100%; border-collapse: collapse; }
 th {

@@ -4,6 +4,12 @@ const inventoryTmpl = `{{define "content"}}
 <div class="page-header">
   <h2>Inventory</h2>
 </div>
+{{if .OverInstalled}}
+<details class="warn-banner">
+  <summary>⚠ {{len .OverInstalled}} part{{if ne (len .OverInstalled) 1}}s are{{else}} is{{end}} installed on more drones than you own — fix with the −/+ next to Owned.</summary>
+  <ul>{{range .OverInstalled}}<li>{{.}}</li>{{end}}</ul>
+</details>
+{{end}}
 {{range .Sections}}{{$pt := .PT}}
 <div class="section">
   <div class="section-header">
