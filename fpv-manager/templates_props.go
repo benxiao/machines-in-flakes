@@ -15,7 +15,7 @@ const propListTmpl = `{{define "content"}}
 <tbody>
 {{range .Propellers}}
 <tr class="{{if .LowStock}}low-stock{{end}}" style="cursor:pointer" onclick="window.location='/props/{{.ID}}/edit'">
-  <td style="width:40px;padding:4px 6px" onclick="event.stopPropagation()">{{if .FirstPhotoID}}<img src="/prop-photos/{{.FirstPhotoID}}" style="width:36px;height:36px;object-fit:cover;border-radius:3px;display:block;cursor:zoom-in" onclick="event.stopPropagation();openLightbox('/prop-photos/{{.FirstPhotoID}}')">{{end}}</td>
+  <td style="width:40px;padding:4px 6px" onclick="event.stopPropagation()">{{if .FirstPhotoID}}<img src="/photos/{{.FirstPhotoID}}" style="width:36px;height:36px;object-fit:cover;border-radius:3px;display:block;cursor:zoom-in" onclick="event.stopPropagation();openLightbox('/photos/{{.FirstPhotoID}}')">{{end}}</td>
   <td class="muted hide-mobile">{{dash .Brand}}</td>
   <td>{{.Name}}</td>
   <td class="muted hide-mobile">{{if .SizeInch}}{{.SizeInch}}"{{else}}—{{end}}</td>
@@ -97,12 +97,12 @@ const propFormTmpl = `{{define "content"}}
 <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px;max-width:700px;margin-bottom:16px">
 {{range .Photos}}
 <div style="background:#161b22;border:1px solid #30363d;border-radius:6px;padding:10px">
-  <img src="/prop-photos/{{.ID}}" style="width:100%;border-radius:4px;display:block;max-height:200px;object-fit:cover">
-  <form method="POST" action="/prop-photos/{{.ID}}/note" style="margin-top:8px;display:flex;gap:6px;align-items:flex-start">
+  <img src="/photos/{{.ID}}" style="width:100%;border-radius:4px;display:block;max-height:200px;object-fit:cover">
+  <form method="POST" action="/photos/{{.ID}}/note" style="margin-top:8px;display:flex;gap:6px;align-items:flex-start">
     <textarea name="notes" rows="2" style="flex:1;resize:vertical;font-size:13px" placeholder="Add a note…">{{.Notes}}</textarea>
     <button class="btn btn-sm btn-edit" type="submit">Save</button>
   </form>
-  <form method="POST" action="/prop-photos/{{.ID}}/delete" style="margin-top:6px">
+  <form method="POST" action="/photos/{{.ID}}/delete" style="margin-top:6px">
     <button class="btn btn-sm btn-danger" type="submit">Delete</button>
   </form>
 </div>

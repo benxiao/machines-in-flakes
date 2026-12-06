@@ -317,7 +317,7 @@ func (a *App) handleSessionDetail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rows, err = a.db.Query(ctx,
-		`SELECT id, original_name, notes FROM session_photos WHERE session_id=$1 ORDER BY created_at`, id)
+		`SELECT id, original_name, notes FROM photos WHERE owner_type='session' AND owner_id=$1 ORDER BY created_at`, id)
 	if err != nil {
 		httpErr(w, err)
 		return

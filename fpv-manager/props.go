@@ -23,7 +23,7 @@ func (a *App) handleProps(w http.ResponseWriter, r *http.Request) {
         LEFT JOIN sizes sz ON sz.id=p.size_id
         LEFT JOIN drone_props dp ON dp.prop_id=p.id
         LEFT JOIN drones d ON d.id=dp.drone_id
-        LEFT JOIN LATERAL (SELECT id FROM prop_photos WHERE prop_id=p.id ORDER BY created_at LIMIT 1) pp ON true
+        LEFT JOIN LATERAL (SELECT id FROM photos WHERE owner_type='prop' AND owner_id=p.id ORDER BY created_at LIMIT 1) pp ON true
         GROUP BY p.id, br.name, p.name, sz.label, p.pitch, p.blade_count, p.quantity, p.reorder_threshold, pp.id
         ORDER BY br.name, p.name`)
 	if err != nil {
@@ -159,7 +159,7 @@ func (a *App) handlePropEdit(w http.ResponseWriter, r *http.Request) {
 	page.ActiveTab = "props"
 	page.Brands, _ = a.brandOptions(r)
 	page.Sizes, _ = a.sizeOptions(r)
-	page.Photos = a.fetchItemPhotos(ctx, "prop_photos", "prop_id", id)
+	page.Photos = a.fetchPhotos(ctx, "prop", id)
 	render(w, "prop-form", page)
 }
 

@@ -79,7 +79,7 @@ func (a *App) handleDrones(w http.ResponseWriter, r *http.Request) {
         LEFT JOIN sizes sz ON sz.id=d.size_id
         LEFT JOIN cells c ON c.id=d.cell_id
         LEFT JOIN LATERAL (
-            SELECT id FROM drone_photos WHERE drone_id=d.id ORDER BY created_at LIMIT 1
+            SELECT id FROM photos WHERE owner_type='drone' AND owner_id=d.id ORDER BY created_at LIMIT 1
         ) dp ON true
         LEFT JOIN LATERAL (
             SELECT COUNT(*)::int AS flight_count,
@@ -398,7 +398,7 @@ func (a *App) handleDroneEdit(w http.ResponseWriter, r *http.Request) {
 		page.WeightG = strconv.Itoa(*weightG)
 	}
 	photoRows, err := a.db.Query(ctx,
-		`SELECT id, original_name, notes FROM drone_photos WHERE drone_id=$1 ORDER BY created_at`, id)
+		`SELECT id, original_name, notes FROM photos WHERE owner_type='drone' AND owner_id=$1 ORDER BY created_at`, id)
 	if err != nil {
 		httpErr(w, err)
 		return
@@ -502,7 +502,7 @@ func (a *App) handleDroneDetail(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	page.Photos = a.fetchItemPhotos(ctx, "drone_photos", "drone_id", id)
+	page.Photos = a.fetchPhotos(ctx, "drone", id)
 	page.Parts = a.partOptions(ctx)
 
 	var spec struct{ size, cell, weight, built, frame, fc, esc, motor, vtx, rx, gps, batteries, props string }

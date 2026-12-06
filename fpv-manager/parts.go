@@ -29,25 +29,21 @@ type partField struct {
 }
 
 type partType struct {
-	Key        string // item_counts.item_type
-	Table      string
-	URL        string // route prefix, e.g. "frames" → /frames/{id}/edit
-	Title      string // singular, e.g. "Frame"
-	Section    string // inventory section heading
-	AddLabel   string // "+ Add …" button text
-	DroneCol   string // drones column referencing this table
-	Motor      bool   // installed = SUM(motor_count) instead of COUNT
-	NameHint   string
-	PhotoTable string
-	PhotoFK    string
-	PhotoURL   string // e.g. "frame-photos"
-	Fields     []partField
+	Key      string // item_counts.item_type
+	Table    string
+	URL      string // route prefix, e.g. "frames" → /frames/{id}/edit
+	Title    string // singular, e.g. "Frame"
+	Section  string // inventory section heading
+	AddLabel string // "+ Add …" button text
+	DroneCol string // drones column referencing this table
+	Motor    bool   // installed = SUM(motor_count) instead of COUNT
+	NameHint string
+	Fields   []partField
 }
 
 var partTypes = []*partType{
 	{Key: "frame", Table: "frames", URL: "frames", Title: "Frame", Section: "Frames", AddLabel: "Frame",
 		DroneCol: "frame_id", NameHint: "e.g. Nazgul5 V3",
-		PhotoTable: "frame_photos", PhotoFK: "frame_id", PhotoURL: "frame-photos",
 		Fields: []partField{
 			{Col: "size_id", Label: "Size (in)", Kind: "select", Options: (*App).sizeOptions, OptSuffix: `"`,
 				ListHeader: "Size", ListExpr: `COALESCE((SELECT label FROM sizes WHERE id=x.size_id)||'"','')`},
@@ -55,7 +51,6 @@ var partTypes = []*partType{
 		}},
 	{Key: "fc", Table: "flight_controllers", URL: "fcs", Title: "Flight Controller", Section: "Flight Controllers", AddLabel: "FC",
 		DroneCol: "fc_id", NameHint: "e.g. F7 V3",
-		PhotoTable: "fc_photos", PhotoFK: "fc_id", PhotoURL: "fc-photos",
 		Fields: []partField{
 			{Col: "mcu_id", Label: "MCU", Kind: "select", Options: (*App).mcuOptions,
 				ListHeader: "MCU", ListExpr: `COALESCE((SELECT name FROM mcus WHERE id=x.mcu_id),'')`},
@@ -64,7 +59,6 @@ var partTypes = []*partType{
 		}},
 	{Key: "esc", Table: "escs", URL: "escs", Title: "ESC", Section: "ESCs", AddLabel: "ESC",
 		DroneCol: "esc_id", NameHint: "e.g. F50 Pro 4-in-1",
-		PhotoTable: "esc_photos", PhotoFK: "esc_id", PhotoURL: "esc-photos",
 		Fields: []partField{
 			{Col: "current_rating", Label: "Current Rating (A)", Kind: "int", Placeholder: "e.g. 45",
 				ListHeader: "Current", ListExpr: `COALESCE(x.current_rating::text||'A','')`},
@@ -73,7 +67,6 @@ var partTypes = []*partType{
 		}},
 	{Key: "motor", Table: "motors", URL: "motors", Title: "Motor", Section: "Motors", AddLabel: "Motor",
 		DroneCol: "motor_id", Motor: true, NameHint: "e.g. F1507 3800KV",
-		PhotoTable: "motor_photos", PhotoFK: "motor_id", PhotoURL: "motor-photos",
 		Fields: []partField{
 			{Col: "stator_size", Label: "Stator Size", Kind: "text", Placeholder: "e.g. 1507",
 				ListHeader: "Stator", ListExpr: `x.stator_size`},
@@ -82,16 +75,13 @@ var partTypes = []*partType{
 		}},
 	{Key: "vtx", Table: "vtx_units", URL: "vtx", Title: "VTX", Section: "VTX / Air Units", AddLabel: "VTX",
 		DroneCol: "vtx_id", NameHint: "e.g. O3 Air Unit",
-		PhotoTable: "vtx_photos", PhotoFK: "vtx_id", PhotoURL: "vtx-photos",
 		Fields: []partField{
 			{Col: "weight_g", Label: "Weight (g)", Kind: "int", Placeholder: "e.g. 28"},
 		}},
 	{Key: "gps", Table: "gps_modules", URL: "gps", Title: "GPS", Section: "GPS Modules", AddLabel: "GPS",
-		DroneCol: "gps_id", NameHint: "e.g. BN-880",
-		PhotoTable: "gps_photos", PhotoFK: "gps_id", PhotoURL: "gps-photos"},
+		DroneCol: "gps_id", NameHint: "e.g. BN-880"},
 	{Key: "rx", Table: "radio_receivers", URL: "rx", Title: "Radio Receiver", Section: "Radio Receivers", AddLabel: "RX",
 		DroneCol: "rx_id", NameHint: "e.g. EP1 Nano",
-		PhotoTable: "rx_photos", PhotoFK: "rx_id", PhotoURL: "rx-photos",
 		Fields: []partField{
 			{Col: "protocol_id", Label: "Protocol", Kind: "select", Options: (*App).radioProtocolOptions,
 				ListHeader: "Protocol", ListExpr: `COALESCE((SELECT name FROM radio_protocols WHERE id=x.protocol_id),'')`},
@@ -150,10 +140,10 @@ func (a *App) listParts(r *http.Request, pt *partType) ([]PartRow, error) {
         LEFT JOIN brands br ON br.id=x.brand_id
         LEFT JOIN item_counts ic ON ic.item_type='%s' AND ic.item_id=x.id
         LEFT JOIN drones d ON d.%s=x.id
-        LEFT JOIN LATERAL (SELECT id FROM %s WHERE %s=x.id ORDER BY created_at LIMIT 1) ph ON true
+        LEFT JOIN LATERAL (SELECT id FROM photos WHERE owner_type='%s' AND owner_id=x.id ORDER BY created_at LIMIT 1) ph ON true
         GROUP BY x.id, br.name, ic.count, ph.id
         ORDER BY br.name, x.name`,
-		extra, installed, installed, on, pt.Table, pt.Key, pt.DroneCol, pt.PhotoTable, pt.PhotoFK)
+		extra, installed, installed, on, pt.Table, pt.Key, pt.DroneCol, pt.Key)
 	rows, err := a.db.Query(r.Context(), q)
 	if err != nil {
 		return nil, err
@@ -359,7 +349,7 @@ func (a *App) partEdit(pt *partType) http.HandlerFunc {
 		}
 		page = a.partFormPage(r, pt, m)
 		page.ID, page.BrandID, page.Name, page.Notes, page.Quantity = rid, brandID, name, notes, qty
-		page.Photos = a.fetchItemPhotos(ctx, pt.PhotoTable, pt.PhotoFK, id)
+		page.Photos = a.fetchPhotos(ctx, pt.Key, id)
 		render(w, "part-form", page)
 	}
 }

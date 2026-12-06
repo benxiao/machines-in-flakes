@@ -78,7 +78,7 @@ const droneListTmpl = `{{define "content"}}
 <div class="drone-card{{if eq .Status "retired"}} retired{{end}}" onclick="window.location='/drones/{{.ID}}'">
   <div class="drone-card-photo">
     {{if .FirstPhotoID}}
-    <img src="/drone-photos/{{.FirstPhotoID}}" alt="{{.Name}}" loading="lazy" onclick="event.stopPropagation();openLightbox('/drone-photos/{{.FirstPhotoID}}')">
+    <img src="/photos/{{.FirstPhotoID}}" alt="{{.Name}}" loading="lazy" onclick="event.stopPropagation();openLightbox('/photos/{{.FirstPhotoID}}')">
     {{else}}
     <svg class="drone-card-photo-icon" viewBox="0 0 32 32" width="44" height="44" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="16" y1="16" x2="7" y2="7"/><line x1="16" y1="16" x2="25" y2="7"/><line x1="16" y1="16" x2="7" y2="25"/><line x1="16" y1="16" x2="25" y2="25"/><circle cx="7" cy="7" r="3.5"/><circle cx="25" cy="7" r="3.5"/><circle cx="7" cy="25" r="3.5"/><circle cx="25" cy="25" r="3.5"/></svg>
     {{end}}
@@ -343,14 +343,14 @@ const droneTmpl = `{{define "content"}}
 <div class="drone-hero">
   <div>
     <div class="hero-photo">
-      {{if .Photos}}{{with index .Photos 0}}<img id="hero-img" src="/drone-photos/{{.ID}}" alt="" onclick="openLightbox(this.src)">{{end}}
+      {{if .Photos}}{{with index .Photos 0}}<img id="hero-img" src="/photos/{{.ID}}" alt="" onclick="openLightbox(this.src)">{{end}}
       {{else}}<svg viewBox="0 0 32 32" width="64" height="64" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="16" y1="16" x2="7" y2="7"/><line x1="16" y1="16" x2="25" y2="7"/><line x1="16" y1="16" x2="7" y2="25"/><line x1="16" y1="16" x2="25" y2="25"/><circle cx="7" cy="7" r="3.5"/><circle cx="25" cy="7" r="3.5"/><circle cx="7" cy="25" r="3.5"/><circle cx="25" cy="25" r="3.5"/></svg>{{end}}
     </div>
     <div class="thumbs">
       {{range $i, $p := .Photos}}
       <div class="thumb{{if eq $i 0}} active{{end}}">
-        <img src="/drone-photos/{{$p.ID}}" alt="" loading="lazy" onclick="showHero(this)">
-        <form class="thumb-del" method="POST" action="/drone-photos/{{$p.ID}}/delete"><button type="submit" title="Delete photo">✕</button></form>
+        <img src="/photos/{{$p.ID}}" alt="" loading="lazy" onclick="showHero(this)">
+        <form class="thumb-del" method="POST" action="/photos/{{$p.ID}}/delete"><button type="submit" title="Delete photo">✕</button></form>
       </div>
       {{end}}
       <form method="POST" action="/drones/{{.ID}}/photos" enctype="multipart/form-data" style="margin:0">
@@ -622,12 +622,12 @@ const droneFormTmpl = `{{define "content"}}
 <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px;max-width:700px;margin-bottom:16px">
 {{range .Photos}}
 <div style="background:#161b22;border:1px solid #30363d;border-radius:6px;padding:10px">
-  <img src="/drone-photos/{{.ID}}" style="width:100%;border-radius:4px;display:block;max-height:200px;object-fit:cover">
-  <form method="POST" action="/drone-photos/{{.ID}}/note" style="margin-top:8px;display:flex;gap:6px;align-items:flex-start">
+  <img src="/photos/{{.ID}}" style="width:100%;border-radius:4px;display:block;max-height:200px;object-fit:cover">
+  <form method="POST" action="/photos/{{.ID}}/note" style="margin-top:8px;display:flex;gap:6px;align-items:flex-start">
     <textarea name="notes" rows="2" style="flex:1;resize:vertical;font-size:13px" placeholder="Add a note…">{{.Notes}}</textarea>
     <button class="btn btn-sm btn-edit" type="submit">Save</button>
   </form>
-  <form method="POST" action="/drone-photos/{{.ID}}/delete" style="margin-top:6px">
+  <form method="POST" action="/photos/{{.ID}}/delete" style="margin-top:6px">
     <button class="btn btn-sm btn-danger" type="submit">Delete</button>
   </form>
 </div>

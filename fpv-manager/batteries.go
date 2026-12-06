@@ -24,7 +24,7 @@ func (a *App) handleBatteries(w http.ResponseWriter, r *http.Request) {
         LEFT JOIN cells c ON c.id=b.cell_id
         LEFT JOIN drone_batteries db ON db.battery_id=b.id
         LEFT JOIN drones d ON d.id=db.drone_id
-        LEFT JOIN LATERAL (SELECT id FROM battery_photos WHERE battery_id=b.id ORDER BY created_at LIMIT 1) bp ON true
+        LEFT JOIN LATERAL (SELECT id FROM photos WHERE owner_type='battery' AND owner_id=b.id ORDER BY created_at LIMIT 1) bp ON true
         LEFT JOIN LATERAL (
             SELECT COALESCE(SUM(sdb.count),0)::int AS cycles, MAX(s.session_date) AS last_used
             FROM session_drone_batteries sdb
@@ -156,7 +156,7 @@ func (a *App) handleBatteryEdit(w http.ResponseWriter, r *http.Request) {
 	page.ActiveTab = "batteries"
 	page.Brands, _ = a.brandOptions(r)
 	page.Cells, _ = a.cellOptions(r)
-	page.Photos = a.fetchItemPhotos(ctx, "battery_photos", "battery_id", id)
+	page.Photos = a.fetchPhotos(ctx, "battery", id)
 	render(w, "battery-form", page)
 }
 

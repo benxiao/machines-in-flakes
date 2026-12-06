@@ -3,6 +3,12 @@ package main
 import "net/http"
 
 func (a *App) registerRoutes(mux *http.ServeMux) {
+	for _, o := range photoOwners {
+		mux.HandleFunc("POST /"+o.Prefix+"/{id}/photos", a.photoUpload(o))
+	}
+	mux.HandleFunc("GET /photos/{id}", a.handlePhotoServe)
+	mux.HandleFunc("POST /photos/{id}/delete", a.handlePhotoDelete)
+	mux.HandleFunc("POST /photos/{id}/note", a.handlePhotoNote)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/" {
 			http.NotFound(w, r)
@@ -22,10 +28,6 @@ func (a *App) registerRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /drones/{id}/log", a.handleDroneLogAdd)
 	mux.HandleFunc("POST /drone-log/{id}/delete", a.handleDroneLogDelete)
 	mux.HandleFunc("POST /drone-log/{id}/edit", a.handleDroneLogEdit)
-	mux.HandleFunc("POST /drones/{id}/photos", a.handleDronePhotoUpload)
-	mux.HandleFunc("GET /drone-photos/{id}", a.handleDronePhotoServe)
-	mux.HandleFunc("POST /drone-photos/{id}/delete", a.handleDronePhotoDelete)
-	mux.HandleFunc("POST /drone-photos/{id}/note", a.handleDronePhotoNote)
 
 	mux.HandleFunc("/inventory", a.handleInventory)
 	for _, pt := range partTypes {
@@ -34,53 +36,17 @@ func (a *App) registerRoutes(mux *http.ServeMux) {
 		mux.HandleFunc("POST /"+pt.URL+"/{id}/delete", a.partDelete(pt))
 		mux.HandleFunc("POST /"+pt.URL+"/{id}/adjust", a.partAdjust(pt))
 	}
-	mux.HandleFunc("POST /frames/{id}/photos", a.handleFramePhotoUpload)
-	mux.HandleFunc("GET /frame-photos/{id}", a.handleFramePhotoServe)
-	mux.HandleFunc("POST /frame-photos/{id}/delete", a.handleFramePhotoDelete)
-	mux.HandleFunc("POST /frame-photos/{id}/note", a.handleFramePhotoNote)
-	mux.HandleFunc("POST /fcs/{id}/photos", a.handleFCPhotoUpload)
-	mux.HandleFunc("GET /fc-photos/{id}", a.handleFCPhotoServe)
-	mux.HandleFunc("POST /fc-photos/{id}/delete", a.handleFCPhotoDelete)
-	mux.HandleFunc("POST /fc-photos/{id}/note", a.handleFCPhotoNote)
-	mux.HandleFunc("POST /escs/{id}/photos", a.handleESCPhotoUpload)
-	mux.HandleFunc("GET /esc-photos/{id}", a.handleESCPhotoServe)
-	mux.HandleFunc("POST /esc-photos/{id}/delete", a.handleESCPhotoDelete)
-	mux.HandleFunc("POST /esc-photos/{id}/note", a.handleESCPhotoNote)
-	mux.HandleFunc("POST /motors/{id}/photos", a.handleMotorPhotoUpload)
-	mux.HandleFunc("GET /motor-photos/{id}", a.handleMotorPhotoServe)
-	mux.HandleFunc("POST /motor-photos/{id}/delete", a.handleMotorPhotoDelete)
-	mux.HandleFunc("POST /motor-photos/{id}/note", a.handleMotorPhotoNote)
-	mux.HandleFunc("POST /vtx/{id}/photos", a.handleVTXPhotoUpload)
-	mux.HandleFunc("GET /vtx-photos/{id}", a.handleVTXPhotoServe)
-	mux.HandleFunc("POST /vtx-photos/{id}/delete", a.handleVTXPhotoDelete)
-	mux.HandleFunc("POST /vtx-photos/{id}/note", a.handleVTXPhotoNote)
-	mux.HandleFunc("POST /gps/{id}/photos", a.handleGPSPhotoUpload)
-	mux.HandleFunc("GET /gps-photos/{id}", a.handleGPSPhotoServe)
-	mux.HandleFunc("POST /gps-photos/{id}/delete", a.handleGPSPhotoDelete)
-	mux.HandleFunc("POST /gps-photos/{id}/note", a.handleGPSPhotoNote)
-	mux.HandleFunc("POST /rx/{id}/photos", a.handleRXPhotoUpload)
-	mux.HandleFunc("GET /rx-photos/{id}", a.handleRXPhotoServe)
-	mux.HandleFunc("POST /rx-photos/{id}/delete", a.handleRXPhotoDelete)
-	mux.HandleFunc("POST /rx-photos/{id}/note", a.handleRXPhotoNote)
 
 	mux.HandleFunc("/props", a.handleProps)
 	mux.HandleFunc("/props/new", a.handlePropNew)
 	mux.HandleFunc("/props/{id}/edit", a.handlePropEdit)
 	mux.HandleFunc("POST /props/{id}/delete", a.handlePropDelete)
-	mux.HandleFunc("POST /props/{id}/photos", a.handlePropPhotoUpload)
-	mux.HandleFunc("GET /prop-photos/{id}", a.handlePropPhotoServe)
-	mux.HandleFunc("POST /prop-photos/{id}/delete", a.handlePropPhotoDelete)
-	mux.HandleFunc("POST /prop-photos/{id}/note", a.handlePropPhotoNote)
 
 	mux.HandleFunc("/batteries", a.handleBatteries)
 	mux.HandleFunc("/batteries/new", a.handleBatteryNew)
 	mux.HandleFunc("/batteries/{id}/edit", a.handleBatteryEdit)
 	mux.HandleFunc("POST /batteries/{id}/delete", a.handleBatteryDelete)
 	mux.HandleFunc("POST /batteries/{id}/adjust", a.handleBatteryAdjust)
-	mux.HandleFunc("POST /batteries/{id}/photos", a.handleBatteryPhotoUpload)
-	mux.HandleFunc("GET /battery-photos/{id}", a.handleBatteryPhotoServe)
-	mux.HandleFunc("POST /battery-photos/{id}/delete", a.handleBatteryPhotoDelete)
-	mux.HandleFunc("POST /battery-photos/{id}/note", a.handleBatteryPhotoNote)
 
 	mux.HandleFunc("/log", a.handleLog)
 	mux.HandleFunc("/log/new", a.handleSessionNew)
@@ -95,10 +61,6 @@ func (a *App) registerRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /videos/{id}/delete", a.handleVideoDelete)
 	mux.HandleFunc("POST /videos/{id}/note", a.handleVideoNote)
 	mux.HandleFunc("POST /videos/{id}/drone", a.handleVideoDrone)
-	mux.HandleFunc("POST /log/{id}/photos", a.handlePhotoUpload)
-	mux.HandleFunc("GET /photos/{id}", a.handlePhotoServe)
-	mux.HandleFunc("POST /photos/{id}/delete", a.handlePhotoDelete)
-	mux.HandleFunc("POST /photos/{id}/note", a.handlePhotoNote)
 
 	mux.HandleFunc("/places", a.handlePlaces)
 	mux.HandleFunc("/places/new", a.handlePlaceNew)
