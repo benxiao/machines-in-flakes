@@ -721,6 +721,7 @@ func (a *App) registerRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /log/{id}/videos", a.handleVideoUpload)
 	mux.HandleFunc("GET /videos/{id}", a.handleVideoServe)
 	mux.HandleFunc("GET /videos/{id}/mobile.m3u8", a.handleMobilePlaylist)
+	mux.HandleFunc("GET /videos/{id}/poster.jpg", a.handleVideoPoster)
 	mux.HandleFunc("GET /videos/{id}/mobile/{name}", a.handleMobileSegment)
 	mux.HandleFunc("POST /videos/{id}/delete", a.handleVideoDelete)
 	mux.HandleFunc("POST /videos/{id}/note", a.handleVideoNote)

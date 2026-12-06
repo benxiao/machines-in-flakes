@@ -503,6 +503,7 @@ type SessionRow struct {
 	DayName           string   // "Sat"
 	DayNum            string   // "5"
 	Drones            []string // DroneNames split, for chips
+	FirstVideoID      int
 }
 
 type BatteryCheck struct {
@@ -924,6 +925,10 @@ table, .summary, .badge, .drone-card-meta, .muted { font-variant-numeric: tabula
 .crumb { display: inline-block; color: #8b949e; font-size: 13px; margin-bottom: 6px; }
 .add-link { color: #8b949e; font-size: 13px; border-bottom: 1px dashed #30363d; }
 .add-link:hover { color: #58a6ff; border-bottom-color: #58a6ff; text-decoration: none; }
+details.checklist > summary { cursor: pointer; list-style: none; }
+details.checklist > summary::-webkit-details-marker { display: none; }
+details.checklist > summary::before { content: "▸"; color: #8b949e; display: inline-block; width: 14px; transition: transform .15s; }
+details.checklist[open] > summary::before { transform: rotate(90deg); }
 .crumb:hover { color: #58a6ff; text-decoration: none; }
 table { width: 100%; border-collapse: collapse; }
 th {
@@ -2814,6 +2819,7 @@ tr.group-row:hover td { background: #0d1117; }
 .chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
 .chip { font-size: 11px; padding: 1px 7px; border-radius: 10px; background: #21262d; color: #c9d1d9; }
 .log-card-sub { font-size: 12px; color: #8b949e; margin-top: 4px; }
+.log-card-thumb { flex: 0 0 auto; width: 84px; height: 48px; object-fit: cover; border-radius: 4px; background: #0d1117; align-self: center; }
 @media (max-width: 640px) { .log-table { display: none; } .log-cards { display: block; } }
 </style>
 <div class="table-wrap log-table">
@@ -2847,6 +2853,7 @@ tr.group-row:hover td { background: #0d1117; }
     <div class="chips">{{range .Drones}}<span class="chip">{{.}}</span>{{end}}</div>
     {{if or .Location .BatteryList}}<div class="log-card-sub">{{.Location}}{{if and .Location .BatteryList}} · {{end}}{{.BatteryList}}</div>{{end}}
   </div>
+  {{if .FirstVideoID}}<img class="log-card-thumb" src="/videos/{{.FirstVideoID}}/poster.jpg" alt="" loading="lazy">{{end}}
 </a>
 {{end}}
 </div>
@@ -3013,12 +3020,10 @@ const sessionDetailTmpl = `{{define "content"}}
 </table>
 
 {{if .Checklist}}
-<div class="section" style="margin-bottom:24px">
-  <div class="section-header" style="margin-bottom:10px">
-    <h3>Preflight Checklist</h3>
-    <span id="cl-all-clear" style="display:none;color:#3fb950;font-size:13px;font-weight:600">✓ All clear</span>
-  </div>
-  <div class="battery-checks" id="preflight-checks">
+<details class="section checklist" id="checklist" style="margin-bottom:24px">
+  <summary><h3 style="display:inline">Preflight Checklist</h3> <span id="cl-count" class="muted" style="font-size:13px;margin-left:6px"></span>
+    <span id="cl-all-clear" style="display:none;color:#3fb950;font-size:13px;font-weight:600;margin-left:6px">✓ All clear</span></summary>
+  <div class="battery-checks" id="preflight-checks" style="margin-top:10px">
     {{range .Checklist}}
     <label class="battery-check" style="{{if .Checked}}border-color:#3fb950;{{end}}">
       <input type="checkbox" data-label="{{.Label}}" {{if .Checked}}checked{{end}} onchange="saveChecklistItem(this)">
@@ -3026,13 +3031,19 @@ const sessionDetailTmpl = `{{define "content"}}
     </label>
     {{end}}
   </div>
-</div>
+</details>
 <script>
 function updateAllClear() {
   var boxes = document.querySelectorAll('#preflight-checks input[type=checkbox]');
-  var allDone = boxes.length > 0 && Array.from(boxes).every(function(b){return b.checked;});
+  var done = Array.from(boxes).filter(function(b){return b.checked;}).length;
+  var allDone = boxes.length > 0 && done === boxes.length;
   document.getElementById('cl-all-clear').style.display = allDone ? '' : 'none';
+  document.getElementById('cl-count').textContent = allDone ? '' : done + '/' + boxes.length;
 }
+(function(){ // expand on the day of the session
+  var n=new Date(); n.setMinutes(n.getMinutes()-n.getTimezoneOffset());
+  if (n.toISOString().slice(0,10) === '{{.Date}}') document.getElementById('checklist').open = true;
+})();
 function saveChecklistItem(cb) {
   var label = cb.getAttribute('data-label');
   cb.closest('label').style.borderColor = cb.checked ? '#3fb950' : '';
@@ -3088,7 +3099,7 @@ updateAllClear();
       </form>
     </div>
   </div>
-  <video controls style="width:100%;border-radius:4px;max-height:480px;background:#000" data-mobile="/videos/{{.ID}}/mobile.m3u8" data-original="/videos/{{.ID}}">
+  <video controls preload="none" poster="/videos/{{.ID}}/poster.jpg" style="width:100%;border-radius:4px;max-height:480px;background:#000;aspect-ratio:16/9;object-fit:contain" data-mobile="/videos/{{.ID}}/mobile.m3u8" data-original="/videos/{{.ID}}">
   </video>
   {{if $.Drones}}
   <div style="margin-top:8px">

@@ -2489,7 +2489,8 @@ func (a *App) handleLog(w http.ResponseWriter, r *http.Request) {
                          LEFT JOIN cells c ON c.id=b.cell_id
                          WHERE sdb.session_id=s.id),''),
                (s.notes=$1 AND s.title=''),
-               COALESCE((SELECT COUNT(*)>0 AND BOOL_AND(checked) FROM session_checklist WHERE session_id=s.id), false)
+               COALESCE((SELECT COUNT(*)>0 AND BOOL_AND(checked) FROM session_checklist WHERE session_id=s.id), false),
+               COALESCE((SELECT id FROM session_videos WHERE session_id=s.id ORDER BY id LIMIT 1), 0)
         FROM sessions s
         ORDER BY s.session_date DESC, s.created_at DESC`, quickFlightLabel)
 	if err != nil {
@@ -2502,7 +2503,7 @@ func (a *App) handleLog(w http.ResponseWriter, r *http.Request) {
 	for rows.Next() {
 		var s SessionRow
 		if err := rows.Scan(&s.ID, &s.Title, &s.Type, &s.SessionDate,
-			&s.DurationMin, &s.Location, &s.Notes, &s.DroneNames, &s.BatteryList, &s.IsQuickFlight, &s.ChecklistComplete); err != nil {
+			&s.DurationMin, &s.Location, &s.Notes, &s.DroneNames, &s.BatteryList, &s.IsQuickFlight, &s.ChecklistComplete, &s.FirstVideoID); err != nil {
 			httpErr(w, err)
 			return
 		}
@@ -3238,6 +3239,62 @@ func (a *App) handleVideoServe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	http.ServeFile(w, r, filepath.Join(a.videoDir, filename))
+}
+
+// handleVideoPoster serves a JPEG frame from 15 s into the video,
+// cached under <videoDir>/posters/. If the cache can't be written (e.g. a test
+// instance without write access) the frame is generated and served directly.
+func (a *App) handleVideoPoster(w http.ResponseWriter, r *http.Request) {
+	id, ok := parseID(r)
+	if !ok || a.ffmpegPath == "" {
+		http.NotFound(w, r)
+		return
+	}
+	var filename string
+	if err := a.db.QueryRow(r.Context(), `SELECT filename FROM session_videos WHERE id=$1`, id).Scan(&filename); err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	src := filepath.Join(a.videoDir, filename)
+	if strings.Contains(filename, "/") || strings.Contains(filename, "..") {
+		http.NotFound(w, r)
+		return
+	}
+	posterDir := filepath.Join(a.videoDir, "posters")
+	cached := filepath.Join(posterDir, filename+".jpg")
+	if _, err := os.Stat(cached); err == nil {
+		w.Header().Set("Cache-Control", "public, max-age=86400")
+		http.ServeFile(w, r, cached)
+		return
+	}
+	frame := func(seek string) []byte {
+		ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
+		defer cancel()
+		out, err := exec.CommandContext(ctx, a.ffmpegPath, "-hide_banner", "-loglevel", "error",
+			"-ss", seek, "-i", src, "-frames:v", "1", "-vf", "scale=640:-2",
+			"-q:v", "4", "-f", "image2", "-c:v", "mjpeg", "pipe:1").Output()
+		if err != nil {
+			return nil
+		}
+		return out
+	}
+	img := frame("15") // usually airborne by then
+	if len(img) == 0 { // shorter than 15 s
+		img = frame("0")
+	}
+	if len(img) == 0 {
+		http.NotFound(w, r)
+		return
+	}
+	if os.MkdirAll(posterDir, 0755) == nil {
+		tmp := cached + ".tmp"
+		if os.WriteFile(tmp, img, 0644) == nil {
+			os.Rename(tmp, cached)
+		}
+	}
+	w.Header().Set("Content-Type", "image/jpeg")
+	w.Header().Set("Cache-Control", "public, max-age=86400")
+	w.Write(img)
 }
 
 func (a *App) handleMobilePlaylist(w http.ResponseWriter, r *http.Request) {
