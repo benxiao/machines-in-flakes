@@ -1,0 +1,8 @@
+keys:
+  - &wotan age1gjj4qlmrwln8xm2wdghcvsdu80z0s228cqrey8pk37k4sqytt9es6wtv48
+
+creation_rules:
+  - path_regex: secrets/wotan/.*\.yaml$
+    key_groups:
+      - age:
+          - *wotan
