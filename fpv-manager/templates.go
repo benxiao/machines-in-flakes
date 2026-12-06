@@ -929,6 +929,13 @@ details.checklist > summary { cursor: pointer; list-style: none; }
 details.checklist > summary::-webkit-details-marker { display: none; }
 details.checklist > summary::before { content: "▸"; color: #8b949e; display: inline-block; width: 14px; transition: transform .15s; }
 details.checklist[open] > summary::before { transform: rotate(90deg); }
+.stepper { display: inline-flex; align-items: center; border: 1px solid #30363d; border-radius: 6px; overflow: hidden; }
+.stepper button { background: #21262d; border: none; color: #8b949e; width: 24px; height: 24px; cursor: pointer; font-size: 14px; line-height: 1; padding: 0; }
+.stepper button:hover { color: #f0f6fc; background: #30363d; }
+.stepper b { min-width: 26px; text-align: center; font-weight: 500; color: #c9d1d9; }
+.avail-pos { color: #3fb950; font-weight: 500; }
+.avail-neg { color: #f85149; font-weight: 600; }
+@media (pointer: coarse) { .stepper button { width: 32px; height: 32px; } }
 .crumb:hover { color: #58a6ff; text-decoration: none; }
 table { width: 100%; border-collapse: collapse; }
 th {
@@ -1142,6 +1149,19 @@ document.querySelectorAll('table.hide-empty-cols').forEach(function(t){
     if(empty){heads[i].style.display='none';rows.forEach(function(r){if(r.cells[i])r.cells[i].style.display='none';});}
   }
 });
+// Owned −/+ stepper: POST ±1 to the item's adjust URL and update the row in place.
+function adjCount(btn, n) {
+  var st = btn.closest('.stepper'), b = st.querySelector('b');
+  var owned = Math.max(0, parseInt(b.textContent, 10) + n);
+  fetch(st.dataset.url, {method: 'POST', body: new URLSearchParams({count: n}), redirect: 'manual'}).then(function(){
+    b.textContent = owned;
+    var av = btn.closest('tr').querySelector('.avail-cell');
+    if (av) {
+      var a = owned - parseInt(av.dataset.installed, 10);
+      av.innerHTML = a > 0 ? '<span class="avail-pos">'+a+'</span>' : a < 0 ? '<span class="avail-neg" title="More installed than owned — check Owned">'+a+'</span>' : '<span class="muted">0</span>';
+    }
+  }).catch(function(e){ alert('Update failed: ' + e); });
+}
 document.addEventListener('submit', function(e) {
   var action = e.target.getAttribute('action') || '';
   if (action.indexOf('/delete') !== -1) {
@@ -1845,24 +1865,18 @@ const inventoryTmpl = `{{define "content"}}
   {{if .Frames}}
   <div class="table-wrap">
   <table class="hide-empty-cols">
-  <thead><tr><th></th><th class="hide-mobile">Brand</th><th>Name</th><th class="hide-mobile">Size</th><th>Owned</th><th class="hide-mobile">Installed</th><th>Avail.</th><th class="hide-mobile">Installed On</th><th></th></tr></thead>
+  <thead><tr><th></th><th class="hide-mobile">Brand</th><th>Name</th><th class="hide-mobile">Size</th><th>Owned</th><th class="hide-mobile">Installed</th><th>Avail.</th><th class="hide-mobile">Installed On</th></tr></thead>
   <tbody>
   {{range .Frames}}
   <tr style="cursor:pointer" onclick="window.location='/frames/{{.ID}}/edit'">
-    <td style="width:40px;padding:4px 6px" onclick="event.stopPropagation()">{{if .FirstPhotoID}}<img src="/frame-photos/{{.FirstPhotoID}}" style="width:36px;height:36px;object-fit:cover;border-radius:3px;display:block;cursor:zoom-in" onclick="event.stopPropagation();openLightbox('/frame-photos/{{.FirstPhotoID}}')">{{else}}<svg width="36" height="36" viewBox="0 0 36 36" style="border-radius:3px;background:#21262d;display:block"><g stroke="#8b949e" stroke-linecap="round"><line x1="8" y1="8" x2="28" y2="28" stroke-width="1.5"/><line x1="28" y1="8" x2="8" y2="28" stroke-width="1.5"/><circle cx="8" cy="8" r="3.5" fill="#8b949e"/><circle cx="28" cy="8" r="3.5" fill="#8b949e"/><circle cx="8" cy="28" r="3.5" fill="#8b949e"/><circle cx="28" cy="28" r="3.5" fill="#8b949e"/><circle cx="18" cy="18" r="4" fill="none" stroke-width="1.5"/></g></svg>{{end}}</td>
+    <td style="width:40px;padding:4px 6px" onclick="event.stopPropagation()">{{if .FirstPhotoID}}<img src="/frame-photos/{{.FirstPhotoID}}" style="width:36px;height:36px;object-fit:cover;border-radius:3px;display:block;cursor:zoom-in" onclick="event.stopPropagation();openLightbox('/frame-photos/{{.FirstPhotoID}}')">{{end}}</td>
     <td class="muted hide-mobile">{{dash .Brand}}</td>
     <td>{{.Name}}</td>
     <td class="muted hide-mobile">{{if .SizeInch}}{{.SizeInch}}"{{else}}—{{end}}</td>
-    <td class="muted">{{.Total}}</td>
+    <td onclick="event.stopPropagation()"><span class="stepper" data-url="/frames/{{.ID}}/adjust"><button type="button" onclick="adjCount(this,-1)" aria-label="one less">−</button><b>{{.Total}}</b><button type="button" onclick="adjCount(this,1)" aria-label="one more">+</button></span></td>
     <td class="muted hide-mobile">{{.Installed}}</td>
-    <td>{{if gt .Available 0}}<span style="color:#3fb950;font-weight:500">{{.Available}}</span>{{else}}<span class="muted">0</span>{{end}}</td>
+    <td class="avail-cell" data-installed="{{.Installed}}">{{if gt .Available 0}}<span class="avail-pos">{{.Available}}</span>{{else if lt .Available 0}}<span class="avail-neg" title="More installed than owned — check Owned">{{.Available}}</span>{{else}}<span class="muted">0</span>{{end}}</td>
     <td class="hide-mobile">{{if .InstalledOn}}<span class="installed-badge">{{.InstalledOn}}</span>{{else}}<span class="muted">—</span>{{end}}</td>
-    <td class="actions-cell" onclick="event.stopPropagation()">
-      <form class="inline" method="POST" action="/frames/{{.ID}}/adjust">
-        <input type="number" name="count" placeholder="±" style="width:46px;padding:2px 4px;vertical-align:middle">
-        <button class="btn btn-sm btn-edit" type="submit">Apply</button>
-      </form>
-    </td>
   </tr>
   {{end}}
   </tbody></table></div>
@@ -1877,25 +1891,19 @@ const inventoryTmpl = `{{define "content"}}
   {{if .FCs}}
   <div class="table-wrap">
   <table class="hide-empty-cols">
-  <thead><tr><th></th><th class="hide-mobile">Brand</th><th>Name</th><th class="hide-mobile">MCU</th><th class="hide-mobile">Firmware</th><th>Owned</th><th class="hide-mobile">Installed</th><th>Avail.</th><th class="hide-mobile">Installed On</th><th></th></tr></thead>
+  <thead><tr><th></th><th class="hide-mobile">Brand</th><th>Name</th><th class="hide-mobile">MCU</th><th class="hide-mobile">Firmware</th><th>Owned</th><th class="hide-mobile">Installed</th><th>Avail.</th><th class="hide-mobile">Installed On</th></tr></thead>
   <tbody>
   {{range .FCs}}
   <tr style="cursor:pointer" onclick="window.location='/fcs/{{.ID}}/edit'">
-    <td style="width:40px;padding:4px 6px" onclick="event.stopPropagation()">{{if .FirstPhotoID}}<img src="/fc-photos/{{.FirstPhotoID}}" style="width:36px;height:36px;object-fit:cover;border-radius:3px;display:block;cursor:zoom-in" onclick="event.stopPropagation();openLightbox('/fc-photos/{{.FirstPhotoID}}')">{{else}}<svg width="36" height="36" viewBox="0 0 36 36" style="border-radius:3px;background:#21262d;display:block"><g stroke="#8b949e"><rect x="10" y="10" width="16" height="16" rx="2" stroke-width="1.5" fill="none"/><rect x="14" y="14" width="8" height="8" rx="1" fill="#8b949e" opacity="0.5"/><line x1="14" y1="10" x2="14" y2="7" stroke-width="1.5" stroke-linecap="round"/><line x1="18" y1="10" x2="18" y2="7" stroke-width="1.5" stroke-linecap="round"/><line x1="22" y1="10" x2="22" y2="7" stroke-width="1.5" stroke-linecap="round"/><line x1="14" y1="26" x2="14" y2="29" stroke-width="1.5" stroke-linecap="round"/><line x1="18" y1="26" x2="18" y2="29" stroke-width="1.5" stroke-linecap="round"/><line x1="22" y1="26" x2="22" y2="29" stroke-width="1.5" stroke-linecap="round"/></g></svg>{{end}}</td>
+    <td style="width:40px;padding:4px 6px" onclick="event.stopPropagation()">{{if .FirstPhotoID}}<img src="/fc-photos/{{.FirstPhotoID}}" style="width:36px;height:36px;object-fit:cover;border-radius:3px;display:block;cursor:zoom-in" onclick="event.stopPropagation();openLightbox('/fc-photos/{{.FirstPhotoID}}')">{{end}}</td>
     <td class="muted hide-mobile">{{dash .Brand}}</td>
     <td>{{.Name}}</td>
     <td class="muted hide-mobile">{{dash .MCU}}</td>
     <td class="muted hide-mobile">{{dash .Firmware}}</td>
-    <td class="muted">{{.Total}}</td>
+    <td onclick="event.stopPropagation()"><span class="stepper" data-url="/fcs/{{.ID}}/adjust"><button type="button" onclick="adjCount(this,-1)" aria-label="one less">−</button><b>{{.Total}}</b><button type="button" onclick="adjCount(this,1)" aria-label="one more">+</button></span></td>
     <td class="muted hide-mobile">{{.Installed}}</td>
-    <td>{{if gt .Available 0}}<span style="color:#3fb950;font-weight:500">{{.Available}}</span>{{else}}<span class="muted">0</span>{{end}}</td>
+    <td class="avail-cell" data-installed="{{.Installed}}">{{if gt .Available 0}}<span class="avail-pos">{{.Available}}</span>{{else if lt .Available 0}}<span class="avail-neg" title="More installed than owned — check Owned">{{.Available}}</span>{{else}}<span class="muted">0</span>{{end}}</td>
     <td class="hide-mobile">{{if .InstalledOn}}<span class="installed-badge">{{.InstalledOn}}</span>{{else}}<span class="muted">—</span>{{end}}</td>
-    <td class="actions-cell" onclick="event.stopPropagation()">
-      <form class="inline" method="POST" action="/fcs/{{.ID}}/adjust">
-        <input type="number" name="count" placeholder="±" style="width:46px;padding:2px 4px;vertical-align:middle">
-        <button class="btn btn-sm btn-edit" type="submit">Apply</button>
-      </form>
-    </td>
   </tr>
   {{end}}
   </tbody></table></div>
@@ -1910,25 +1918,19 @@ const inventoryTmpl = `{{define "content"}}
   {{if .ESCs}}
   <div class="table-wrap">
   <table class="hide-empty-cols">
-  <thead><tr><th></th><th class="hide-mobile">Brand</th><th>Name</th><th class="hide-mobile">Current</th><th class="hide-mobile">Max Cell</th><th>Owned</th><th class="hide-mobile">Installed</th><th>Avail.</th><th class="hide-mobile">Installed On</th><th></th></tr></thead>
+  <thead><tr><th></th><th class="hide-mobile">Brand</th><th>Name</th><th class="hide-mobile">Current</th><th class="hide-mobile">Max Cell</th><th>Owned</th><th class="hide-mobile">Installed</th><th>Avail.</th><th class="hide-mobile">Installed On</th></tr></thead>
   <tbody>
   {{range .ESCs}}
   <tr style="cursor:pointer" onclick="window.location='/escs/{{.ID}}/edit'">
-    <td style="width:40px;padding:4px 6px" onclick="event.stopPropagation()">{{if .FirstPhotoID}}<img src="/esc-photos/{{.FirstPhotoID}}" style="width:36px;height:36px;object-fit:cover;border-radius:3px;display:block;cursor:zoom-in" onclick="event.stopPropagation();openLightbox('/esc-photos/{{.FirstPhotoID}}')">{{else}}<svg width="36" height="36" viewBox="0 0 36 36" style="border-radius:3px;background:#21262d;display:block"><g stroke="#8b949e"><rect x="5" y="12" width="26" height="12" rx="2" stroke-width="1.5" fill="none"/><line x1="11" y1="12" x2="11" y2="24" stroke-width="1" opacity="0.5"/><line x1="17" y1="12" x2="17" y2="24" stroke-width="1" opacity="0.5"/><line x1="23" y1="12" x2="23" y2="24" stroke-width="1" opacity="0.5"/><line x1="5" y1="18" x2="31" y2="18" stroke-width="1" opacity="0.3"/></g></svg>{{end}}</td>
+    <td style="width:40px;padding:4px 6px" onclick="event.stopPropagation()">{{if .FirstPhotoID}}<img src="/esc-photos/{{.FirstPhotoID}}" style="width:36px;height:36px;object-fit:cover;border-radius:3px;display:block;cursor:zoom-in" onclick="event.stopPropagation();openLightbox('/esc-photos/{{.FirstPhotoID}}')">{{end}}</td>
     <td class="muted hide-mobile">{{dash .Brand}}</td>
     <td>{{.Name}}</td>
     <td class="muted hide-mobile">{{if .CurrentRating}}{{.CurrentRating}}A{{else}}—{{end}}</td>
     <td class="muted hide-mobile">{{if .CellMax}}{{.CellMax}}{{else}}—{{end}}</td>
-    <td class="muted">{{.Total}}</td>
+    <td onclick="event.stopPropagation()"><span class="stepper" data-url="/escs/{{.ID}}/adjust"><button type="button" onclick="adjCount(this,-1)" aria-label="one less">−</button><b>{{.Total}}</b><button type="button" onclick="adjCount(this,1)" aria-label="one more">+</button></span></td>
     <td class="muted hide-mobile">{{.Installed}}</td>
-    <td>{{if gt .Available 0}}<span style="color:#3fb950;font-weight:500">{{.Available}}</span>{{else}}<span class="muted">0</span>{{end}}</td>
+    <td class="avail-cell" data-installed="{{.Installed}}">{{if gt .Available 0}}<span class="avail-pos">{{.Available}}</span>{{else if lt .Available 0}}<span class="avail-neg" title="More installed than owned — check Owned">{{.Available}}</span>{{else}}<span class="muted">0</span>{{end}}</td>
     <td class="hide-mobile">{{if .InstalledOn}}<span class="installed-badge">{{.InstalledOn}}</span>{{else}}<span class="muted">—</span>{{end}}</td>
-    <td class="actions-cell" onclick="event.stopPropagation()">
-      <form class="inline" method="POST" action="/escs/{{.ID}}/adjust">
-        <input type="number" name="count" placeholder="±" style="width:46px;padding:2px 4px;vertical-align:middle">
-        <button class="btn btn-sm btn-edit" type="submit">Apply</button>
-      </form>
-    </td>
   </tr>
   {{end}}
   </tbody></table></div>
@@ -1943,25 +1945,19 @@ const inventoryTmpl = `{{define "content"}}
   {{if .Motors}}
   <div class="table-wrap">
   <table class="hide-empty-cols">
-  <thead><tr><th></th><th class="hide-mobile">Brand</th><th>Name</th><th class="hide-mobile">Stator</th><th class="hide-mobile">KV</th><th>Owned</th><th class="hide-mobile">Installed</th><th>Avail.</th><th class="hide-mobile">Installed On</th><th></th></tr></thead>
+  <thead><tr><th></th><th class="hide-mobile">Brand</th><th>Name</th><th class="hide-mobile">Stator</th><th class="hide-mobile">KV</th><th>Owned</th><th class="hide-mobile">Installed</th><th>Avail.</th><th class="hide-mobile">Installed On</th></tr></thead>
   <tbody>
   {{range .Motors}}
   <tr style="cursor:pointer" onclick="window.location='/motors/{{.ID}}/edit'">
-    <td style="width:40px;padding:4px 6px" onclick="event.stopPropagation()">{{if .FirstPhotoID}}<img src="/motor-photos/{{.FirstPhotoID}}" style="width:36px;height:36px;object-fit:cover;border-radius:3px;display:block;cursor:zoom-in" onclick="event.stopPropagation();openLightbox('/motor-photos/{{.FirstPhotoID}}')">{{else}}<svg width="36" height="36" viewBox="0 0 36 36" style="border-radius:3px;background:#21262d;display:block"><g stroke="#8b949e" stroke-width="1.5" fill="none"><circle cx="18" cy="18" r="12"/><circle cx="18" cy="18" r="6"/><circle cx="18" cy="18" r="2" fill="#8b949e" stroke="none"/></g></svg>{{end}}</td>
+    <td style="width:40px;padding:4px 6px" onclick="event.stopPropagation()">{{if .FirstPhotoID}}<img src="/motor-photos/{{.FirstPhotoID}}" style="width:36px;height:36px;object-fit:cover;border-radius:3px;display:block;cursor:zoom-in" onclick="event.stopPropagation();openLightbox('/motor-photos/{{.FirstPhotoID}}')">{{end}}</td>
     <td class="muted hide-mobile">{{dash .Brand}}</td>
     <td>{{.Name}}</td>
     <td class="muted hide-mobile">{{dash .StatorSize}}</td>
     <td class="muted hide-mobile">{{if .KV}}{{.KV}}kv{{else}}—{{end}}</td>
-    <td class="muted">{{.Total}}</td>
+    <td onclick="event.stopPropagation()"><span class="stepper" data-url="/motors/{{.ID}}/adjust"><button type="button" onclick="adjCount(this,-1)" aria-label="one less">−</button><b>{{.Total}}</b><button type="button" onclick="adjCount(this,1)" aria-label="one more">+</button></span></td>
     <td class="muted hide-mobile">{{.Installed}}</td>
-    <td>{{if gt .Available 0}}<span style="color:#3fb950;font-weight:500">{{.Available}}</span>{{else}}<span class="muted">0</span>{{end}}</td>
+    <td class="avail-cell" data-installed="{{.Installed}}">{{if gt .Available 0}}<span class="avail-pos">{{.Available}}</span>{{else if lt .Available 0}}<span class="avail-neg" title="More installed than owned — check Owned">{{.Available}}</span>{{else}}<span class="muted">0</span>{{end}}</td>
     <td class="hide-mobile">{{if .InstalledOn}}<span class="installed-badge">{{.InstalledOn}}</span>{{else}}<span class="muted">—</span>{{end}}</td>
-    <td class="actions-cell" onclick="event.stopPropagation()">
-      <form class="inline" method="POST" action="/motors/{{.ID}}/adjust">
-        <input type="number" name="count" placeholder="±" style="width:46px;padding:2px 4px;vertical-align:middle">
-        <button class="btn btn-sm btn-edit" type="submit">Apply</button>
-      </form>
-    </td>
   </tr>
   {{end}}
   </tbody></table></div>
@@ -1976,23 +1972,17 @@ const inventoryTmpl = `{{define "content"}}
   {{if .VTXs}}
   <div class="table-wrap">
   <table class="hide-empty-cols">
-  <thead><tr><th></th><th class="hide-mobile">Brand</th><th>Name</th><th>Owned</th><th class="hide-mobile">Installed</th><th>Avail.</th><th class="hide-mobile">Installed On</th><th></th></tr></thead>
+  <thead><tr><th></th><th class="hide-mobile">Brand</th><th>Name</th><th>Owned</th><th class="hide-mobile">Installed</th><th>Avail.</th><th class="hide-mobile">Installed On</th></tr></thead>
   <tbody>
   {{range .VTXs}}
   <tr style="cursor:pointer" onclick="window.location='/vtx/{{.ID}}/edit'">
-    <td style="width:40px;padding:4px 6px" onclick="event.stopPropagation()">{{if .FirstPhotoID}}<img src="/vtx-photos/{{.FirstPhotoID}}" style="width:36px;height:36px;object-fit:cover;border-radius:3px;display:block;cursor:zoom-in" onclick="event.stopPropagation();openLightbox('/vtx-photos/{{.FirstPhotoID}}')">{{else}}<svg width="36" height="36" viewBox="0 0 36 36" style="border-radius:3px;background:#21262d;display:block"><g stroke="#8b949e" stroke-linecap="round" fill="none"><line x1="18" y1="10" x2="18" y2="27" stroke-width="2"/><circle cx="18" cy="27" r="2.5" fill="#8b949e" stroke="none"/><path d="M12 17 Q18 13 24 17" stroke-width="1.5"/><path d="M8 12 Q18 7 28 12" stroke-width="1.5"/></g></svg>{{end}}</td>
+    <td style="width:40px;padding:4px 6px" onclick="event.stopPropagation()">{{if .FirstPhotoID}}<img src="/vtx-photos/{{.FirstPhotoID}}" style="width:36px;height:36px;object-fit:cover;border-radius:3px;display:block;cursor:zoom-in" onclick="event.stopPropagation();openLightbox('/vtx-photos/{{.FirstPhotoID}}')">{{end}}</td>
     <td class="muted hide-mobile">{{dash .Brand}}</td>
     <td>{{.Name}}</td>
-    <td class="muted">{{.Total}}</td>
+    <td onclick="event.stopPropagation()"><span class="stepper" data-url="/vtx/{{.ID}}/adjust"><button type="button" onclick="adjCount(this,-1)" aria-label="one less">−</button><b>{{.Total}}</b><button type="button" onclick="adjCount(this,1)" aria-label="one more">+</button></span></td>
     <td class="muted hide-mobile">{{.Installed}}</td>
-    <td>{{if gt .Available 0}}<span style="color:#3fb950;font-weight:500">{{.Available}}</span>{{else}}<span class="muted">0</span>{{end}}</td>
+    <td class="avail-cell" data-installed="{{.Installed}}">{{if gt .Available 0}}<span class="avail-pos">{{.Available}}</span>{{else if lt .Available 0}}<span class="avail-neg" title="More installed than owned — check Owned">{{.Available}}</span>{{else}}<span class="muted">0</span>{{end}}</td>
     <td class="hide-mobile">{{if .InstalledOn}}<span class="installed-badge">{{.InstalledOn}}</span>{{else}}<span class="muted">—</span>{{end}}</td>
-    <td class="actions-cell" onclick="event.stopPropagation()">
-      <form class="inline" method="POST" action="/vtx/{{.ID}}/adjust">
-        <input type="number" name="count" placeholder="±" style="width:46px;padding:2px 4px;vertical-align:middle">
-        <button class="btn btn-sm btn-edit" type="submit">Apply</button>
-      </form>
-    </td>
   </tr>
   {{end}}
   </tbody></table></div>
@@ -2007,23 +1997,17 @@ const inventoryTmpl = `{{define "content"}}
   {{if .GPSs}}
   <div class="table-wrap">
   <table class="hide-empty-cols">
-  <thead><tr><th></th><th class="hide-mobile">Brand</th><th>Name</th><th>Owned</th><th class="hide-mobile">Installed</th><th>Avail.</th><th class="hide-mobile">Installed On</th><th></th></tr></thead>
+  <thead><tr><th></th><th class="hide-mobile">Brand</th><th>Name</th><th>Owned</th><th class="hide-mobile">Installed</th><th>Avail.</th><th class="hide-mobile">Installed On</th></tr></thead>
   <tbody>
   {{range .GPSs}}
   <tr style="cursor:pointer" onclick="window.location='/gps/{{.ID}}/edit'">
-    <td style="width:40px;padding:4px 6px" onclick="event.stopPropagation()">{{if .FirstPhotoID}}<img src="/gps-photos/{{.FirstPhotoID}}" style="width:36px;height:36px;object-fit:cover;border-radius:3px;display:block;cursor:zoom-in" onclick="event.stopPropagation();openLightbox('/gps-photos/{{.FirstPhotoID}}')">{{else}}<svg width="36" height="36" viewBox="0 0 36 36" style="border-radius:3px;background:#21262d;display:block"><g stroke="#8b949e" stroke-width="1.5"><path d="M18 6C12.5 6 8 10.5 8 16C8 22.5 18 30 18 30C18 30 28 22.5 28 16C28 10.5 23.5 6 18 6Z" fill="none"/><circle cx="18" cy="16" r="3.5" fill="#8b949e" stroke="none"/></g></svg>{{end}}</td>
+    <td style="width:40px;padding:4px 6px" onclick="event.stopPropagation()">{{if .FirstPhotoID}}<img src="/gps-photos/{{.FirstPhotoID}}" style="width:36px;height:36px;object-fit:cover;border-radius:3px;display:block;cursor:zoom-in" onclick="event.stopPropagation();openLightbox('/gps-photos/{{.FirstPhotoID}}')">{{end}}</td>
     <td class="muted hide-mobile">{{dash .Brand}}</td>
     <td>{{.Name}}</td>
-    <td class="muted">{{.Total}}</td>
+    <td onclick="event.stopPropagation()"><span class="stepper" data-url="/gps/{{.ID}}/adjust"><button type="button" onclick="adjCount(this,-1)" aria-label="one less">−</button><b>{{.Total}}</b><button type="button" onclick="adjCount(this,1)" aria-label="one more">+</button></span></td>
     <td class="muted hide-mobile">{{.Installed}}</td>
-    <td>{{if gt .Available 0}}<span style="color:#3fb950;font-weight:500">{{.Available}}</span>{{else}}<span class="muted">0</span>{{end}}</td>
+    <td class="avail-cell" data-installed="{{.Installed}}">{{if gt .Available 0}}<span class="avail-pos">{{.Available}}</span>{{else if lt .Available 0}}<span class="avail-neg" title="More installed than owned — check Owned">{{.Available}}</span>{{else}}<span class="muted">0</span>{{end}}</td>
     <td class="hide-mobile">{{if .InstalledOn}}<span class="installed-badge">{{.InstalledOn}}</span>{{else}}<span class="muted">—</span>{{end}}</td>
-    <td class="actions-cell" onclick="event.stopPropagation()">
-      <form class="inline" method="POST" action="/gps/{{.ID}}/adjust">
-        <input type="number" name="count" placeholder="±" style="width:46px;padding:2px 4px;vertical-align:middle">
-        <button class="btn btn-sm btn-edit" type="submit">Apply</button>
-      </form>
-    </td>
   </tr>
   {{end}}
   </tbody></table></div>
@@ -2038,24 +2022,18 @@ const inventoryTmpl = `{{define "content"}}
   {{if .RXs}}
   <div class="table-wrap">
   <table class="hide-empty-cols">
-  <thead><tr><th></th><th class="hide-mobile">Brand</th><th>Name</th><th class="hide-mobile">Protocol</th><th>Owned</th><th class="hide-mobile">Installed</th><th>Avail.</th><th class="hide-mobile">Installed On</th><th></th></tr></thead>
+  <thead><tr><th></th><th class="hide-mobile">Brand</th><th>Name</th><th class="hide-mobile">Protocol</th><th>Owned</th><th class="hide-mobile">Installed</th><th>Avail.</th><th class="hide-mobile">Installed On</th></tr></thead>
   <tbody>
   {{range .RXs}}
   <tr style="cursor:pointer" onclick="window.location='/rx/{{.ID}}/edit'">
-    <td style="width:40px;padding:4px 6px" onclick="event.stopPropagation()">{{if .FirstPhotoID}}<img src="/rx-photos/{{.FirstPhotoID}}" style="width:36px;height:36px;object-fit:cover;border-radius:3px;display:block;cursor:zoom-in" onclick="event.stopPropagation();openLightbox('/rx-photos/{{.FirstPhotoID}}')">{{else}}<svg width="36" height="36" viewBox="0 0 36 36" style="border-radius:3px;background:#21262d;display:block"><g stroke="#8b949e" stroke-linecap="round" fill="none"><line x1="18" y1="13" x2="18" y2="29" stroke-width="2"/><circle cx="18" cy="9.5" r="3" fill="#8b949e" stroke="none"/><path d="M11 18 Q18 22 25 18" stroke-width="1.5"/><path d="M8 14 Q18 19 28 14" stroke-width="1.5" opacity="0.5"/></g></svg>{{end}}</td>
+    <td style="width:40px;padding:4px 6px" onclick="event.stopPropagation()">{{if .FirstPhotoID}}<img src="/rx-photos/{{.FirstPhotoID}}" style="width:36px;height:36px;object-fit:cover;border-radius:3px;display:block;cursor:zoom-in" onclick="event.stopPropagation();openLightbox('/rx-photos/{{.FirstPhotoID}}')">{{end}}</td>
     <td class="muted">{{dash .Brand}}</td>
     <td>{{.Name}}</td>
     <td class="muted hide-mobile">{{dash .Protocol}}</td>
-    <td class="muted">{{.Total}}</td>
+    <td onclick="event.stopPropagation()"><span class="stepper" data-url="/rx/{{.ID}}/adjust"><button type="button" onclick="adjCount(this,-1)" aria-label="one less">−</button><b>{{.Total}}</b><button type="button" onclick="adjCount(this,1)" aria-label="one more">+</button></span></td>
     <td class="muted">{{.Installed}}</td>
-    <td>{{if gt .Available 0}}<span style="color:#3fb950;font-weight:500">{{.Available}}</span>{{else}}<span class="muted">0</span>{{end}}</td>
+    <td class="avail-cell" data-installed="{{.Installed}}">{{if gt .Available 0}}<span class="avail-pos">{{.Available}}</span>{{else if lt .Available 0}}<span class="avail-neg" title="More installed than owned — check Owned">{{.Available}}</span>{{else}}<span class="muted">0</span>{{end}}</td>
     <td>{{if .InstalledOn}}<span class="installed-badge">{{.InstalledOn}}</span>{{else}}<span class="muted">—</span>{{end}}</td>
-    <td class="actions-cell" onclick="event.stopPropagation()">
-      <form class="inline" method="POST" action="/rx/{{.ID}}/adjust">
-        <input type="number" name="count" placeholder="±" style="width:46px;padding:2px 4px;vertical-align:middle">
-        <button class="btn btn-sm btn-edit" type="submit">Apply</button>
-      </form>
-    </td>
   </tr>
   {{end}}
   </tbody></table></div>
@@ -2571,27 +2549,21 @@ const batteryListTmpl = `{{define "content"}}
 <div class="table-wrap">
 <table class="hide-empty-cols">
 <thead><tr>
-  <th></th><th class="hide-mobile">Brand</th><th>Name</th><th class="hide-mobile">Cell</th><th>mAh</th><th class="hide-mobile">Weight</th><th>Owned</th><th title="Total packs used across sessions">Cycles</th><th class="hide-mobile">Last Used</th><th>Assigned To</th><th></th>
+  <th></th><th class="hide-mobile">Brand</th><th>Name</th><th class="hide-mobile">Cell</th><th>mAh</th><th class="hide-mobile">Weight</th><th>Owned</th><th title="Total packs used across sessions">Cycles</th><th class="hide-mobile">Last Used</th><th>Assigned To</th>
 </tr></thead>
 <tbody>
 {{range .Batteries}}
 <tr style="cursor:pointer" onclick="window.location='/batteries/{{.ID}}/edit'">
-  <td style="width:40px;padding:4px 6px" onclick="event.stopPropagation()">{{if .FirstPhotoID}}<img src="/battery-photos/{{.FirstPhotoID}}" style="width:36px;height:36px;object-fit:cover;border-radius:3px;display:block;cursor:zoom-in" onclick="event.stopPropagation();openLightbox('/battery-photos/{{.FirstPhotoID}}')">{{else}}<svg width="36" height="36" viewBox="0 0 36 36" style="border-radius:3px;background:#21262d;display:block"><g stroke="#8b949e"><rect x="4" y="12" width="24" height="12" rx="2" stroke-width="1.5" fill="none"/><rect x="6" y="15" width="10" height="6" rx="1" fill="#8b949e" opacity="0.5" stroke="none"/><line x1="28" y1="15" x2="28" y2="21" stroke-width="2" stroke-linecap="round"/><line x1="31" y1="16.5" x2="31" y2="19.5" stroke-width="1.5" stroke-linecap="round" opacity="0.5"/></g></svg>{{end}}</td>
+  <td style="width:40px;padding:4px 6px" onclick="event.stopPropagation()">{{if .FirstPhotoID}}<img src="/battery-photos/{{.FirstPhotoID}}" style="width:36px;height:36px;object-fit:cover;border-radius:3px;display:block;cursor:zoom-in" onclick="event.stopPropagation();openLightbox('/battery-photos/{{.FirstPhotoID}}')">{{end}}</td>
   <td class="muted hide-mobile">{{dash .Brand}}</td>
   <td><strong>{{.Name}}</strong></td>
   <td class="muted hide-mobile">{{dash .CellLabel}}</td>
   <td class="muted">{{.CapacityMAh}}</td>
   <td class="muted hide-mobile">{{if .WeightG}}{{.WeightG}}g{{else}}—{{end}}</td>
-  <td class="muted">{{.Total}}</td>
+  <td onclick="event.stopPropagation()"><span class="stepper" data-url="/batteries/{{.ID}}/adjust"><button type="button" onclick="adjCount(this,-1)" aria-label="one less">−</button><b>{{.Total}}</b><button type="button" onclick="adjCount(this,1)" aria-label="one more">+</button></span></td>
   <td class="muted">{{if .Cycles}}{{.Cycles}}{{else}}—{{end}}</td>
   <td class="hide-mobile">{{if lt .DaysSince 0}}<span class="muted">never</span>{{else if .Stale}}<span style="color:#d29922" title="Not used in over 30 days — check storage charge">{{.DaysSince}}d ago ⚠</span>{{else}}<span class="muted">{{.DaysSince}}d ago</span>{{end}}</td>
   <td>{{if .AssignedTo}}<span class="installed-badge">{{.AssignedTo}}</span>{{else}}<span class="muted">—</span>{{end}}</td>
-  <td class="actions-cell" onclick="event.stopPropagation()">
-    <form class="inline" method="POST" action="/batteries/{{.ID}}/adjust">
-      <input type="number" name="count" placeholder="±" style="width:46px;padding:2px 4px;vertical-align:middle">
-      <button class="btn btn-sm btn-edit" type="submit">Apply</button>
-    </form>
-  </td>
 </tr>
 {{end}}
 </tbody>
@@ -2695,7 +2667,7 @@ const propListTmpl = `{{define "content"}}
 <tbody>
 {{range .Propellers}}
 <tr class="{{if .LowStock}}low-stock{{end}}" style="cursor:pointer" onclick="window.location='/props/{{.ID}}/edit'">
-  <td style="width:40px;padding:4px 6px" onclick="event.stopPropagation()">{{if .FirstPhotoID}}<img src="/prop-photos/{{.FirstPhotoID}}" style="width:36px;height:36px;object-fit:cover;border-radius:3px;display:block;cursor:zoom-in" onclick="event.stopPropagation();openLightbox('/prop-photos/{{.FirstPhotoID}}')">{{else}}<svg width="36" height="36" viewBox="0 0 36 36" style="border-radius:3px;background:#21262d;display:block"><g fill="#8b949e" opacity="0.7"><ellipse cx="13" cy="13" rx="8" ry="4" transform="rotate(-45 13 13)"/><ellipse cx="23" cy="23" rx="8" ry="4" transform="rotate(-45 23 23)"/></g><circle cx="18" cy="18" r="3" fill="#21262d" stroke="#8b949e" stroke-width="1.5"/></svg>{{end}}</td>
+  <td style="width:40px;padding:4px 6px" onclick="event.stopPropagation()">{{if .FirstPhotoID}}<img src="/prop-photos/{{.FirstPhotoID}}" style="width:36px;height:36px;object-fit:cover;border-radius:3px;display:block;cursor:zoom-in" onclick="event.stopPropagation();openLightbox('/prop-photos/{{.FirstPhotoID}}')">{{end}}</td>
   <td class="muted hide-mobile">{{dash .Brand}}</td>
   <td>{{.Name}}</td>
   <td class="muted hide-mobile">{{if .SizeInch}}{{.SizeInch}}"{{else}}—{{end}}</td>
