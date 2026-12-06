@@ -117,18 +117,44 @@ func (a *App) handleDrones(w http.ResponseWriter, r *http.Request) {
 	}
 	// Group by status: flying, then on the bench (build/repairing), then retired.
 	// Within a group the query order (most recently flown first) is kept.
-	groups := []DroneGroup{{Title: "Flying"}, {Title: "On the bench"}, {Title: "Retired"}}
+	groups := []DroneGroup{{Title: "Flying"}, {Title: "On the bench"}, {Title: "Shelved"}, {Title: "Retired"}}
+	var stale []DroneRow
 	for _, d := range drones {
 		switch d.Status {
 		case "flying":
 			groups[0].Drones = append(groups[0].Drones, d)
-		case "retired":
+			if d.DaysSinceFlown > staleDays || (d.DaysSinceFlown < 0 && d.DaysInStatus > staleDays) {
+				stale = append(stale, d)
+			}
+		case "shelved":
 			groups[2].Drones = append(groups[2].Drones, d)
+		case "retired":
+			groups[3].Drones = append(groups[3].Drones, d)
 		default:
 			groups[1].Drones = append(groups[1].Drones, d)
 		}
 	}
-	render(w, "drone-list", DroneListPage{ActiveTab: "drones", Drones: drones, Groups: groups})
+	render(w, "drone-list", DroneListPage{ActiveTab: "drones", Drones: drones, Groups: groups, Stale: stale})
+}
+
+// staleDays: a drone marked flying that hasn't flown for this long is offered for shelving.
+const staleDays = 90
+
+// handleDronesShelve sets the posted drones (ids) to shelved.
+func (a *App) handleDronesShelve(w http.ResponseWriter, r *http.Request) {
+	if err := r.ParseForm(); err != nil {
+		httpErr(w, err)
+		return
+	}
+	ids := parseIntList(r.Form["ids"])
+	if len(ids) > 0 {
+		if _, err := a.db.Exec(r.Context(),
+			`UPDATE drones SET status='shelved', status_changed_at=NOW() WHERE id = ANY($1) AND status='flying'`, ids); err != nil {
+			httpErr(w, err)
+			return
+		}
+	}
+	http.Redirect(w, r, "/drones", http.StatusSeeOther)
 }
 
 func (a *App) fillDroneFormOptions(r *http.Request, page *DroneFormPage) {

@@ -67,6 +67,7 @@ type DroneListPage struct {
 	ActiveTab string
 	Drones    []DroneRow
 	Groups    []DroneGroup
+	Stale     []DroneRow // marked flying but not flown in staleDays
 }
 
 type DroneGroup struct {

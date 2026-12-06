@@ -19,6 +19,7 @@ func (a *App) registerRoutes(mux *http.ServeMux) {
 
 	mux.HandleFunc("/drones", a.handleDrones)
 	mux.HandleFunc("/drones/new", a.handleDroneNew)
+	mux.HandleFunc("POST /drones/shelve", a.handleDronesShelve)
 	mux.HandleFunc("/drones/{id}", a.handleDroneDetail)
 	mux.HandleFunc("POST /drones/{id}/save", a.handleDroneSave)
 	mux.HandleFunc("POST /drones/{id}/batteries", a.handleDroneBatteries)

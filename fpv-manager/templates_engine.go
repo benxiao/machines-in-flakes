@@ -33,6 +33,8 @@ var funcMap = template.FuncMap{
 			return "badge-retired"
 		case "repairing":
 			return "badge-repairing"
+		case "shelved":
+			return "badge-shelved"
 		case "good":
 			return "badge-good"
 		case "degraded":
@@ -247,6 +249,7 @@ tr.retired td { opacity: 0.5; }
 .badge-flight     { background: rgba(88,166,255,0.15); color: #58a6ff; border: 1px solid rgba(88,166,255,0.4); }
 .badge-maintenance{ background: rgba(210,153,34,0.15); color: #d29922; border: 1px solid rgba(210,153,34,0.4); }
 .badge-crash      { background: rgba(248,81,73,0.15);  color: #f85149; border: 1px solid rgba(248,81,73,0.4); }
+.badge-shelved    { background: rgba(121,192,255,0.1); color: #79c0ff; border: 1px solid rgba(121,192,255,0.35); }
 .badge-spare      { background: rgba(63,185,80,0.15);  color: #3fb950; border: 1px solid rgba(63,185,80,0.4); }
 .btn {
   display: inline-block;

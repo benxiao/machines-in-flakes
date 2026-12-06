@@ -69,6 +69,24 @@ const droneListTmpl = `{{define "content"}}
   </div>
   <a href="/drones/new" class="btn btn-primary">+ Add Drone</a>
 </div>
+{{if .Stale}}
+<details class="warn-banner" id="stale-banner">
+  <summary>{{len .Stale}} drone{{if ne (len .Stale) 1}}s are{{else}} is{{end}} marked flying but {{if ne (len .Stale) 1}}haven't{{else}}hasn't{{end}} flown in 90+ days. Shelve {{if ne (len .Stale) 1}}them{{else}}it{{end}}?</summary>
+  <form method="POST" action="/drones/shelve" style="margin-top:10px">
+    <div style="display:flex;flex-wrap:wrap;gap:6px 14px;color:#c9d1d9">
+      {{range .Stale}}<label style="display:flex;gap:6px;align-items:center;margin:0;color:#c9d1d9;font-size:13px"><input type="checkbox" name="ids" value="{{.ID}}" checked> {{.Name}} <span class="muted">{{if ge .DaysSinceFlown 0}}{{.DaysSinceFlown}}d{{else}}never flown{{end}}</span></label>{{end}}
+    </div>
+    <div style="display:flex;gap:8px;margin-top:10px">
+      <button class="btn btn-sm btn-secondary" type="submit">Shelve selected</button>
+      <button class="btn btn-sm btn-cancel" type="button" onclick="snoozeStale()">Not now</button>
+    </div>
+  </form>
+</details>
+<script>
+function snoozeStale(){ try { localStorage.setItem('staleSnoozeUntil', Date.now() + 30*864e5); } catch(e){} document.getElementById('stale-banner').style.display='none'; }
+try { if (+localStorage.getItem('staleSnoozeUntil') > Date.now()) document.getElementById('stale-banner').style.display='none'; } catch(e){}
+</script>
+{{end}}
 {{if .Drones}}
 {{range .Groups}}{{if .Drones}}
 <div class="drone-group">
@@ -146,6 +164,7 @@ const droneEditTmpl = `{{define "content"}}
             <option value="build"     data-class="{{badgeClass "build"}}"     {{if eq .Status "build"}}selected{{end}}>build</option>
             <option value="flying"    data-class="{{badgeClass "flying"}}"    {{if eq .Status "flying"}}selected{{end}}>flying</option>
             <option value="repairing" data-class="{{badgeClass "repairing"}}" {{if eq .Status "repairing"}}selected{{end}}>repairing</option>
+            <option value="shelved"   data-class="{{badgeClass "shelved"}}"   {{if eq .Status "shelved"}}selected{{end}}>shelved</option>
             <option value="retired"   data-class="{{badgeClass "retired"}}"   {{if eq .Status "retired"}}selected{{end}}>retired</option>
           </select>
         </td></tr>
@@ -507,6 +526,7 @@ const droneFormTmpl = `{{define "content"}}
         <option value="flying"  {{if eq .Status "flying"}}selected{{end}}>flying</option>
         <option value="retired" {{if eq .Status "retired"}}selected{{end}}>retired</option>
         <option value="repairing" {{if eq .Status "repairing"}}selected{{end}}>repairing</option>
+        <option value="shelved" {{if eq .Status "shelved"}}selected{{end}}>shelved</option>
       </select>
     </div>
     <div class="form-group">
