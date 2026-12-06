@@ -44,6 +44,9 @@ func (a *App) registerRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /props/{id}/delete", a.handlePropDelete)
 
 	mux.HandleFunc("/batteries", a.handleBatteries)
+	mux.HandleFunc("GET /packs/{id}", a.handlePack)
+	mux.HandleFunc("POST /packs/{id}", a.handlePackAction)
+	mux.HandleFunc("POST /pack-readings/{id}/delete", a.handlePackReadingDelete)
 	mux.HandleFunc("/batteries/new", a.handleBatteryNew)
 	mux.HandleFunc("/batteries/{id}/edit", a.handleBatteryEdit)
 	mux.HandleFunc("POST /batteries/{id}/delete", a.handleBatteryDelete)

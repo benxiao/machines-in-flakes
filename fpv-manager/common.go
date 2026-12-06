@@ -162,3 +162,6 @@ func (a *App) mcuOptions(r *http.Request) ([]OptionItem, error) {
 func (a *App) rxOptions(r *http.Request) ([]OptionItem, error) {
 	return a.queryOptions(r, `SELECT rx.id, COALESCE(b.name||' ','')|| rx.name FROM radio_receivers rx LEFT JOIN brands b ON b.id=rx.brand_id ORDER BY b.name, rx.name`)
 }
+
+// timeNowDate is today's local date as YYYY-MM-DD.
+func timeNowDate() string { return time.Now().Format("2006-01-02") }

@@ -259,6 +259,10 @@ updateAllClear();
 </script>
 {{end}}
 
+{{if .Packs}}
+<h3>Packs flown</h3>
+<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:20px">{{range .Packs}}<a class="packchip {{.State}}" style="font-size:12px;padding:3px 10px" href="/packs/{{.PackID}}">{{.Label}}{{if .Drone}} <span style="font-weight:400;opacity:.7">· {{.Drone}}</span>{{end}}</a>{{end}}</div>
+{{end}}
 {{if .DroneBatteries}}
 <h3>Batteries Used</h3>
 <div class="table-wrap" style="max-width:600px;margin-bottom:24px">

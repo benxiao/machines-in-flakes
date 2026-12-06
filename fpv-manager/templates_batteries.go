@@ -5,11 +5,18 @@ const batteryListTmpl = `{{define "content"}}
   <div class="page-header-left"><h2>Batteries</h2></div>
   <a href="/batteries/new" class="btn btn-primary">+ Add Battery</a>
 </div>
+{{if .Attention}}
+<details class="warn-banner">
+  <summary>⚠ {{len .Attention}} pack{{if ne (len .Attention) 1}}s have{{else}} has{{end}} been charged or empty for {{3}}+ days — take {{if ne (len .Attention) 1}}them{{else}}it{{end}} to storage voltage.</summary>
+  <ul>{{range .Attention}}<li>{{.}}</li>{{end}}</ul>
+</details>
+{{end}}
+<p class="muted" style="font-size:12px;margin:-6px 0 12px">Packs: <span class="packchip storage">storage</span> <span class="packchip charged">charged</span> <span class="packchip empty">empty</span> — tap one to change it or log IR.</p>
 {{if .Batteries}}
 <div class="table-wrap">
 <table class="hide-empty-cols">
 <thead><tr>
-  <th></th><th class="hide-mobile">Brand</th><th>Name</th><th class="hide-mobile">Cell</th><th>mAh</th><th class="hide-mobile">Weight</th><th>Owned</th><th title="Total packs used across sessions">Cycles</th><th class="hide-mobile">Last Used</th><th>Assigned To</th>
+  <th></th><th class="hide-mobile">Brand</th><th>Name</th><th class="hide-mobile">Cell</th><th>mAh</th><th class="hide-mobile">Weight</th><th>Owned</th><th>Packs</th><th title="Total packs used across sessions">Cycles</th><th class="hide-mobile">Last Used</th><th>Assigned To</th>
 </tr></thead>
 <tbody>
 {{range .Batteries}}
@@ -21,8 +28,9 @@ const batteryListTmpl = `{{define "content"}}
   <td class="muted">{{.CapacityMAh}}</td>
   <td class="muted hide-mobile">{{if .WeightG}}{{.WeightG}}g{{else}}—{{end}}</td>
   <td onclick="event.stopPropagation()"><span class="stepper" data-url="/batteries/{{.ID}}/adjust"><button type="button" onclick="adjCount(this,-1)" aria-label="one less">−</button><b>{{.Total}}</b><button type="button" onclick="adjCount(this,1)" aria-label="one more">+</button></span></td>
+  <td onclick="event.stopPropagation()"><span class="packchips">{{range .Packs}}<a class="packchip {{.State}}{{if .PackNeedsAttention}} attn{{end}}" href="/packs/{{.ID}}" title="{{.State}} for {{.IdleDays}}d">{{.Label}}</a>{{end}}</span></td>
   <td class="muted">{{if .Cycles}}{{.Cycles}}{{else}}—{{end}}</td>
-  <td class="hide-mobile">{{if lt .DaysSince 0}}<span class="muted">never</span>{{else if .Stale}}<span style="color:#d29922" title="Not used in over 30 days — check storage charge">{{.DaysSince}}d ago ⚠</span>{{else}}<span class="muted">{{.DaysSince}}d ago</span>{{end}}</td>
+  <td class="hide-mobile">{{if lt .DaysSince 0}}<span class="muted">never</span>{{else if eq .DaysSince 0}}<span class="muted">today</span>{{else if .Stale}}<span style="color:#d29922" title="Not used in over 30 days — check storage charge">{{.DaysSince}}d ago ⚠</span>{{else}}<span class="muted">{{.DaysSince}}d ago</span>{{end}}</td>
   <td>{{if .AssignedTo}}<span class="installed-badge">{{.AssignedTo}}</span>{{else}}<span class="muted">—</span>{{end}}</td>
 </tr>
 {{end}}
@@ -71,7 +79,7 @@ const batteryFormTmpl = `{{define "content"}}
       <input type="number" name="weight_g" value="{{.WeightG}}" placeholder="e.g. 95" min="0">
     </div>
     <div class="form-group" style="max-width:100px">
-      <label>Quantity owned</label>
+      <label>Packs owned</label>
       <input type="number" name="quantity" value="{{if .Quantity}}{{.Quantity}}{{else}}1{{end}}" min="0">
     </div>
   </div>
@@ -82,10 +90,14 @@ const batteryFormTmpl = `{{define "content"}}
   <div class="form-actions">
     <button class="btn btn-primary" type="submit">{{if .ID}}Save{{else}}Add Battery{{end}}</button>
     <a href="/batteries" class="btn btn-cancel">Cancel</a>
-    {{if .ID}}<form class="inline" method="POST" action="/batteries/{{.ID}}/delete"><button class="btn btn-danger" type="submit">Delete</button></form>{{end}}
+    {{if .ID}}<span style="flex:1"></span><button class="btn btn-danger" type="submit" formaction="/batteries/{{.ID}}/delete" formnovalidate onclick="return confirm(\'Delete this? This cannot be undone.\')">Delete</button>{{end}}
   </div>
 </form>
 {{if .ID}}
+<h3 style="margin-top:32px">Packs</h3>
+{{if .Packs}}<div class="packchips" style="gap:6px">{{range .Packs}}<a class="packchip {{.State}}{{if .PackNeedsAttention}} attn{{end}}" style="font-size:13px;padding:4px 10px" href="/packs/{{.ID}}">{{.Label}}</a>{{end}}</div>
+<p class="muted" style="font-size:12px">Changing "Packs owned" adds packs (next letter) or retires the newest. Open a pack to rename, retire, change its charge state or log IR.</p>
+{{else}}<p class="muted">No active packs.</p>{{end}}
 <h3 style="margin-top:32px">Photos</h3>
 {{if .Photos}}
 <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px;max-width:700px;margin-bottom:16px">

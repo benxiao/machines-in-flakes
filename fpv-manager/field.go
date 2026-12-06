@@ -14,6 +14,7 @@ import (
 type FieldBattery struct {
 	ID    int
 	Label string
+	Packs []PackChip
 }
 
 type FieldDrone struct {
@@ -93,6 +94,18 @@ func (a *App) handleField(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	brows.Close()
+
+	packs, err := a.packsByBattery(ctx)
+	if err != nil {
+		httpErr(w, err)
+		return
+	}
+	for i := range page.Drones {
+		for j := range page.Drones[i].Batteries {
+			b := &page.Drones[i].Batteries[j]
+			b.Packs = packs[b.ID]
+		}
+	}
 
 	prows, err := a.db.Query(ctx, `SELECT name, COALESCE(NULLIF(short_name,''), name), lat::float8, lng::float8 FROM places ORDER BY name`)
 	if err != nil {

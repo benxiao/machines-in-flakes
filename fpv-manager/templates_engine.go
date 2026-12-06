@@ -99,6 +99,7 @@ func initTemplates() {
 	add("log-list", logListTmpl)
 	add("field", fieldTmpl)
 	add("video-import", videoImportTmpl)
+	add("pack", packTmpl)
 	add("session-form", sessionFormTmpl)
 	add("session-detail", sessionDetailTmpl)
 	add("place-list", placeListTmpl)
@@ -206,6 +207,13 @@ details.checklist[open] > summary::before { transform: rotate(90deg); }
 .bin-cat-h { font-size: 12px; text-transform: uppercase; letter-spacing: .4px; color: #8b949e; margin-bottom: 4px; display: flex; justify-content: space-between; }
 .bin-cat.empty .bin-cat-h span { color: #f85149; }
 .bin-item { font-size: 13px; }
+.packchips { display: flex; flex-wrap: wrap; gap: 4px; }
+.packchip { display: inline-block; min-width: 24px; text-align: center; padding: 1px 6px; border-radius: 10px; font-size: 11px; font-weight: 600; border: 1px solid #30363d; color: #c9d1d9; }
+.packchip:hover { text-decoration: none; border-color: #58a6ff; }
+.packchip.storage { background: rgba(139,148,158,.12); }
+.packchip.charged { background: rgba(63,185,80,.18); border-color: rgba(63,185,80,.5); color: #3fb950; }
+.packchip.empty { background: rgba(248,81,73,.12); border-color: rgba(248,81,73,.45); color: #f85149; }
+.packchip.attn { box-shadow: 0 0 0 2px rgba(210,153,34,.7); }
 .crumb:hover { color: #58a6ff; text-decoration: none; }
 table { width: 100%; border-collapse: collapse; }
 th {

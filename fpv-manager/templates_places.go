@@ -85,7 +85,7 @@ const placeFormTmpl = `{{define "content"}}
   <div class="form-actions">
     <button class="btn btn-primary" type="submit">{{if .ID}}Save Changes{{else}}Add Place{{end}}</button>
     <a href="/places" class="btn btn-cancel">Cancel</a>
-    {{if .ID}}<form class="inline" method="POST" action="/places/{{.ID}}/delete"><button class="btn btn-danger" type="submit">Delete</button></form>{{end}}
+    {{if .ID}}<span style="flex:1"></span><button class="btn btn-danger" type="submit" formaction="/places/{{.ID}}/delete" formnovalidate onclick="return confirm(\'Delete this? This cannot be undone.\')">Delete</button>{{end}}
   </div>
 </form>
 <p class="muted" style="margin-top:16px;font-size:12px">The address will be geocoded automatically to show a map pin.</p>

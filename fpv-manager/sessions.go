@@ -167,6 +167,30 @@ func insertSessionDroneBatteries(ctx context.Context, tx pgx.Tx, r *http.Request
 				return err
 			}
 		}
+		// Individual packs (Field log): record each pack, and add it to the
+		// per-model counts the rest of the app reads.
+		for _, packID := range parseIntList(r.Form[fmt.Sprintf("pack_ids_%d", did)]) {
+			tag, err := tx.Exec(ctx, `INSERT INTO session_packs (session_id, pack_id, drone_id) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING`, sessionID, packID, did)
+			if err != nil {
+				return err
+			}
+			if tag.RowsAffected() == 0 {
+				continue // same pack listed twice
+			}
+			if _, err := tx.Exec(ctx, `
+                INSERT INTO session_drone_batteries (session_id, drone_id, battery_id, count)
+                SELECT $1, $2, battery_id, 1 FROM battery_packs WHERE id=$3
+                ON CONFLICT (session_id, drone_id, battery_id) DO UPDATE SET count = session_drone_batteries.count + 1`,
+				sessionID, did, packID); err != nil {
+				return err
+			}
+			// Flown today or yesterday: the pack is now flat.
+			if _, err := tx.Exec(ctx, `
+                UPDATE battery_packs SET state='empty', state_changed_at=NOW()
+                WHERE id=$1 AND (SELECT session_date FROM sessions WHERE id=$2) >= CURRENT_DATE - 1`, packID, sessionID); err != nil {
+				return err
+			}
+		}
 	}
 	return nil
 }
@@ -255,6 +279,20 @@ func (a *App) handleSessionDetail(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		httpErr(w, err)
 		return
+	}
+	if prow, err := a.db.Query(ctx, `
+        SELECT p.id, COALESCE(d.name,''), COALESCE(br.name||' ','')||b.name||' '||p.label, p.state
+        FROM session_packs sp JOIN battery_packs p ON p.id=sp.pack_id
+        JOIN batteries b ON b.id=p.battery_id LEFT JOIN brands br ON br.id=b.brand_id
+        LEFT JOIN drones d ON d.id=sp.drone_id
+        WHERE sp.session_id=$1 ORDER BY d.name, b.name, p.label`, id); err == nil {
+		for prow.Next() {
+			var sp SessionPackRow
+			if prow.Scan(&sp.PackID, &sp.Drone, &sp.Label, &sp.State) == nil {
+				page.Packs = append(page.Packs, sp)
+			}
+		}
+		prow.Close()
 	}
 	rows, err := a.db.Query(ctx, `
         SELECT d.name, COALESCE(br.name,''), b.name, COALESCE(c.label,''), b.capacity_mah, sdb.count

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -53,7 +54,22 @@ func (a *App) handleBatteries(w http.ResponseWriter, r *http.Request) {
 		httpErr(w, err)
 		return
 	}
-	render(w, "battery-list", BatteryListPage{ActiveTab: "batteries", Batteries: bats})
+	page := BatteryListPage{ActiveTab: "batteries", Batteries: bats}
+	packs, err := a.packsByBattery(ctx)
+	if err != nil {
+		httpErr(w, err)
+		return
+	}
+	for i := range page.Batteries {
+		b := &page.Batteries[i]
+		b.Packs = packs[b.ID]
+		for _, p := range b.Packs {
+			if p.PackNeedsAttention() {
+				page.Attention = append(page.Attention, fmt.Sprintf("%s %s (%s %dd)", strings.TrimSpace(b.Brand+" "+b.Name), p.Label, p.State, p.IdleDays))
+			}
+		}
+	}
+	render(w, "battery-list", page)
 }
 
 func (a *App) handleBatteryNew(w http.ResponseWriter, r *http.Request) {
@@ -157,6 +173,9 @@ func (a *App) handleBatteryEdit(w http.ResponseWriter, r *http.Request) {
 	page.Brands, _ = a.brandOptions(r)
 	page.Cells, _ = a.cellOptions(r)
 	page.Photos = a.fetchPhotos(ctx, "battery", id)
+	if packs, err := a.packsByBattery(ctx); err == nil {
+		page.Packs = packs[id]
+	}
 	render(w, "battery-form", page)
 }
 

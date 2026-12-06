@@ -204,6 +204,7 @@ type DroneFormPage struct {
 type BatteryListPage struct {
 	ActiveTab string
 	Batteries []BatteryRow
+	Attention []string // packs left charged/empty too long, e.g. "GNB 850 B (charged 4d)"
 }
 
 type BatteryRow struct {
@@ -221,10 +222,12 @@ type BatteryRow struct {
 	LastUsed     string
 	DaysSince    int
 	Stale        bool
+	Packs        []PackChip
 }
 
 type BatteryFormPage struct {
 	ActiveTab   string
+	Packs       []PackChip
 	Error       string
 	ID          int
 	BrandID     int
@@ -377,6 +380,7 @@ type DroneBatterySection struct {
 
 type SessionDetailPage struct {
 	ActiveTab         string
+	Packs             []SessionPackRow
 	ID                int
 	Title             string
 	DroneNames        string
@@ -549,4 +553,11 @@ type WeatherPage struct {
 	Days      []WeatherDay
 	FetchedAt string
 	Error     string
+}
+
+type SessionPackRow struct {
+	PackID int
+	Drone  string
+	Label  string // e.g. "GNB 850 B"
+	State  string
 }

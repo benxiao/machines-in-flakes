@@ -11,12 +11,13 @@ const fieldTmpl = `{{define "content"}}
 .tchip input:checked + span { background: rgba(88,166,255,.15); border-color: #58a6ff; color: #f0f6fc; }
 .pack-group { margin-bottom: 10px; }
 .pack-group .who { font-size: 12px; color: #8b949e; margin-bottom: 6px; }
-.pack { display: inline-flex; align-items: center; gap: 0; border: 1px solid #30363d; border-radius: 20px; background: #161b22; margin: 0 6px 6px 0; overflow: hidden; }
-.pack.on { border-color: #3fb950; background: rgba(63,185,80,.1); }
-.pack .lbl { padding: 0 10px; font-size: 13px; }
-.pack button { background: none; border: none; color: #8b949e; width: 38px; height: 38px; font-size: 18px; cursor: pointer; }
-.pack button:active { background: #30363d; }
-.pack b { min-width: 18px; text-align: center; color: #f0f6fc; }
+.model { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 6px; }
+.model .mname { font-size: 13px; color: #c9d1d9; min-width: 96px; }
+.pk { min-width: 40px; height: 38px; padding: 0 10px; border: 1px solid #30363d; border-radius: 19px; background: #161b22; color: #c9d1d9; font-size: 14px; font-weight: 600; cursor: pointer; }
+.pk.charged { border-color: rgba(63,185,80,.5); }
+.pk.empty { color: #8b949e; border-style: dashed; }
+.pk.on { background: #3fb950; border-color: #3fb950; color: #0d1117; }
+.pk.taken { opacity: .3; }
 .place-hint { font-size: 12px; color: #8b949e; margin-top: 6px; }
 .field-actions { position: sticky; bottom: 0; background: #0d1117; padding: 12px 0; margin-top: 20px; border-top: 1px solid #21262d; display: flex; gap: 10px; align-items: center; }
 .field-actions .btn-primary { flex: 1; padding: 12px; font-size: 16px; }
@@ -56,34 +57,35 @@ details.more summary { cursor: pointer; color: #8b949e; font-size: 13px; margin-
   </div>
 </form>
 <script>
-var DRONES = { {{range .Drones}}"{{.ID}}": {name: "{{.Name}}", packs: [{{range .Batteries}}{id: {{.ID}}, label: "{{.Label}}"},{{end}}]},{{end}} };
-var counts = {}; // "drone:battery" -> n
+var DRONES = { {{range .Drones}}"{{.ID}}": {name: "{{.Name}}", models: [{{range .Batteries}}{label: "{{.Label}}", packs: [{{range .Packs}}{id: {{.ID}}, label: "{{.Label}}", state: "{{.State}}"},{{end}}]},{{end}}]},{{end}} };
+var used = {}; // pack id -> drone id it flew on
 function renderPacks() {
-  var box = document.getElementById('packs'), html = '';
-  document.querySelectorAll('input[name=drone_ids]:checked').forEach(function(cb){
-    var d = DRONES[cb.value]; if (!d) return;
+  var box = document.getElementById('packs'), html = '', on = {};
+  document.querySelectorAll('input[name=drone_ids]:checked').forEach(function(cb){ on[cb.value] = 1; });
+  Object.keys(used).forEach(function(p){ if (!on[used[p]]) delete used[p]; }); // drone unticked
+  Object.keys(on).forEach(function(did){
+    var d = DRONES[did]; if (!d) return;
     html += '<div class="pack-group"><div class="who">' + esc(d.name) + '</div>';
-    if (!d.packs.length) html += '<span class="muted" style="font-size:12px">No batteries assigned to this drone (set them on the drone page).</span>';
-    d.packs.forEach(function(p){
-      var k = cb.value + ':' + p.id, n = counts[k] || 0;
-      html += '<span class="pack' + (n ? ' on' : '') + '" data-k="' + k + '"><button type="button" onclick="bump(\'' + k + '\',-1)" aria-label="one less">−</button><span class="lbl">' + esc(p.label) + '</span><b>' + n + '</b><button type="button" onclick="bump(\'' + k + '\',1)" aria-label="one more">+</button></span>';
+    if (!d.models.length) html += '<span class="muted" style="font-size:12px">No batteries assigned to this drone (set them on the drone page).</span>';
+    d.models.forEach(function(m){
+      if (!m.packs.length) return;
+      html += '<div class="model"><span class="mname">' + esc(m.label) + '</span>';
+      m.packs.forEach(function(p){
+        var cls = 'pk ' + p.state + (used[p.id] == did ? ' on' : used[p.id] ? ' taken' : '');
+        html += '<button type="button" class="' + cls + '" title="' + p.state + '" onclick="togglePack(' + p.id + ',' + did + ')">' + esc(p.label) + '</button>';
+      });
+      html += '</div>';
     });
     html += '</div>';
   });
   box.innerHTML = html || '<p class="muted" style="font-size:13px">Pick a drone first.</p>';
-  syncInputs();
-}
-function bump(k, n) { counts[k] = Math.max(0, (counts[k] || 0) + n); renderPacks(); }
-function syncInputs() {
   var out = '';
-  document.querySelectorAll('input[name=drone_ids]:checked').forEach(function(cb){
-    (DRONES[cb.value] || {packs: []}).packs.forEach(function(p){
-      var n = counts[cb.value + ':' + p.id] || 0;
-      if (n > 0) out += '<input type="hidden" name="battery_ids_' + cb.value + '" value="' + p.id + '"><input type="hidden" name="battery_count_' + cb.value + '_' + p.id + '" value="' + n + '">';
-    });
-  });
+  Object.keys(used).forEach(function(p){ out += '<input type="hidden" name="pack_ids_' + used[p] + '" value="' + p + '">'; });
   document.getElementById('pack-inputs').innerHTML = out;
 }
+// Tap a pack to mark it flown on this drone; tap again to clear. A pack used on
+// another drone moves here.
+function togglePack(pid, did) { if (used[pid] == did) delete used[pid]; else used[pid] = did; renderPacks(); }
 function esc(s) { var d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
 document.getElementById('field-form').addEventListener('submit', function(e){
   if (!document.querySelector('input[name=drone_ids]:checked')) { e.preventDefault(); alert('Pick at least one drone.'); }
