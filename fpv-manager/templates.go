@@ -2987,7 +2987,9 @@ document.querySelectorAll('video[data-mobile]').forEach(function(v){ attachVideo
 function handleMediaUpload(input, sessionId) {
   var file = input.files[0];
   if (!file) return;
-  var isVideo = file.type.startsWith('video/');
+  // Some browsers report no MIME type (or a non-video one) for .MOV etc., so fall back to the extension.
+  var isVideo = file.type.startsWith('video/') ||
+    /\.(mov|mp4|m4v|mkv|avi|webm|mts|m2ts|ts|3gp|lrv|insv)$/i.test(file.name);
   var action = isVideo ? '/log/' + sessionId + '/videos' : '/log/' + sessionId + '/photos';
   var fieldName = isVideo ? 'video' : 'photo';
   var fd = new FormData();
