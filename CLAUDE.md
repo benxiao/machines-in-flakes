@@ -88,13 +88,23 @@ Notes:
   - starts in `bypassPermissions` mode
   - disallows `Agent`, `Workflow`, `SendMessage`, `ListAgents`: with one slot, an agent pushes the main conversation out of the cache and the whole history is reprocessed
 
+### Inkling (local LLM, wotan)
+
+`inkling` is Thinking Machines' Inkling-2-Mini (unsloth `Mainline_Support` UD-Q4_K_XL GGUF, 17.6 GB, sha256-verified, auto-downloads to `$HOME/models/inkling2`) on upstream llama.cpp b13004 (`cudaArch = 86`). It was the strongest local model in the 2026-12 tests when given 32k+ tokens to think.
+
+- `nix run .#inkling` chats in the terminal; `inkling serve` runs web UI + OpenAI/Anthropic API on `localhost:8093`, default ctx 262144 (experts that don't fit spill to RAM, ~67 t/s)
+- Runtime env: `INKLING_CTX`, `INKLING_DIR`, `INKLING_HOST`, `INKLING_VRAM_MARGIN`; extra arguments go to llama.cpp
+- Thinking effort comes from the chat template's `reasoning_effort` (default 0.9; `none`/`low`/`medium`/`high`); set with `--chat-template-kwargs '{"reasoning_effort":"medium"}'`
+- Never override `inkling2_loop.loop.count`: at 2 or 4 loop passes the model produces garbage (it is trained for 3)
+- `.#inkling-code` — same as `bonsai-code` (both come from `makeLocalCode { name, port }`), against `inkling serve`
+
 ### Machines
 
 | Hostname | Hardware | Notes |
 |----------|----------|-------|
 | `apollo` | Lenovo ThinkPad T490 (Intel) | Laptop with desktop apps, printer, Python env |
 | `athena` | AMD Ryzen 7 3700X | Headless home server (no X/GNOME): Go web services + PostgreSQL + sanoid, NVIDIA (clock-locked), VSCode Server, bonsai, extra ZFS pools (blue2t, c7, exos12, exos16, tm1t), drive-monitor + smartd |
-| `wotan` | Intel i5-13500 | Desktop with NVIDIA, Flatpak/Flathub, bonsai-wotan, opencode |
+| `wotan` | Intel i5-13500 | Desktop with NVIDIA, Flatpak/Flathub, bonsai-wotan, inkling, opencode |
 | `dante` | AMD Ryzen 3950X | Desktop with NVIDIA, Steam, Temporal, PostgreSQL, extra pools (dante, tank) |
 
 All `hostId` values are the placeholder `"00000000"`, and the running hosts use it. ZFS pools record the hostid, so leave it unless deliberately migrating a host's pools.

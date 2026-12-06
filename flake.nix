@@ -108,22 +108,94 @@
       # the model's full context; its q8 KV cache takes about 9 GB
       bonsai-wotan = makeBonsai { cudaArch = "86"; ctx = 262144; };
 
-      # Claude Code against the local model; start `bonsai serve` first.
+      # Inkling-2-Mini (Thinking Machines; 24 layers, the middle 12 run three
+      # times per token) on wotan's RTX 3090. Upstream llama.cpp; unsloth's
+      # "Mainline_Support" GGUF is the one stock llama.cpp loads. Best of the
+      # local models in the 2026-12 tests, given room to think (32k+ tokens).
+      #   nix run .#inkling            # chat in the terminal
+      #   nix run .#inkling -- serve   # web UI + OpenAI/Anthropic API on localhost:8093
+      # Runtime env: INKLING_CTX, INKLING_DIR, INKLING_HOST, INKLING_VRAM_MARGIN.
+      # Do not change the loop count (inkling2_loop.loop.count): the model only
+      # works with the 3 passes it was trained with.
+      inkling =
+        let
+          pkgs = import nixpkgs-unstable {
+            system = "x86_64-linux";
+            config.allowUnfree = true;
+          };
+          llama-cpp = (pkgs.llama-cpp.override {
+            cudaSupport = true;
+            cudaPackages = pkgs.cudaPackages_12_8;
+            nodejs_latest = pkgs.nodejs_24;
+          }).overrideAttrs (old: rec {
+            version = "13004";
+            src = pkgs.fetchFromGitHub {
+              owner = "ggml-org";
+              repo = "llama.cpp";
+              rev = "b${version}";
+              hash = "sha256-v8pH2pkhxK5y8HaqtTERF+a0jkjFDG3WUM7t1XZJ9yo=";
+            };
+            npmDepsHash = "sha256-ogXf1Ay3TnCLbkMcXVHdZhxL3PzJdlMT+RyXpcy/Qrw=";
+            cmakeFlags = old.cmakeFlags ++ [
+              "-DCMAKE_CUDA_ARCHITECTURES=86"
+              "-DGGML_CUDA_FA_ALL_QUANTS=ON"
+              "-DLLAMA_BUILD_NUMBER=${version}"
+            ];
+            doCheck = false;
+          });
+        in
+        pkgs.writeShellApplication {
+          name = "inkling";
+          runtimeInputs = [ pkgs.curl pkgs.coreutils ];
+          text = ''
+            dir="''${INKLING_DIR:-$HOME/models/inkling2}"
+            file=Inkling-2-Mini-UD-Q4_K_XL.gguf
+            model="$dir/$file"
+
+            if [ ! -f "$model" ]; then
+              mkdir -p "$dir"
+              echo "Downloading $file (17.6 GB) to $dir" >&2
+              curl -fL --retry 5 -C - -o "$model.part" \
+                "https://huggingface.co/unsloth/Inkling-2-Mini-GGUF/resolve/main/Mainline_Support/$file""_file"
+              echo "e64276656f072e9b2197a61723667cbdb71da66a716ffd966e572c21088f3cd3  $model.part" \
+                | sha256sum -c -
+              mv "$model.part" "$model"
+            fi
+
+            bin=llama-cli
+            extra=()
+            if [ "''${1:-}" = serve ]; then
+              shift
+              bin=llama-server
+              extra=(--host "''${INKLING_HOST:-127.0.0.1}" --port 8093 -np 1)
+            fi
+
+            # The experts that don't fit in VRAM run from system RAM; at 262144
+            # tokens it still generates ~67 t/s.
+            exec "${llama-cpp}/bin/$bin" -m "$model" \
+              -c "''${INKLING_CTX:-262144}" -fa on -ctk q8_0 -ctv q8_0 \
+              --fit-target "''${INKLING_VRAM_MARGIN:-512}" \
+              --temp 1.0 --top-p 1.0 --top-k 0 --min-p 0 \
+              "''${extra[@]}" "$@"
+          '';
+        };
+
+      # Claude Code against a local model server; start `<name> serve` first.
       # Separate config dir: the normal login, plugins and MCP servers stay
       # out of it (they would not fit in the context anyway).
       # Starts in bypassPermissions mode: the model runs commands and edits
       # files without asking. A later `--permission-mode manual` overrides it.
-      bonsai-code =
+      makeLocalCode = { name, port }:
         let
           pkgs = nixpkgs-unstable.legacyPackages.x86_64-linux;
         in
         pkgs.writeShellApplication {
-          name = "bonsai-code";
+          name = "${name}-code";
           runtimeInputs = [ pkgs.curl pkgs.jq ];
           text = ''
-            url=http://127.0.0.1:8090
+            url=http://127.0.0.1:${toString port}
             if ! curl -sf -m 5 "$url/health" >/dev/null; then
-              echo "No model server at $url. Run 'bonsai serve' in another terminal." >&2
+              echo "No model server at $url. Run '${name} serve' in another terminal." >&2
               exit 1
             fi
             # Claude Code assumes 1M tokens for a model it doesn't know and then
@@ -137,15 +209,19 @@
             export CLAUDE_CONFIG_DIR="$HOME/.claude-local"
             export ANTHROPIC_BASE_URL="$url"
             export ANTHROPIC_AUTH_TOKEN=local
-            export ANTHROPIC_MODEL=bonsai
-            export ANTHROPIC_DEFAULT_HAIKU_MODEL=bonsai
+            export ANTHROPIC_MODEL=${name}
+            export ANTHROPIC_DEFAULT_HAIKU_MODEL=${name}
             # Hitting the limit throws the reply away and stops the task, so
-            # keep it generous (a runaway reply still ends after ~12 min at
-            # 46 t/s); a small window such as athena's 32768 keeps 8192.
+            # keep it generous (a runaway reply still ends after ~8-12 min);
+            # a small window such as athena's 32768 keeps 8192.
             out=8192
             if [ "$ctx" -ge 131072 ]; then out=32768; fi
             export CLAUDE_CODE_MAX_OUTPUT_TOKENS="''${CLAUDE_CODE_MAX_OUTPUT_TOKENS:-$out}"
             export CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1
+            # Tool search answers with tool_reference content parts, which
+            # local chat templates reject (Inkling's raises "Unsupported content
+            # part type"), so declare every tool up front instead.
+            export ENABLE_TOOL_SEARCH=false
             # claude itself comes from the system PATH
             # No subagents or workflows: llama-server has one slot, so an agent
             # pushes the main conversation out of it and the whole history
@@ -154,11 +230,16 @@
               --disallowedTools "Agent,Workflow,SendMessage,ListAgents" "$@"
           '';
         };
+
+      bonsai-code = makeLocalCode { name = "bonsai"; port = 8090; };
+      inkling-code = makeLocalCode { name = "inkling"; port = 8093; };
     in
     {
       packages.x86_64-linux.bonsai = bonsai;
       packages.x86_64-linux.bonsai-wotan = bonsai-wotan;
       packages.x86_64-linux.bonsai-code = bonsai-code;
+      packages.x86_64-linux.inkling = inkling;
+      packages.x86_64-linux.inkling-code = inkling-code;
 
       nixosConfigurations =
         let
@@ -902,7 +983,7 @@
                   };
                 };
               })
-              { environment.systemPackages = [ bonsai-wotan bonsai-code unstable.opencode ]; }
+              { environment.systemPackages = [ bonsai-wotan bonsai-code inkling inkling-code unstable.opencode ]; }
             ];
           });
           # amd ryzen 3950x
