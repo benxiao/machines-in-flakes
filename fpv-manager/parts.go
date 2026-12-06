@@ -140,7 +140,7 @@ func (a *App) listParts(r *http.Request, pt *partType) ([]PartRow, error) {
         FROM %s x
         LEFT JOIN brands br ON br.id=x.brand_id
         LEFT JOIN item_counts ic ON ic.item_type='%s' AND ic.item_id=x.id
-        LEFT JOIN drones d ON d.%s=x.id
+        LEFT JOIN drones d ON d.%s=x.id AND d.status<>'retired' -- retired drones give their parts back
         LEFT JOIN LATERAL (SELECT id FROM photos WHERE owner_type='%s' AND owner_id=x.id ORDER BY created_at LIMIT 1) ph ON true
         GROUP BY x.id, br.name, ic.count, ph.id
         ORDER BY br.name, x.name`,

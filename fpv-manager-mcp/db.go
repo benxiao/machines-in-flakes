@@ -361,7 +361,7 @@ FROM frames f
 LEFT JOIN brands bf ON bf.id=f.brand_id
 LEFT JOIN sizes sz ON sz.id=f.size_id
 LEFT JOIN item_counts ic ON ic.item_type='frame' AND ic.item_id=f.id
-LEFT JOIN LATERAL (SELECT COUNT(*)::int AS installed, COALESCE(string_agg(d.name,', ' ORDER BY d.name),'') AS names FROM drones d WHERE d.frame_id=f.id) di ON true
+LEFT JOIN LATERAL (SELECT COUNT(*)::int AS installed, COALESCE(string_agg(d.name,', ' ORDER BY d.name),'') AS names FROM drones d WHERE d.status<>'retired' AND d.frame_id=f.id) di ON true
 ORDER BY bf.name, f.name`)
 }
 
@@ -374,7 +374,7 @@ FROM flight_controllers fc
 LEFT JOIN brands bfc ON bfc.id=fc.brand_id
 LEFT JOIN mcus m ON m.id=fc.mcu_id
 LEFT JOIN item_counts ic ON ic.item_type='fc' AND ic.item_id=fc.id
-LEFT JOIN LATERAL (SELECT COUNT(*)::int AS installed, COALESCE(string_agg(d.name,', ' ORDER BY d.name),'') AS names FROM drones d WHERE d.fc_id=fc.id) di ON true
+LEFT JOIN LATERAL (SELECT COUNT(*)::int AS installed, COALESCE(string_agg(d.name,', ' ORDER BY d.name),'') AS names FROM drones d WHERE d.status<>'retired' AND d.fc_id=fc.id) di ON true
 ORDER BY bfc.name, fc.name`)
 }
 
@@ -390,7 +390,7 @@ FROM escs e
 LEFT JOIN brands be ON be.id=e.brand_id
 LEFT JOIN cells c ON c.id=e.cell_max_id
 LEFT JOIN item_counts ic ON ic.item_type='esc' AND ic.item_id=e.id
-LEFT JOIN LATERAL (SELECT COUNT(*)::int AS installed, COALESCE(string_agg(d.name,', ' ORDER BY d.name),'') AS names FROM drones d WHERE d.esc_id=e.id) di ON true
+LEFT JOIN LATERAL (SELECT COUNT(*)::int AS installed, COALESCE(string_agg(d.name,', ' ORDER BY d.name),'') AS names FROM drones d WHERE d.status<>'retired' AND d.esc_id=e.id) di ON true
 ORDER BY be.name, e.name`)
 }
 
@@ -402,7 +402,7 @@ SELECT m.id, COALESCE(bm.name,''), m.name,
 FROM motors m
 LEFT JOIN brands bm ON bm.id=m.brand_id
 LEFT JOIN item_counts ic ON ic.item_type='motor' AND ic.item_id=m.id
-LEFT JOIN LATERAL (SELECT COALESCE(SUM(d.motor_count),0)::int AS installed, COALESCE(string_agg(d.name,', ' ORDER BY d.name),'') AS names FROM drones d WHERE d.motor_id=m.id) di ON true
+LEFT JOIN LATERAL (SELECT COALESCE(SUM(d.motor_count),0)::int AS installed, COALESCE(string_agg(d.name,', ' ORDER BY d.name),'') AS names FROM drones d WHERE d.status<>'retired' AND d.motor_id=m.id) di ON true
 ORDER BY bm.name, m.name`)
 }
 
@@ -414,7 +414,7 @@ SELECT v.id, COALESCE(bv.name,''), v.name,
 FROM vtx_units v
 LEFT JOIN brands bv ON bv.id=v.brand_id
 LEFT JOIN item_counts ic ON ic.item_type='vtx' AND ic.item_id=v.id
-LEFT JOIN LATERAL (SELECT COUNT(*)::int AS installed, COALESCE(string_agg(d.name,', ' ORDER BY d.name),'') AS names FROM drones d WHERE d.vtx_id=v.id) di ON true
+LEFT JOIN LATERAL (SELECT COUNT(*)::int AS installed, COALESCE(string_agg(d.name,', ' ORDER BY d.name),'') AS names FROM drones d WHERE d.status<>'retired' AND d.vtx_id=v.id) di ON true
 ORDER BY bv.name, v.name`)
 }
 
@@ -425,7 +425,7 @@ SELECT g.id, COALESCE(bg.name,''), g.name, '',
 FROM gps_modules g
 LEFT JOIN brands bg ON bg.id=g.brand_id
 LEFT JOIN item_counts ic ON ic.item_type='gps' AND ic.item_id=g.id
-LEFT JOIN LATERAL (SELECT COUNT(*)::int AS installed, COALESCE(string_agg(d.name,', ' ORDER BY d.name),'') AS names FROM drones d WHERE d.gps_id=g.id) di ON true
+LEFT JOIN LATERAL (SELECT COUNT(*)::int AS installed, COALESCE(string_agg(d.name,', ' ORDER BY d.name),'') AS names FROM drones d WHERE d.status<>'retired' AND d.gps_id=g.id) di ON true
 ORDER BY bg.name, g.name`)
 }
 
@@ -437,7 +437,7 @@ FROM radio_receivers rx
 LEFT JOIN brands brx ON brx.id=rx.brand_id
 LEFT JOIN radio_protocols rp ON rp.id=rx.protocol_id
 LEFT JOIN item_counts ic ON ic.item_type='rx' AND ic.item_id=rx.id
-LEFT JOIN LATERAL (SELECT COUNT(*)::int AS installed, COALESCE(string_agg(d.name,', ' ORDER BY d.name),'') AS names FROM drones d WHERE d.rx_id=rx.id) di ON true
+LEFT JOIN LATERAL (SELECT COUNT(*)::int AS installed, COALESCE(string_agg(d.name,', ' ORDER BY d.name),'') AS names FROM drones d WHERE d.status<>'retired' AND d.rx_id=rx.id) di ON true
 ORDER BY brx.name, rx.name`)
 }
 

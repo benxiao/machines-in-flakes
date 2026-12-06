@@ -391,6 +391,7 @@ const droneTmpl = `{{define "content"}}
     </div>
   </div>
   <div>
+    {{if eq .Status "retired"}}<p class="muted" style="font-size:13px;margin:0 0 10px">Retired — these parts count as spare in Inventory. Set the status back to flying to reclaim them.</p>{{end}}
     {{if .Spec}}
     <dl class="spec-card" style="margin:0">
       {{range .Spec}}<div class="spec-row"><dt>{{.Label}}</dt><dd>{{.Value}}</dd></div>{{end}}
