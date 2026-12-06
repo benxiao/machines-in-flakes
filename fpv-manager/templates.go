@@ -900,6 +900,8 @@ h3 { font-size: 16px; font-weight: 600; margin: 0 0 12px; color: #f0f6fc; }
 .page-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
 .page-header-left h2 { margin-bottom: 4px; }
 .summary { color: #8b949e; font-size: 13px; }
+.crumb { display: inline-block; color: #8b949e; font-size: 13px; margin-bottom: 6px; }
+.crumb:hover { color: #58a6ff; text-decoration: none; }
 table { width: 100%; border-collapse: collapse; }
 th {
   text-align: left;
@@ -1223,6 +1225,7 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')closeLightbo
 {{end}}`
 
 const droneEditTmpl = `{{define "content"}}
+<a class="crumb" href="/drones/{{.ID}}">← {{.Name}}</a>
 <div class="page-header">
   <div class="page-header-left" style="gap:12px;align-items:center">
     <input type="text" id="drone-name" value="{{.Name}}" oninput="saveDrone()" onblur="saveDrone()"
@@ -1234,7 +1237,6 @@ const droneEditTmpl = `{{define "content"}}
     <form class="inline" method="POST" action="/drones/{{.ID}}/delete">
       <button class="btn btn-danger" type="submit">Delete</button>
     </form>
-    <a href="/drones" class="btn btn-cancel">← Back</a>
   </div>
 </div>
 
@@ -1386,6 +1388,7 @@ filterFrames();
 {{end}}`
 
 const droneTmpl = `{{define "content"}}
+<a class="crumb" href="/drones">← Drones</a>
 <div class="page-header">
   <div class="page-header-left" style="gap:12px;align-items:center">
     <h2 style="margin:0">{{.Name}}</h2>
@@ -1393,8 +1396,7 @@ const droneTmpl = `{{define "content"}}
     {{if eq .Status "repairing"}}<span style="color:#d29922;font-size:13px">for {{.DaysInStatus}} day{{if ne .DaysInStatus 1}}s{{end}}</span>{{end}}
   </div>
   <div style="display:flex;gap:8px;align-items:center">
-    <a href="/drones/{{.ID}}/edit" class="btn btn-cancel">← Edit</a>
-    <a href="/drones" class="btn btn-cancel">← Back</a>
+    <a href="/drones/{{.ID}}/edit" class="btn btn-secondary"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:5px"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>Edit</a>
   </div>
 </div>
 
@@ -2867,13 +2869,14 @@ const sessionFormTmpl = `{{define "content"}}
 {{end}}`
 
 const sessionDetailTmpl = `{{define "content"}}
+<a class="crumb" href="/log">← Log</a>
 <div class="page-header">
   <div class="page-header-left">
     <h2>{{if .Title}}{{.Title}}{{else}}Session #{{.ID}}{{end}}</h2>
     <div class="summary">{{.DroneNames}} &mdash; {{.Date}}</div>
   </div>
   <div>
-    <a href="/log/{{.ID}}/edit" class="btn btn-cancel">← Edit</a>
+    <a href="/log/{{.ID}}/edit" class="btn btn-secondary"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:5px"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>Edit</a>
   </div>
 </div>
 <table style="max-width:500px;margin-bottom:24px">
@@ -3009,7 +3012,6 @@ updateAllClear();
 <p class="muted" style="margin-bottom:8px">No photos yet.</p>
 {{end}}
 
-<p><a href="/log">&larr; Back to log</a> &nbsp; <a href="/log/{{.ID}}/edit">Edit session</a></p>
 <script src="https://cdn.jsdelivr.net/npm/hls.js@1.4"></script>
 <script>
 function attachVideo(video, src) {
