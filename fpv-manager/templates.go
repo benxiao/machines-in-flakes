@@ -895,8 +895,9 @@ a:hover { text-decoration: underline; }
 .nav-settings.active { color: #f0f6fc; }
 .subnav, .bottomnav { display: none; }
 main { padding: 24px; max-width: 1400px; margin: 0 auto; }
-h2 { font-size: 20px; font-weight: 600; margin: 0 0 4px; color: #f0f6fc; }
-h3 { font-size: 16px; font-weight: 600; margin: 0 0 12px; color: #f0f6fc; }
+h2 { font-size: 24px; font-weight: 700; letter-spacing: -0.01em; margin: 0 0 4px; color: #f0f6fc; line-height: 1.25; }
+h3 { font-size: 15px; font-weight: 600; margin: 0 0 12px; color: #c9d1d9; }
+table, .summary, .badge, .drone-card-meta, .muted { font-variant-numeric: tabular-nums; }
 .page-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
 .page-header-left h2 { margin-bottom: 4px; }
 .summary { color: #8b949e; font-size: 13px; }
@@ -973,6 +974,7 @@ tr.retired td { opacity: 0.5; }
 form.inline { display: inline; margin: 0; }
 .section { margin-bottom: 40px; }
 .section-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+.section-header h3 { margin: 0; }
 .table-wrap { border: 1px solid #30363d; border-radius: 6px; overflow-x: auto; }
 .form-page { max-width: 580px; }
 .form-group { margin-bottom: 16px; }
@@ -1240,7 +1242,7 @@ const droneEditTmpl = `{{define "content"}}
 <div class="page-header">
   <div class="page-header-left" style="gap:12px;align-items:center">
     <input type="text" id="drone-name" value="{{.Name}}" oninput="saveDrone()" onblur="saveDrone()"
-      style="font-size:1.4rem;font-weight:600;background:none;border:none;border-bottom:1px solid transparent;color:#c9d1d9;padding:2px 0;min-width:160px;width:auto;outline:none">
+      style="font-size:24px;font-weight:700;background:none;border:none;border-bottom:1px solid transparent;color:#c9d1d9;padding:2px 0;min-width:160px;width:auto;outline:none">
     <span id="status-badge" class="badge {{badgeClass .Status}}">{{.Status}}</span>
   </div>
   <div style="display:flex;gap:8px;align-items:center">
