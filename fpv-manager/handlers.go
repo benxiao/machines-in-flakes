@@ -729,7 +729,7 @@ func (a *App) handleDroneDetail(w http.ResponseWriter, r *http.Request) {
 
 	sessRows, _ := a.db.Query(ctx, `
         SELECT s.id, s.title, s.type, TO_CHAR(s.session_date,'YYYY-MM-DD'),
-               s.duration_min, s.location
+               s.duration_min, COALESCE((SELECT NULLIF(pl.short_name,'') FROM places pl WHERE pl.name=s.location LIMIT 1), s.location)
         FROM sessions s
         JOIN session_drones sd ON sd.session_id=s.id
         WHERE sd.drone_id=$1`, id)
@@ -2427,7 +2427,7 @@ func (a *App) handleLog(w http.ResponseWriter, r *http.Request) {
 	rows, err := a.db.Query(ctx, `
         SELECT s.id, s.title, s.type,
                TO_CHAR(s.session_date,'YYYY-MM-DD'),
-               s.duration_min, s.location, s.notes,
+               s.duration_min, COALESCE((SELECT NULLIF(pl.short_name,'') FROM places pl WHERE pl.name=s.location LIMIT 1), s.location), s.notes,
                COALESCE((SELECT string_agg(d.name,', ' ORDER BY d.name)
                          FROM session_drones sd JOIN drones d ON d.id=sd.drone_id
                          WHERE sd.session_id=s.id),''),
@@ -3487,7 +3487,7 @@ func geocodeAddress(address string) (lat, lng *float64) {
 func (a *App) handlePlaces(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	rows, err := a.db.Query(ctx,
-		`SELECT id, name, address, lat, lng, place_type, notes FROM places ORDER BY name`)
+		`SELECT id, name, short_name, address, lat, lng, place_type, notes FROM places ORDER BY name`)
 	if err != nil {
 		httpErr(w, err)
 		return
@@ -3496,7 +3496,7 @@ func (a *App) handlePlaces(w http.ResponseWriter, r *http.Request) {
 	var places []PlaceRow
 	for rows.Next() {
 		var p PlaceRow
-		if err := rows.Scan(&p.ID, &p.Name, &p.Address, &p.Lat, &p.Lng, &p.PlaceType, &p.Notes); err != nil {
+		if err := rows.Scan(&p.ID, &p.Name, &p.ShortName, &p.Address, &p.Lat, &p.Lng, &p.PlaceType, &p.Notes); err != nil {
 			httpErr(w, err)
 			return
 		}
@@ -3527,7 +3527,7 @@ func (a *App) handlePlaceNew(w http.ResponseWriter, r *http.Request) {
 			render(w, "place-form", PlaceFormPage{
 				ActiveTab: "places",
 				Error:     "Name and address are required",
-				Name:      name, Address: address,
+				Name:      name, Address: address, ShortName: r.FormValue("short_name"),
 				PlaceType: r.FormValue("place_type"),
 				Notes:     r.FormValue("notes"),
 			})
@@ -3536,9 +3536,9 @@ func (a *App) handlePlaceNew(w http.ResponseWriter, r *http.Request) {
 		lat, lng := geocodeAddress(address)
 		var id int
 		err := a.db.QueryRow(ctx,
-			`INSERT INTO places (name,address,lat,lng,place_type,notes)
-             VALUES ($1,$2,$3,$4,$5,$6) RETURNING id`,
-			name, address, lat, lng, r.FormValue("place_type"), r.FormValue("notes")).Scan(&id)
+			`INSERT INTO places (name,address,lat,lng,place_type,notes,short_name)
+             VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id`,
+			name, address, lat, lng, r.FormValue("place_type"), r.FormValue("notes"), strings.TrimSpace(r.FormValue("short_name"))).Scan(&id)
 		if err != nil {
 			httpErr(w, err)
 			return
@@ -3593,7 +3593,7 @@ func (a *App) handlePlaceEdit(w http.ResponseWriter, r *http.Request) {
 			render(w, "place-form", PlaceFormPage{
 				ActiveTab: "places",
 				Error:     "Name and address are required",
-				ID:        id, Name: name, Address: address,
+				ID:        id, Name: name, Address: address, ShortName: r.FormValue("short_name"),
 				PlaceType: r.FormValue("place_type"),
 				Notes:     r.FormValue("notes"),
 			})
@@ -3601,8 +3601,8 @@ func (a *App) handlePlaceEdit(w http.ResponseWriter, r *http.Request) {
 		}
 		lat, lng := geocodeAddress(address)
 		_, err := a.db.Exec(ctx,
-			`UPDATE places SET name=$1,address=$2,lat=$3,lng=$4,place_type=$5,notes=$6 WHERE id=$7`,
-			name, address, lat, lng, r.FormValue("place_type"), r.FormValue("notes"), id)
+			`UPDATE places SET name=$1,address=$2,lat=$3,lng=$4,place_type=$5,notes=$6,short_name=$8 WHERE id=$7`,
+			name, address, lat, lng, r.FormValue("place_type"), r.FormValue("notes"), id, strings.TrimSpace(r.FormValue("short_name")))
 		if err != nil {
 			httpErr(w, err)
 			return
@@ -3612,8 +3612,8 @@ func (a *App) handlePlaceEdit(w http.ResponseWriter, r *http.Request) {
 	}
 	var p PlaceFormPage
 	err := a.db.QueryRow(ctx,
-		`SELECT id, name, address, place_type, notes FROM places WHERE id=$1`, id).
-		Scan(&p.ID, &p.Name, &p.Address, &p.PlaceType, &p.Notes)
+		`SELECT id, name, short_name, address, place_type, notes FROM places WHERE id=$1`, id).
+		Scan(&p.ID, &p.Name, &p.ShortName, &p.Address, &p.PlaceType, &p.Notes)
 	if err == pgx.ErrNoRows {
 		http.NotFound(w, r)
 		return

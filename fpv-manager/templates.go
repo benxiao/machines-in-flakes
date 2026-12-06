@@ -590,6 +590,7 @@ type PlaceListPage struct {
 type PlaceRow struct {
 	ID        int
 	Name      string
+	ShortName string
 	Address   string
 	PlaceType string
 	Notes     string
@@ -610,6 +611,7 @@ type PlaceFormPage struct {
 	Error     string
 	ID        int
 	Name      string
+	ShortName string
 	Address   string
 	PlaceType string
 	Notes     string
@@ -3139,7 +3141,7 @@ const placeListTmpl = `{{define "content"}}
 <tbody>
 {{range .Places}}
 <tr style="cursor:pointer" onclick="window.location='/places/{{.ID}}/edit'">
-  <td><strong>{{.Name}}</strong></td>
+  <td><strong>{{.Name}}</strong>{{if .ShortName}} <span class="muted">· {{.ShortName}}</span>{{end}}</td>
   <td class="muted hide-mobile">{{.PlaceType}}</td>
   <td class="muted hide-mobile">{{dash .Address}}</td>
   <td class="muted hide-mobile" style="max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{dash .Notes}}</td>
@@ -3184,6 +3186,10 @@ const placeFormTmpl = `{{define "content"}}
   <div class="form-group">
     <label>Name *</label>
     <input type="text" name="name" value="{{.Name}}" required autofocus placeholder="e.g. Riverside Park Field">
+  </div>
+  <div class="form-group" style="max-width:260px">
+    <label>Short name <span class="muted">— shown in the log</span></label>
+    <input type="text" name="short_name" value="{{.ShortName}}" placeholder="e.g. Wyndham">
   </div>
   <div class="form-group">
     <label>Address *</label>
