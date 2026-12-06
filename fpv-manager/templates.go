@@ -777,6 +777,17 @@ var funcMap = template.FuncMap{
 	"installed": func(s string) bool {
 		return s != ""
 	},
+	"navGroup": func(tab string) string {
+		switch tab {
+		case "drones", "stats":
+			return "fleet"
+		case "log", "weather", "places":
+			return "fly"
+		case "inventory", "props", "batteries":
+			return "parts"
+		}
+		return tab
+	},
 	"intStr": func(i int) string {
 		return strconv.Itoa(i)
 	},
@@ -853,27 +864,36 @@ body {
 }
 a { color: #58a6ff; text-decoration: none; }
 a:hover { text-decoration: underline; }
-header {
-  background: #161b22;
-  border-bottom: 1px solid #30363d;
-  padding: 12px 24px;
-}
-.logo { font-size: 18px; font-weight: 600; color: #f0f6fc; }
-nav {
+.topbar {
   background: #161b22;
   border-bottom: 1px solid #30363d;
   padding: 0 24px;
   display: flex;
+  align-items: center;
+  gap: 24px;
+  position: sticky; top: 0; z-index: 50;
 }
-nav a {
+.logo { font-size: 16px; font-weight: 600; color: #f0f6fc; white-space: nowrap; display: flex; align-items: center; }
+.logo:hover { text-decoration: none; }
+.logo-ver { font-size: 11px; opacity: 0.45; font-weight: 400; margin-left: 6px; }
+.topnav { display: flex; flex: 1; align-items: stretch; }
+.nav-group { display: flex; }
+.nav-group + .nav-group { margin-left: 10px; padding-left: 10px; position: relative; }
+.nav-group + .nav-group::before { content: ''; position: absolute; left: 0; top: 15px; bottom: 15px; border-left: 1px solid #30363d; }
+.topnav a, .subnav a {
   display: inline-block;
-  padding: 10px 16px;
+  padding: 14px 12px 12px;
   color: #8b949e;
   border-bottom: 2px solid transparent;
   font-size: 14px;
+  white-space: nowrap;
 }
-nav a:hover { color: #c9d1d9; text-decoration: none; }
-nav a.active { color: #f0f6fc; border-bottom-color: #f78166; }
+.topnav a:hover, .subnav a:hover { color: #c9d1d9; text-decoration: none; }
+.topnav a.active, .subnav a.active { color: #f0f6fc; border-bottom-color: #f78166; }
+.nav-settings { color: #8b949e; display: flex; align-items: center; padding: 8px; border-radius: 6px; }
+.nav-settings:hover { color: #f0f6fc; background: #21262d; }
+.nav-settings.active { color: #f0f6fc; }
+.subnav, .bottomnav { display: none; }
 main { padding: 24px; max-width: 1400px; margin: 0 auto; }
 h2 { font-size: 20px; font-weight: 600; margin: 0 0 4px; color: #f0f6fc; }
 h3 { font-size: 16px; font-weight: 600; margin: 0 0 12px; color: #f0f6fc; }
@@ -1004,9 +1024,19 @@ hr { border: none; border-top: 1px solid #30363d; margin: 32px 0; }
 #drone-name:focus { border-bottom-color: #58a6ff !important; }
 @media (max-width: 640px) {
   main { padding: 12px; }
-  header { padding: 10px 16px; }
-  nav { overflow-x: auto; -webkit-overflow-scrolling: touch; padding: 0 12px; }
-  nav a { white-space: nowrap; padding: 10px 10px; font-size: 13px; }
+  main { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+  .topbar { padding: 10px 16px; position: static; }
+  .topnav, .nav-settings { display: none; }
+  .subnav { display: flex; background: #161b22; border-bottom: 1px solid #30363d; padding: 0 8px; position: sticky; top: 0; z-index: 50; }
+  .subnav a { flex: 1; text-align: center; padding: 11px 8px 9px; }
+  .bottomnav {
+    display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 60;
+    background: #161b22; border-top: 1px solid #30363d;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .bottomnav a { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 0 6px; color: #8b949e; font-size: 11px; }
+  .bottomnav a:hover { text-decoration: none; }
+  .bottomnav a.active { color: #58a6ff; }
   .page-header { flex-direction: column; align-items: flex-start; gap: 10px; }
   .section-header { flex-wrap: wrap; gap: 8px; }
   .form-row { flex-direction: column; gap: 0; }
@@ -1031,23 +1061,42 @@ const baseTmpl = `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>FPV Manager v{{appVersion}}</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cline x1='16' y1='16' x2='5' y2='5' stroke='%2358a6ff' stroke-width='2.5' stroke-linecap='round'/%3E%3Cline x1='16' y1='16' x2='27' y2='5' stroke='%2358a6ff' stroke-width='2.5' stroke-linecap='round'/%3E%3Cline x1='16' y1='16' x2='5' y2='27' stroke='%2358a6ff' stroke-width='2.5' stroke-linecap='round'/%3E%3Cline x1='16' y1='16' x2='27' y2='27' stroke='%2358a6ff' stroke-width='2.5' stroke-linecap='round'/%3E%3Ccircle cx='5' cy='5' r='4' fill='%2358a6ff'/%3E%3Ccircle cx='27' cy='5' r='4' fill='%2358a6ff'/%3E%3Ccircle cx='5' cy='27' r='4' fill='%2358a6ff'/%3E%3Ccircle cx='27' cy='27' r='4' fill='%2358a6ff'/%3E%3Ccircle cx='16' cy='16' r='3.5' fill='%2358a6ff'/%3E%3C/svg%3E">
 <style>` + css + `</style>
 </head>
 <body>
-<header><span class="logo"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="20" height="20" style="vertical-align:-4px;margin-right:6px"><line x1="16" y1="16" x2="5" y2="5" stroke="#58a6ff" stroke-width="2.5" stroke-linecap="round"/><line x1="16" y1="16" x2="27" y2="5" stroke="#58a6ff" stroke-width="2.5" stroke-linecap="round"/><line x1="16" y1="16" x2="5" y2="27" stroke="#58a6ff" stroke-width="2.5" stroke-linecap="round"/><line x1="16" y1="16" x2="27" y2="27" stroke="#58a6ff" stroke-width="2.5" stroke-linecap="round"/><circle cx="5" cy="5" r="4" fill="#58a6ff"/><circle cx="27" cy="5" r="4" fill="#58a6ff"/><circle cx="5" cy="27" r="4" fill="#58a6ff"/><circle cx="27" cy="27" r="4" fill="#58a6ff"/><circle cx="16" cy="16" r="3.5" fill="#58a6ff"/></svg>FPV Manager <span style="font-size:0.7em;opacity:0.5;font-weight:400">v{{appVersion}}</span></span></header>
-<nav>
-  <a href="/drones"    {{if eq .ActiveTab "drones"}}class="active"{{end}}>Drones</a>
-  <a href="/inventory" {{if eq .ActiveTab "inventory"}}class="active"{{end}}>Inventory</a>
-  <a href="/props"     {{if eq .ActiveTab "props"}}class="active"{{end}}>Props</a>
-  <a href="/batteries" {{if eq .ActiveTab "batteries"}}class="active"{{end}}>Batteries</a>
-  <a href="/log"       {{if eq .ActiveTab "log"}}class="active"{{end}}>Log</a>
-  <a href="/stats"     {{if eq .ActiveTab "stats"}}class="active"{{end}}>Stats</a>
-  <a href="/places"    {{if eq .ActiveTab "places"}}class="active"{{end}}>Places</a>
-  <a href="/settings"  {{if eq .ActiveTab "settings"}}class="active"{{end}}>Settings</a>
-  <a href="/weather"   {{if eq .ActiveTab "weather"}}class="active"{{end}}>Weather</a>
+<header class="topbar">
+  <a href="/drones" class="logo"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="20" height="20" style="vertical-align:-4px;margin-right:6px"><line x1="16" y1="16" x2="5" y2="5" stroke="#58a6ff" stroke-width="2.5" stroke-linecap="round"/><line x1="16" y1="16" x2="27" y2="5" stroke="#58a6ff" stroke-width="2.5" stroke-linecap="round"/><line x1="16" y1="16" x2="5" y2="27" stroke="#58a6ff" stroke-width="2.5" stroke-linecap="round"/><line x1="16" y1="16" x2="27" y2="27" stroke="#58a6ff" stroke-width="2.5" stroke-linecap="round"/><circle cx="5" cy="5" r="4" fill="#58a6ff"/><circle cx="27" cy="5" r="4" fill="#58a6ff"/><circle cx="5" cy="27" r="4" fill="#58a6ff"/><circle cx="27" cy="27" r="4" fill="#58a6ff"/><circle cx="16" cy="16" r="3.5" fill="#58a6ff"/></svg>FPV Manager <span class="logo-ver">v{{appVersion}}</span></a>
+  <nav class="topnav">
+    <span class="nav-group">
+      <a href="/drones" {{if eq .ActiveTab "drones"}}class="active"{{end}}>Drones</a>
+      <a href="/stats" {{if eq .ActiveTab "stats"}}class="active"{{end}}>Stats</a>
+    </span>
+    <span class="nav-group">
+      <a href="/log" {{if eq .ActiveTab "log"}}class="active"{{end}}>Log</a>
+      <a href="/weather" {{if eq .ActiveTab "weather"}}class="active"{{end}}>Weather</a>
+      <a href="/places" {{if eq .ActiveTab "places"}}class="active"{{end}}>Places</a>
+    </span>
+    <span class="nav-group">
+      <a href="/inventory" {{if eq .ActiveTab "inventory"}}class="active"{{end}}>Inventory</a>
+      <a href="/props" {{if eq .ActiveTab "props"}}class="active"{{end}}>Props</a>
+      <a href="/batteries" {{if eq .ActiveTab "batteries"}}class="active"{{end}}>Batteries</a>
+    </span>
+  </nav>
+  <a href="/settings" class="nav-settings{{if eq .ActiveTab "settings"}} active{{end}}" title="Settings" aria-label="Settings"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="9" cy="6" r="2.2" fill="#161b22"/><circle cx="15" cy="12" r="2.2" fill="#161b22"/><circle cx="7" cy="18" r="2.2" fill="#161b22"/></svg></a>
+</header>
+{{$g := navGroup .ActiveTab}}
+{{if eq $g "fleet"}}<nav class="subnav"><a href="/drones" {{if eq .ActiveTab "drones"}}class="active"{{end}}>Drones</a><a href="/stats" {{if eq .ActiveTab "stats"}}class="active"{{end}}>Stats</a></nav>
+{{else if eq $g "fly"}}<nav class="subnav"><a href="/log" {{if eq .ActiveTab "log"}}class="active"{{end}}>Log</a><a href="/weather" {{if eq .ActiveTab "weather"}}class="active"{{end}}>Weather</a><a href="/places" {{if eq .ActiveTab "places"}}class="active"{{end}}>Places</a></nav>
+{{else if eq $g "parts"}}<nav class="subnav"><a href="/inventory" {{if eq .ActiveTab "inventory"}}class="active"{{end}}>Inventory</a><a href="/props" {{if eq .ActiveTab "props"}}class="active"{{end}}>Props</a><a href="/batteries" {{if eq .ActiveTab "batteries"}}class="active"{{end}}>Batteries</a></nav>
+{{end}}
+<nav class="bottomnav">
+  <a href="/drones" {{if eq $g "fleet"}}class="active"{{end}}><svg viewBox="0 0 32 32" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="16" y1="16" x2="7" y2="7"/><line x1="16" y1="16" x2="25" y2="7"/><line x1="16" y1="16" x2="7" y2="25"/><line x1="16" y1="16" x2="25" y2="25"/><circle cx="7" cy="7" r="3.5"/><circle cx="25" cy="7" r="3.5"/><circle cx="7" cy="25" r="3.5"/><circle cx="25" cy="25" r="3.5"/></svg><span>Fleet</span></a>
+  <a href="/log" {{if eq $g "fly"}}class="active"{{end}}><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><line x1="8" y1="8" x2="16" y2="8"/><line x1="8" y1="12" x2="16" y2="12"/><line x1="8" y1="16" x2="13" y2="16"/></svg><span>Fly</span></a>
+  <a href="/inventory" {{if eq $g "parts"}}class="active"{{end}}><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 2 21 7v10l-9 5-9-5V7z"/><path d="M3 7l9 5 9-5M12 12v10"/></svg><span>Parts</span></a>
+  <a href="/settings" {{if eq $g "settings"}}class="active"{{end}}><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="9" cy="6" r="2.2" fill="#161b22"/><circle cx="15" cy="12" r="2.2" fill="#161b22"/><circle cx="7" cy="18" r="2.2" fill="#161b22"/></svg><span>Settings</span></a>
 </nav>
 <main>
 {{template "content" .}}
