@@ -411,7 +411,12 @@
           system = "x86_64-linux";
           unstable = import nixpkgs-unstable {
             inherit system;
-            config.allowUnfree = true;
+            config = {
+              allowUnfree = true;
+              # openclaw is flagged insecure upstream (LLM parses untrusted content
+              # with full host access); accepted risk — see CLAUDE.md
+              permittedInsecurePackages = [ "openclaw-2026.10.5" ];
+            };
             overlays = [
               (final: prev: {
                 # python3/python3Packages are aliases for python314/python314Packages,
@@ -1159,7 +1164,7 @@
                   };
                 };
               })
-              { environment.systemPackages = [ bonsai-wotan bonsai-code inkling inkling-code qwen4 qwen4-code locmodel unstable.opencode ]; }
+              { environment.systemPackages = [ bonsai-wotan bonsai-code inkling inkling-code qwen4 qwen4-code locmodel unstable.opencode unstable.openclaw ]; }
             ];
           });
           # amd ryzen 3950x
