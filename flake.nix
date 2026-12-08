@@ -186,12 +186,120 @@
           '';
         };
 
+      # Qwen4-35B-A3B (hybrid MoE, 3B active) on wotan's RTX 3090 via seppia
+      # (sfumato-ai), a CUDA engine built for this model: it caches 236 of 256
+      # experts per layer in VRAM, keeps the 11 GB n-gram table in pinned host
+      # RAM and drafts with DFlash2. ~310 tok/s on code, ~225 on prose, vs
+      # ~50 for llama.cpp on the same card and quant (2026-12-07).
+      # Licence BUSL-1.1: free for personal use.
+      #   nix run .#qwen4 -- serve   # web UI + OpenAI API on :8003, Anthropic API on :8095
+      #   nix run .#qwen4 -- bench   # any other argument goes to seppia itself
+      # seppia speaks only the OpenAI API, so `serve` also runs
+      # claude-code-router on :8095 to translate Anthropic /v1/messages for
+      # Claude Code (`qwen4-code`); it stops with the server.
+      # Runtime env: QWEN4_CTX, QWEN4_DIR, QWEN4_HOST. Uses ~20 GB pinned RAM.
+      seppia =
+        let
+          pkgs = import nixpkgs-unstable {
+            system = "x86_64-linux";
+            config.allowUnfree = true;
+          };
+          cudaPackages = pkgs.cudaPackages_12_8;
+        in
+        cudaPackages.backendStdenv.mkDerivation {
+          pname = "seppia";
+          version = "0.5.0-unstable-2026-12-07";
+          src = pkgs.fetchFromGitHub {
+            owner = "sfumato-ai";
+            repo = "seppia";
+            rev = "8f0dd00c983467c09238437476479af0a0486c1f";
+            hash = "sha256-+aTTSbtlL7hAW/uuV3ALfDa6ADdk3FJhpCKrACc4VBY=";
+          };
+          nativeBuildInputs = [ pkgs.cmake pkgs.ninja cudaPackages.cuda_nvcc pkgs.autoAddDriverRunpath ];
+          buildInputs = with cudaPackages; [ cuda_cudart cccl libcublas ];
+          cmakeFlags = [
+            "-DCMAKE_BUILD_TYPE=Release"
+            "-DCMAKE_CUDA_ARCHITECTURES=86"
+            "-DSEPPIA_BUILD_TESTS=OFF"
+          ];
+          postInstall = ''
+            mkdir -p $out/share/doc/seppia
+            mv $out/LICENSE $out/THIRD_PARTY_NOTICES.txt $out/share/doc/seppia/
+          '';
+        };
+
+      qwen4 =
+        let
+          pkgs = nixpkgs-unstable.legacyPackages.x86_64-linux;
+          ccrConfig = pkgs.writeText "ccr-config.json" (builtins.toJSON {
+            HOST = "127.0.0.1";
+            PORT = 8095;
+            LOG = false;
+            NON_INTERACTIVE_MODE = true;
+            API_TIMEOUT_MS = 3600000;
+            Providers = [{
+              name = "seppia";
+              api_base_url = "http://127.0.0.1:8003/v1/chat/completions";
+              api_key = "local";
+              models = [ "qwen4" ];
+            }];
+            Router = nixpkgs.lib.genAttrs [ "default" "background" "think" "longContext" "webSearch" ] (_: "seppia,qwen4");
+          });
+        in
+        pkgs.writeShellApplication {
+          name = "qwen4";
+          runtimeInputs = [ pkgs.curl pkgs.coreutils ];
+          text = ''
+            dir="''${QWEN4_DIR:-$HOME/models/qwen4}"
+            mkdir -p "$dir/DFlash2"
+            fetch() { # path url sha256
+              [ -f "$1" ] && return
+              echo "Downloading $2 to $1" >&2
+              curl -fL --retry 5 -C - -o "$1.part" "$2"
+              echo "$3  $1.part" | sha256sum -c -
+              mv "$1.part" "$1"
+            }
+            hf=https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/resolve/main/UD-Q4_K_XL
+            model="$dir/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf"
+            fetch "$model" "$hf/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf" \
+              c70ce391c1a6bb464837e52c5c5648292cb48b7ab38fb01b2238ed0676b97cb8
+            fetch "$dir/Qwen4-35B-A3B-UD-Q4_K_XL-00002-of-00002.gguf" "$hf/Qwen4-35B-A3B-UD-Q4_K_XL-00002-of-00002.gguf" \
+              419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4
+            df=https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2/resolve/main
+            fetch "$dir/DFlash2/model.safetensors" "$df/model.safetensors" \
+              50dd263ecee4e8e8ec26c1a7c3d3b9630450305483c35cad2f4b60cb7ad3dc9d
+            [ -f "$dir/DFlash2/config.json" ] || curl -fL -o "$dir/DFlash2/config.json" "$df/config.json"
+
+            if [ "''${1:-}" != serve ]; then
+              exec ${seppia}/bin/seppia "$@"
+            fi
+            shift
+
+            # claude-code-router keeps its config, pid and logs under $HOME.
+            ccrhome="''${XDG_STATE_HOME:-$HOME/.local/state}/qwen4-ccr"
+            mkdir -p "$ccrhome/.claude-code-router"
+            install -m644 ${ccrConfig} "$ccrhome/.claude-code-router/config.json"
+            rm -f "$ccrhome/.claude-code-router/.claude-code-router.pid"
+            HOME="$ccrhome" ${pkgs.claude-code-router}/bin/ccr start >"$ccrhome/ccr.log" 2>&1 &
+            ccr=$!
+            trap 'kill "$ccr" 2>/dev/null' EXIT
+
+            # bf16 KV is lossless; 262144 is the model's native window.
+            ${seppia}/bin/seppia serve "$model" \
+              --drafter dflash2 --drafter-path "$dir/DFlash2" \
+              --quant kv=bf16 --embed-host --ctx "''${QWEN4_CTX:-262144}" \
+              --host "''${QWEN4_HOST:-127.0.0.1}" --port 8003 --model-id qwen4 "$@"
+          '';
+        };
+
       # Claude Code against a local model server; start `<name> serve` first.
       # Separate config dir: the normal login, plugins and MCP servers stay
       # out of it (they would not fit in the context anyway).
       # Starts in bypassPermissions mode: the model runs commands and edits
       # files without asking. A later `--permission-mode manual` overrides it.
-      makeLocalCode = { name, port }:
+      # The context size is read from the model server (`ctxPort`, default
+      # `port`) at `ctxUrl`, field `ctxJq`.
+      makeLocalCode = { name, port, ctxPort ? port, ctxUrl ? "/props", ctxJq ? ".default_generation_settings.n_ctx" }:
         let
           pkgs = nixpkgs-unstable.legacyPackages.x86_64-linux;
         in
@@ -206,8 +314,9 @@
             fi
             # Claude Code assumes 1M tokens for a model it doesn't know and then
             # never compacts in time, so pass it the running server's size.
-            ctx=$(curl -sf -m 5 "$url/props" | jq -er .default_generation_settings.n_ctx) || {
-              echo "Could not read the context size from $url/props" >&2
+            ctxurl=http://127.0.0.1:${toString ctxPort}${ctxUrl}
+            ctx=$(curl -sf -m 5 "$ctxurl" | jq -er '${ctxJq}') || {
+              echo "Could not read the context size from $ctxurl" >&2
               exit 1
             }
             export CLAUDE_CODE_MAX_CONTEXT_TOKENS="''${CLAUDE_CODE_MAX_CONTEXT_TOKENS:-$ctx}"
@@ -239,6 +348,14 @@
 
       bonsai-code = makeLocalCode { name = "bonsai"; port = 8090; };
       inkling-code = makeLocalCode { name = "inkling"; port = 8093; };
+      # Talks to claude-code-router (:8095); the context size comes from seppia.
+      qwen4-code = makeLocalCode {
+        name = "qwen4";
+        port = 8095;
+        ctxPort = 8003;
+        ctxUrl = "/v1/models";
+        ctxJq = ".data[0].max_model_len";
+      };
 
       # LocModel (NEXORA SOFTWARE): closed-source Tauri desktop app that installs
       # llama.cpp backends and runs GGUF / image / video models. Upstream ships
@@ -284,6 +401,9 @@
       packages.x86_64-linux.bonsai-code = bonsai-code;
       packages.x86_64-linux.inkling = inkling;
       packages.x86_64-linux.inkling-code = inkling-code;
+      packages.x86_64-linux.seppia = seppia;
+      packages.x86_64-linux.qwen4 = qwen4;
+      packages.x86_64-linux.qwen4-code = qwen4-code;
       packages.x86_64-linux.locmodel = locmodel;
 
       nixosConfigurations =
@@ -1039,7 +1159,7 @@
                   };
                 };
               })
-              { environment.systemPackages = [ bonsai-wotan bonsai-code inkling inkling-code locmodel unstable.opencode ]; }
+              { environment.systemPackages = [ bonsai-wotan bonsai-code inkling inkling-code qwen4 qwen4-code locmodel unstable.opencode ]; }
             ];
           });
           # amd ryzen 3950x

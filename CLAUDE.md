@@ -99,13 +99,22 @@ Notes:
 - Never override `inkling2_loop.loop.count`: at 2 or 4 loop passes the model produces garbage (it is trained for 3)
 - `.#inkling-code` — same as `bonsai-code` (both come from `makeLocalCode { name, port }`), against `inkling serve`
 
+### Qwen4 via seppia (local LLM, wotan)
+
+`qwen4` is Qwen4-35B-A3B (unsloth UD-Q4_K_XL, 2 shards, 34 GB + DFlash2 drafter, sha256-verified, auto-download to `$HOME/models/qwen4`) on `seppia` (sfumato-ai, BUSL-1.1, pinned rev, `cudaArch = 86`, CUDA 12.8). ~310 tok/s on code, ~225 on prose (llama.cpp: ~50).
+
+- `qwen4 serve`: built-in chat UI + OpenAI API on `localhost:8003`, ctx 262144, lossless bf16 KV, DFlash2 drafting; uses ~23.4 GB VRAM and ~20 GB pinned host RAM. Any other argument goes to seppia (`qwen4 bench`, `qwen4 doctor <model>`)
+- seppia only serves `/v1/chat/completions`, so `serve` also runs claude-code-router on `localhost:8095` (Anthropic `/v1/messages` → OpenAI), with `HOME=~/.local/state/qwen4-ccr`; it is killed when the server exits
+- Runtime env: `QWEN4_CTX`, `QWEN4_DIR`, `QWEN4_HOST`
+- `.#qwen4-code` — `makeLocalCode` against the router on 8095, reading the context size from seppia's `/v1/models` (`max_model_len`)
+
 ### Machines
 
 | Hostname | Hardware | Notes |
 |----------|----------|-------|
 | `apollo` | Lenovo ThinkPad T490 (Intel) | Laptop with desktop apps, printer, Python env |
 | `athena` | AMD Ryzen 7 3700X | Headless home server (no X/GNOME): Go web services + PostgreSQL + sanoid, NVIDIA (clock-locked), VSCode Server, bonsai, extra ZFS pools (blue2t, c7, exos12, exos16, tm1t), drive-monitor + smartd |
-| `wotan` | Intel i5-13500 | Desktop with NVIDIA, Flatpak/Flathub, bonsai-wotan, inkling, opencode |
+| `wotan` | Intel i5-13500 | Desktop with NVIDIA, Flatpak/Flathub, bonsai-wotan, inkling, qwen4 (seppia), opencode |
 | `dante` | AMD Ryzen 3950X | Desktop with NVIDIA, Steam, Temporal, PostgreSQL, extra pools (dante, tank) |
 
 All `hostId` values are the placeholder `"00000000"`, and the running hosts use it. ZFS pools record the hostid, so leave it unless deliberately migrating a host's pools.
@@ -113,7 +122,7 @@ All `hostId` values are the placeholder `"00000000"`, and the running hosts use 
 ## nixpkgs Inputs
 
 - `nixpkgs` → `nixos-26.05` (stable, default)
-- `nixpkgs-unstable` → `nixos-unstable-small` (Python env, `ffmpeg-full`, `markitdown`, `bubblewrap`, bonsai build, opencode)
+- `nixpkgs-unstable` → `nixos-unstable-small` (Python env, `ffmpeg-full`, `markitdown`, `bubblewrap`, bonsai build, seppia + claude-code-router, opencode)
 - `nixpkgs-master` → `master` (helix, claude-code)
 - `home-manager` → `release-26.05` (follows `nixpkgs`)
 - `nixos-hardware` → `master` (e.g. ThinkPad T490 module)
