@@ -689,8 +689,29 @@
               fileSystems."/boot" = { device = bootDevice; fsType = "vfat"; };
               swapDevices = [{ device = swapDevice; }];
               boot.zfs.extraPools = extraPools;
-              boot.zfs.forceImportAll = true;
-              boot.zfs.forceImportRoot = true;
+
+              # Both of these used to be `true`. forceImportRoot is still the
+              # default while stateVersion < 26.11, but nixpkgs now warns about
+              # it: `-f` on the root pool import skips ZFS's guards, so a pool
+              # that another running host still owns gets mounted read-only and
+              # a genuinely broken root boots anyway (then fails in confusing
+              # ways once multi-user.target is reached). forceImportAll is worse
+              # — it force-imports *every* pool the initrd can see, including
+              # foreign/backup/USB pools, and pins their labels to this hostId.
+              # Pools we actually want are named in extraPools above, so nothing
+              # here relies on the force.
+              # After an unclean shutdown that really needs it, boot once with
+              # `zfs_force=1` added to the kernel command line in systemd-boot.
+              boot.zfs.forceImportRoot = false;
+              boot.zfs.forceImportAll = false;
+
+              # Silent bit-rot: on these mirrors a bad read is repaired from the
+              # other copy and nothing is ever logged unless the data was
+              # unreadable, so a degrading disk shows up as a pool-wide
+              # checksum error months later. Scrubbing finds it while the
+              # damaged copy is still small enough to be rebuilt. Default
+              # calendar is monthly with a 6h randomised delay.
+              services.zfs.autoScrub.enable = true;
             });
 
           # Factory for local Go web services backed by PostgreSQL.
@@ -776,8 +797,8 @@
                       boot.loader.systemd-boot.configurationLimit = 15;
 
                       boot.extraModprobeConfig = ''
-                          options zfs zfs_arc_max=8884901888
-                        '';
+                        options zfs zfs_arc_max=8884901888
+                      '';
                       boot.loader.efi.canTouchEfiVariables = true;
 
                       # hostId is set per-machine below; run `head -c 8 /etc/machine-id` on each host
