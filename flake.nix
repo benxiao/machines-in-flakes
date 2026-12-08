@@ -1228,6 +1228,20 @@
                 };
               })
               { environment.systemPackages = [ bonsai-wotan bonsai-code inkling inkling-code qwen4 qwen4-code locmodel unstable.opencode unstable.openclaw ]; }
+              # wotan is a shared dev box (the user and Claude): let rxiao run
+              # nixos-rebuild without a password so Claude can switch after
+              # flake edits. Effectively root for rxiao, who is already
+              # root-equivalent via the docker group. Other sudo commands
+              # still ask for the password. athena deliberately not included.
+              {
+                security.sudo.extraRules = [{
+                  users = [ "rxiao" ];
+                  commands = [{
+                    command = "/run/current-system/sw/bin/nixos-rebuild";
+                    options = [ "NOPASSWD" ];
+                  }];
+                }];
+              }
             ];
           });
           # amd ryzen 3950x
