@@ -105,6 +105,7 @@ Notes:
 
 - `qwen4 serve`: built-in chat UI + OpenAI API on `localhost:8003`, ctx 262144, lossless bf16 KV, DFlash2 drafting; uses ~23.4 GB VRAM and ~20 GB pinned host RAM. Any other argument goes to seppia (`qwen4 bench`, `qwen4 doctor <model>`)
 - seppia only serves `/v1/chat/completions`, so `serve` also runs claude-code-router on `localhost:8095` (Anthropic `/v1/messages` → OpenAI), with `HOME=~/.local/state/qwen4-ccr`; it is killed when the server exits
+- The router's `reasoning` transformer turns seppia's `reasoning_content` into thinking blocks (without it, ccr drops the thinking and `qwen4-code` shows none). qwen4 thinks briefly by design: the template's default effort is already `high` (`xhigh`/`low`/`off` via `chat_template_kwargs.reasoning_effort`)
 - Runtime env: `QWEN4_CTX`, `QWEN4_DIR`, `QWEN4_HOST`
 - `.#qwen4-code` — `makeLocalCode` against the router on 8095, reading the context size from seppia's `/v1/models` (`max_model_len`)
 

@@ -243,6 +243,9 @@
               api_base_url = "http://127.0.0.1:8003/v1/chat/completions";
               api_key = "local";
               models = [ "qwen4" ];
+              # seppia returns the model's thinking as `reasoning_content`; without
+              # this transformer ccr drops it and Claude Code shows no thinking.
+              transformer.use = [ "reasoning" ];
             }];
             Router = nixpkgs.lib.genAttrs [ "default" "background" "think" "longContext" "webSearch" ] (_: "seppia,qwen4");
           });
