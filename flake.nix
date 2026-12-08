@@ -296,6 +296,63 @@
           '';
         };
 
+      # `local-sandbox CMD...`: run CMD in a bubblewrap sandbox for agents driven
+      # by local models (they run with bypassPermissions, as rxiao). Inside:
+      # the whole system is visible read-only, so every installed tool runs; the
+      # current directory (the project), the agent's own config dir and the
+      # package caches are writable. Hidden: the docker socket (root via
+      # `docker run -v /:/host`), /run/user/$UID (the session D-Bus could start
+      # programs outside the sandbox; also the ssh/gpg agents) and credentials.
+      # bwrap sets no_new_privs, so sudo cannot elevate even with a NOPASSWD rule.
+      local-sandbox =
+        let
+          pkgs = nixpkgs-unstable.legacyPackages.x86_64-linux;
+        in
+        pkgs.writeShellApplication {
+          name = "local-sandbox";
+          runtimeInputs = [ pkgs.bubblewrap ];
+          text = ''
+            if [ "$#" -eq 0 ]; then
+              echo "usage: local-sandbox COMMAND [ARGS...]" >&2
+              exit 2
+            fi
+            project=$(pwd -P)
+            home=$(cd "$HOME" && pwd -P)
+            # The project becomes writable: refuse / and $HOME or its parents.
+            case "$home/" in
+              "$project"/*)
+                echo "local-sandbox: run it from a project directory, not $project" >&2
+                exit 1 ;;
+            esac
+            args=(
+              --ro-bind / /
+              --dev /dev
+              --proc /proc
+              --tmpfs /tmp
+              --tmpfs "/run/user/$(id -u)"
+              --unshare-pid --unshare-ipc
+              --die-with-parent
+            )
+            [ -e /run/docker.sock ] && args+=(--ro-bind /dev/null /run/docker.sock)
+            # Credentials: directories become empty, files read as empty.
+            for p in .ssh .gnupg .docker .claude .config/ai-memory \
+                     .local/share/ai-memory .config/gh .config/gcloud .aws .kube; do
+              [ -d "$HOME/$p" ] && args+=(--tmpfs "$HOME/$p")
+            done
+            for p in .claude.json .netrc .git-credentials; do
+              [ -f "$HOME/$p" ] && args+=(--ro-bind /dev/null "$HOME/$p")
+            done
+            # Writable: caches (go, pip, npm, nix eval), the agent's config, the project.
+            mkdir -p "$HOME/.cache" "$HOME/go" "$HOME/.npm" "$HOME/.claude-local"
+            for p in .cache go .npm .claude-local; do
+              args+=(--bind "$HOME/$p" "$HOME/$p")
+            done
+            args+=(--bind "$project" "$project" --chdir "$project")
+            exec env -u SSH_AUTH_SOCK -u DBUS_SESSION_BUS_ADDRESS TMPDIR=/tmp \
+              LOCAL_SANDBOX=1 bwrap "''${args[@]}" -- "$@"
+          '';
+        };
+
       # Claude Code against a local model server; start `<name> serve` first.
       # Separate config dir: the normal login, plugins and MCP servers stay
       # out of it (they would not fit in the context anyway).
@@ -309,7 +366,7 @@
         in
         pkgs.writeShellApplication {
           name = "${name}-code";
-          runtimeInputs = [ pkgs.curl pkgs.jq ];
+          runtimeInputs = [ pkgs.curl pkgs.jq local-sandbox ];
           text = ''
             url=http://127.0.0.1:${toString port}
             if ! curl -sf -m 5 "$url/health" >/dev/null; then
@@ -345,7 +402,8 @@
             # No subagents or workflows: llama-server has one slot, so an agent
             # pushes the main conversation out of it and the whole history
             # has to be processed again.
-            exec claude --permission-mode bypassPermissions \
+            # Sandboxed (see local-sandbox): it writes only to this directory.
+            exec local-sandbox claude --permission-mode bypassPermissions \
               --disallowedTools "Agent,Workflow,SendMessage,ListAgents" "$@"
           '';
         };
@@ -402,6 +460,7 @@
     {
       packages.x86_64-linux.bonsai = bonsai;
       packages.x86_64-linux.bonsai-wotan = bonsai-wotan;
+      packages.x86_64-linux.local-sandbox = local-sandbox;
       packages.x86_64-linux.bonsai-code = bonsai-code;
       packages.x86_64-linux.inkling = inkling;
       packages.x86_64-linux.inkling-code = inkling-code;

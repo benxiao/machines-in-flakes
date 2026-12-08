@@ -85,7 +85,7 @@ Notes:
 - `.#bonsai-code` — runs `claude` against the local model server (`localhost:8090`), with a separate `CLAUDE_CONFIG_DIR=$HOME/.claude-local` (requires `bonsai serve` running). It:
   - reads the server's context size from `/props` and passes it as `CLAUDE_CODE_MAX_CONTEXT_TOKENS` (Claude Code otherwise assumes 1M for an unknown model)
   - sets the reply limit to 32768 on windows of 131072 or more, 8192 otherwise (`CLAUDE_CODE_MAX_OUTPUT_TOKENS` overrides)
-  - starts in `bypassPermissions` mode
+  - starts in `bypassPermissions` mode, inside `local-sandbox` (bubblewrap, `.#local-sandbox`): the system is read-only, only the current directory, `~/.claude-local` and the caches (`~/.cache`, `~/go`, `~/.npm`) are writable; the docker socket, `/run/user/$UID` (session D-Bus, ssh/gpg agents) and credentials (`~/.ssh`, `~/.claude`, `~/.claude.json`, `~/.config/ai-memory`, …) are hidden; no_new_privs blocks sudo. It refuses to run from `$HOME` or `/`
   - disallows `Agent`, `Workflow`, `SendMessage`, `ListAgents`: with one slot, an agent pushes the main conversation out of the cache and the whole history is reprocessed
 
 ### Inkling (local LLM, wotan)
