@@ -245,8 +245,15 @@
               models = [ "qwen4" ];
               # seppia returns the model's thinking as `reasoning_content`; without
               # this transformer ccr drops it and Claude Code shows no thinking.
-              transformer.use = [ "reasoning" ];
+              # Token usage: seppia sends it in a stream only when asked
+              # (`streamoptions`), as a last chunk after finish_reason, which
+              # ccr 2.0.0 never reads; and `reasoning` drops the finish_reason
+              # chunk (empty delta), losing the stop reason. `usagefold` merges
+              # the two and keeps the chunk. Without them every message has 0
+              # input tokens (context meter at 0%) and tool calls end as end_turn.
+              transformer.use = [ "reasoning" "streamoptions" "usagefold" ];
             }];
+            transformers = [{ path = "${./qwen4/ccr-usagefold.js}"; }];
             Router = nixpkgs.lib.genAttrs [ "default" "background" "think" "longContext" "webSearch" ] (_: "seppia,qwen4");
           });
         in
