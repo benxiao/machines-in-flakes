@@ -843,6 +843,10 @@
                         fd
                         rnr
                         tealdeer
+                        # inspection tools Claude reaches for (JSON, SQLite DBs, file types)
+                        jq
+                        sqlite
+                        file
                         lm_sensors
                         smartmontools
                         nmap
