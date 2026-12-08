@@ -114,15 +114,15 @@ func (a *App) handlePhotoServe(w http.ResponseWriter, r *http.Request) {
 }
 
 // photoOwnerPage returns the owner page of a photo, for redirects.
-func (a *App) photoOwnerPage(ctx context.Context, id int) (string, string, bool) {
-	var typ, filename string
+func (a *App) photoOwnerPage(ctx context.Context, id int) (string, bool) {
+	var typ string
 	var ownerID int
-	if err := a.db.QueryRow(ctx, `SELECT owner_type, owner_id, filename FROM photos WHERE id=$1`, id).
-		Scan(&typ, &ownerID, &filename); err != nil {
-		return "", "", false
+	if err := a.db.QueryRow(ctx, `SELECT owner_type, owner_id FROM photos WHERE id=$1`, id).
+		Scan(&typ, &ownerID); err != nil {
+		return "", false
 	}
 	o, _ := photoOwnerByType(typ)
-	return fmt.Sprintf(o.Page, ownerID), filename, true
+	return fmt.Sprintf(o.Page, ownerID), true
 }
 
 func (a *App) handlePhotoDelete(w http.ResponseWriter, r *http.Request) {
@@ -131,7 +131,7 @@ func (a *App) handlePhotoDelete(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	page, filename, ok := a.photoOwnerPage(r.Context(), id)
+	page, ok := a.photoOwnerPage(r.Context(), id)
 	if !ok {
 		http.NotFound(w, r)
 		return
@@ -140,7 +140,7 @@ func (a *App) handlePhotoDelete(w http.ResponseWriter, r *http.Request) {
 		httpErr(w, err)
 		return
 	}
-	os.Remove(filepath.Join(a.videoDir, filename))
+	a.emptyMediaTrash(r.Context()) // the delete queued the file (migration 007)
 	backTo(w, r, page)
 }
 
@@ -150,7 +150,7 @@ func (a *App) handlePhotoNote(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	page, _, ok := a.photoOwnerPage(r.Context(), id)
+	page, ok := a.photoOwnerPage(r.Context(), id)
 	if !ok {
 		http.NotFound(w, r)
 		return

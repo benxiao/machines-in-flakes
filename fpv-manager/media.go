@@ -326,16 +326,18 @@ func (a *App) handleVideoDelete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
-	var filename string
 	var sessionID int
 	err := a.db.QueryRow(ctx,
-		`SELECT session_id,filename FROM session_videos WHERE id=$1`, id).Scan(&sessionID, &filename)
+		`SELECT session_id FROM session_videos WHERE id=$1`, id).Scan(&sessionID)
 	if err != nil {
 		http.NotFound(w, r)
 		return
 	}
-	a.db.Exec(ctx, `DELETE FROM session_videos WHERE id=$1`, id)
-	os.Remove(filepath.Join(a.videoDir, filename))
+	if _, err := a.db.Exec(ctx, `DELETE FROM session_videos WHERE id=$1`, id); err != nil {
+		httpErr(w, err)
+		return
+	}
+	a.emptyMediaTrash(ctx) // the delete queued the file (migration 007)
 	http.Redirect(w, r, fmt.Sprintf("/log/%d", sessionID), http.StatusSeeOther)
 }
 
