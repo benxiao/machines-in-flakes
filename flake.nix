@@ -173,6 +173,7 @@
               mkdir -p "$(dirname "$log")"
               echo "Logging to $log" >&2
               extra=(--host "''${INKLING_HOST:-127.0.0.1}" --port 8093 -np 1
+                --alias inkling
                 --log-file "$log")
             fi
 
