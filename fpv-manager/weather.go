@@ -101,13 +101,6 @@ func ival(xs []*int, i int) int {
 	return 0
 }
 
-func geti(xs []int, i int) int {
-	if i < len(xs) {
-		return xs[i]
-	}
-	return 0
-}
-
 func flyRating(windKmh, gustKmh, rainChance int) string {
 	if windKmh > 35 || gustKmh > 50 || rainChance > 65 {
 		return "bad"
@@ -150,7 +143,7 @@ func (a *App) handleWeather(w http.ResponseWriter, r *http.Request) {
 	var wx struct {
 		Daily struct {
 			Time        []string   `json:"time"`
-			WeatherCode []int      `json:"weather_code"`
+			WeatherCode []*int     `json:"weather_code"`
 			TempMax     []*float64 `json:"temperature_2m_max"`
 			TempMin     []*float64 `json:"temperature_2m_min"`
 			PrecipSum   []*float64 `json:"precipitation_sum"`
@@ -219,8 +212,8 @@ func (a *App) handleWeather(w http.ResponseWriter, r *http.Request) {
 		}
 
 		rainMaxStr := "—"
-		if v := fval(wx.Daily.PrecipSum, i); v > 0 {
-			rainMaxStr = fmt.Sprintf("%.0fmm", v)
+		if i < len(wx.Daily.PrecipSum) && wx.Daily.PrecipSum[i] != nil {
+			rainMaxStr = fmt.Sprintf("%.0fmm", *wx.Daily.PrecipSum[i])
 		}
 
 		agg := dayWind[dateKey]
@@ -233,8 +226,10 @@ func (a *App) handleWeather(w http.ResponseWriter, r *http.Request) {
 			WindDir:      agg.dir,
 			TempMax:      int(math.Round(fval(wx.Daily.TempMax, i))),
 			TempMin:      int(math.Round(fval(wx.Daily.TempMin, i))),
-			ShortText:    wmoWeatherText(geti(wx.Daily.WeatherCode, i)),
 			HasWind:      agg.maxWind > 0,
+		}
+		if i < len(wx.Daily.WeatherCode) && wx.Daily.WeatherCode[i] != nil {
+			wd.ShortText = wmoWeatherText(*wx.Daily.WeatherCode[i])
 		}
 		wd.FlyRating = flyRating(agg.maxWind, agg.maxGust, agg.maxRain)
 		rawHrs := dayRawHours[dateKey]
