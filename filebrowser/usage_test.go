@@ -34,7 +34,13 @@ func TestCleanUsageControl(t *testing.T) {
 			t.Errorf("%q: got %q,%v want %q", in, got, good, want)
 		}
 	}
-	for _, bad := range []string{"", "   ", "/home/rxiao/x.mp4", "a\x1b[31m/b"} {
+	// Link names keep their path, normalised like a page key.
+	for in, want := range map[string]string{"link:/browse": "link:/browse", "link:/playlists/7": "link:/playlists/:id"} {
+		if got, good := cleanUsageControl(in); !good || got != want {
+			t.Errorf("%q: got %q,%v want %q", in, got, good, want)
+		}
+	}
+	for _, bad := range []string{"", "   ", "/home/rxiao/x.mp4", "a\x1b[31m/b", "link:"} {
 		if _, good := cleanUsageControl(bad); good {
 			t.Errorf("%q should be rejected", bad)
 		}

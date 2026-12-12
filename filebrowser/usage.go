@@ -57,6 +57,14 @@ func usagePageKey(path string) string {
 // "Delete 4 files" are one control). Names containing "/" are rejected,
 // since they could carry a file path.
 func cleanUsageControl(s string) (string, bool) {
+	// Links are named "link:<path>" by the client (path only, no query, so
+	// no file names); normalise the path like a page key.
+	if rest, ok := strings.CutPrefix(s, "link:"); ok {
+		if !strings.HasPrefix(rest, "/") || strings.IndexFunc(rest, unicode.IsControl) >= 0 {
+			return "", false
+		}
+		return truncRunes("link:"+usagePageKey(rest), usageMaxControl), true
+	}
 	if strings.ContainsRune(s, '/') {
 		return "", false
 	}

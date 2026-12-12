@@ -1519,6 +1519,6 @@ document.addEventListener('keydown', function(e) {
   }
 });
 </script>
-` + vrJS + `
+` + vrJS + usageJS + `
 </body>
 </html>`
