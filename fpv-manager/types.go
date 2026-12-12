@@ -525,8 +525,6 @@ type WeatherDay struct {
 	TempMax      int
 	TempMin      int
 	ShortText    string
-	ExtendedText string
-	IconDesc     string
 	HasWind      bool
 	FlyRating    string // "good", "caution", "bad"
 	DayHours     []DayHour

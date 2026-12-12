@@ -29,7 +29,6 @@ const weatherTmpl = `{{define "content"}}
 .wind-ok      { color: #3fb950; }
 .wind-caution { color: #d29922; }
 .wind-bad     { color: #f85149; }
-.wx-extended { font-size: 12px; color: #8b949e; margin-top: 10px; border-top: 1px solid #21262d; padding-top: 8px; line-height: 1.5; }
 .hourly-section { margin-top: 8px; }
 .hourly-table th, .hourly-table td { padding: 7px 10px; }
 .hour-night { background: rgba(88,166,255,0.04); }
@@ -54,8 +53,8 @@ const weatherTmpl = `{{define "content"}}
 
 <div class="page-header">
   <div>
-    <h2>Melbourne Weather</h2>
-    <div class="summary">7-day forecast · Rain &amp; wind focus · Source: Bureau of Meteorology</div>
+    <h2>Deer Park Weather</h2>
+    <div class="summary">7-day forecast · Rain &amp; wind focus · Source: Open-Meteo</div>
   </div>
   <div style="display:flex;align-items:center;gap:12px">
     <span class="muted" style="font-size:12px">Updated {{.FetchedAt}}</span>
@@ -110,9 +109,6 @@ const weatherTmpl = `{{define "content"}}
       {{end}}
     </div>
   </div>
-  {{if .ExtendedText}}
-  <div class="wx-extended">{{.ExtendedText}}</div>
-  {{end}}
   {{if .DayHours}}
   <div class="wx-chart-section">
     <div class="wx-chart-title">Wind km/h</div>
