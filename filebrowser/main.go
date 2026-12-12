@@ -151,6 +151,16 @@ func main() {
 		}
 	}()
 
+	// Drop UI usage counts older than a year (daily, and once at startup).
+	go func() {
+		for {
+			if ct, err := pool.Exec(ctx, `DELETE FROM ui_usage WHERE day < CURRENT_DATE - 365`); err == nil && ct.RowsAffected() > 0 {
+				log.Printf("usage: purged %d old rows", ct.RowsAffected())
+			}
+			time.Sleep(24 * time.Hour)
+		}
+	}()
+
 	// Permanently purge trash items past their 30-day retention window.
 	go func() {
 		for {

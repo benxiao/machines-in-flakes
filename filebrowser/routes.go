@@ -27,6 +27,7 @@ func (a *App) registerRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /hls/segment", a.handleHLSSegment)
 	mux.HandleFunc("GET /transcode/stream", a.handleTranscodeStream)
 	mux.HandleFunc("POST /api/client-log", a.handleClientLog)
+	mux.HandleFunc("POST /api/usage", a.handleUsagePost)
 	mux.HandleFunc("POST /api/file/rename", a.handleFileRename)
 	mux.HandleFunc("POST /api/file/delete", a.handleFileDelete)
 	mux.HandleFunc("POST /api/file/move", a.handleFileMove)

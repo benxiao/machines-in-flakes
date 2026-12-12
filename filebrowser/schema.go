@@ -109,6 +109,14 @@ CREATE TABLE IF NOT EXISTS last_opened (
 	opened_at TIMESTAMPTZ NOT NULL DEFAULT now(),
 	PRIMARY KEY (user_id, path)
 );
+CREATE TABLE IF NOT EXISTS ui_usage (
+	day     DATE NOT NULL,
+	page    TEXT NOT NULL,
+	control TEXT NOT NULL,
+	device  TEXT NOT NULL,
+	count   BIGINT NOT NULL DEFAULT 0,
+	PRIMARY KEY (day, page, control, device)
+);
 `
 
 const migrations = `

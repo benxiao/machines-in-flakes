@@ -1,0 +1,145 @@
+package main
+
+import (
+	"encoding/json"
+	"errors"
+	"io"
+	"log"
+	"net/http"
+	"sort"
+	"strings"
+	"unicode"
+
+	"github.com/jackc/pgx/v5"
+)
+
+// ---- UI usage tracking ----
+//
+// The client script (usageJS) counts presses of every control and beacons
+// batches here; counts are kept per day, page, control and device type in
+// ui_usage. No user ids, timestamps or file names are stored.
+
+const (
+	usageMaxPage    = 80
+	usageMaxControl = 60
+	usageMaxKeys    = 200
+	usageMaxCount   = 1000
+	usageMaxBody    = 32 << 10
+)
+
+type usageBatch struct {
+	Page   string         `json:"page"`
+	Device string         `json:"device"`
+	Counts map[string]int `json:"counts"`
+}
+
+// usagePageKey normalises a page path: query dropped, numeric segments
+// become ":id" so /playlists/12 and /playlists/13 count as one page.
+func usagePageKey(path string) string {
+	if i := strings.IndexByte(path, '?'); i >= 0 {
+		path = path[:i]
+	}
+	segs := strings.Split(path, "/")
+	for i, s := range segs {
+		if s != "" && strings.Trim(s, "0123456789") == "" {
+			segs[i] = ":id"
+		}
+	}
+	path = strings.Join(segs, "/")
+	if path == "" {
+		path = "/"
+	}
+	return truncRunes(path, usageMaxPage)
+}
+
+// cleanUsageControl sanitises a control name: control characters removed,
+// whitespace collapsed, digit runs replaced by "#" (so "Delete 3 files" and
+// "Delete 4 files" are one control). Names containing "/" are rejected,
+// since they could carry a file path.
+func cleanUsageControl(s string) (string, bool) {
+	if strings.ContainsRune(s, '/') {
+		return "", false
+	}
+	var b strings.Builder
+	inDigits := false
+	for _, r := range s {
+		switch {
+		case unicode.IsControl(r):
+			r = ' '
+		case unicode.IsDigit(r):
+			if !inDigits {
+				b.WriteRune('#')
+			}
+			inDigits = true
+			continue
+		}
+		inDigits = false
+		b.WriteRune(r)
+	}
+	out := strings.Join(strings.Fields(b.String()), " ")
+	out = truncRunes(out, usageMaxControl)
+	return out, out != ""
+}
+
+func truncRunes(s string, n int) string {
+	r := []rune(s)
+	if len(r) > n {
+		return string(r[:n])
+	}
+	return s
+}
+
+// parseUsageBatch decodes and sanitises one beacon body.
+func parseUsageBatch(body []byte) (usageBatch, error) {
+	var in usageBatch
+	if err := json.Unmarshal(body, &in); err != nil {
+		return usageBatch{}, err
+	}
+	if in.Device != "phone" && in.Device != "desktop" {
+		return usageBatch{}, errors.New("bad device")
+	}
+	names := make([]string, 0, len(in.Counts))
+	for k := range in.Counts {
+		names = append(names, k)
+	}
+	sort.Strings(names)
+	out := usageBatch{Page: usagePageKey(in.Page), Device: in.Device, Counts: map[string]int{}}
+	for _, k := range names {
+		name, ok := cleanUsageControl(k)
+		if !ok {
+			continue
+		}
+		if _, seen := out.Counts[name]; !seen && len(out.Counts) >= usageMaxKeys {
+			continue
+		}
+		n := min(max(in.Counts[k], 0), usageMaxCount)
+		out.Counts[name] = min(out.Counts[name]+n, usageMaxCount)
+	}
+	return out, nil
+}
+
+func (a *App) handleUsagePost(w http.ResponseWriter, r *http.Request) {
+	body, _ := io.ReadAll(io.LimitReader(r.Body, usageMaxBody))
+	b, err := parseUsageBatch(body)
+	if err != nil {
+		http.Error(w, "bad usage batch", http.StatusBadRequest)
+		return
+	}
+	if len(b.Counts) > 0 {
+		batch := &pgx.Batch{}
+		for name, n := range b.Counts {
+			batch.Queue(`
+				INSERT INTO ui_usage (day, page, control, device, count)
+				VALUES (CURRENT_DATE, $1, $2, $3, $4)
+				ON CONFLICT (day, page, control, device)
+				DO UPDATE SET count = ui_usage.count + EXCLUDED.count`,
+				b.Page, name, b.Device, n)
+		}
+		if err := a.db.SendBatch(r.Context(), batch).Close(); err != nil {
+			log.Printf("usage: %v", err)
+			http.Error(w, "db error", http.StatusInternalServerError)
+			return
+		}
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
