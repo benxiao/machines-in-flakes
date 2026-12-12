@@ -264,3 +264,21 @@ type DuplicatesPage struct {
 	ActiveTab string
 	IsAdmin   bool
 }
+
+type UsageRow struct {
+	Page, Control                    string
+	D7, D30, D90, Phone30, Desktop30 int64
+	LastUsed                         string // YYYY-MM-DD, "" if never pressed
+}
+
+type UsageGroup struct {
+	Page    string
+	Rows    []UsageRow
+	Total30 int64
+}
+
+type UsagePage struct {
+	ActiveTab string
+	IsAdmin   bool
+	Groups    []UsageGroup
+}

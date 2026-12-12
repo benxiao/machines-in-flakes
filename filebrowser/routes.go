@@ -61,6 +61,7 @@ func (a *App) registerRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /search/reindex", a.handleSearchReindex)
 
 	mux.HandleFunc("GET /stats",             a.handleStatsPage)
+	mux.HandleFunc("GET /usage",             a.handleUsagePage)
 	mux.HandleFunc("GET /folder/play",       a.handleFolderPlay)
 	mux.HandleFunc("GET /favorites",           a.handleFavoritesPage)
 	mux.HandleFunc("GET /favorites/list",      a.handleFavoriteList)

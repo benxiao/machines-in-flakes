@@ -84,6 +84,7 @@ func initTemplates() {
 	add("trash", trashTmpl)
 	add("duplicates", duplicatesTmpl)
 	add("torrents", torrentsTmpl)
+	add("usage", usageTmpl)
 	// login uses its own standalone template (no nav/base)
 	pages["login"] = template.Must(template.New("login").Funcs(funcMap).Parse(loginTmpl))
 }

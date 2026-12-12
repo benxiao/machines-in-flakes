@@ -8,11 +8,11 @@ import (
 
 func TestUsagePageKey(t *testing.T) {
 	cases := map[string]string{
-		"/browse":                       "/browse",
-		"/playlists/12":                 "/playlists/:id",
-		"/users/3":                      "/users/:id",
-		"/folder/play?file=x":           "/folder/play",
-		"":                              "/",
+		"/browse":                        "/browse",
+		"/playlists/12":                  "/playlists/:id",
+		"/users/3":                       "/users/:id",
+		"/folder/play?file=x":            "/folder/play",
+		"":                               "/",
 		"/a/" + strings.Repeat("x", 200): "/a/" + strings.Repeat("x", 77),
 	}
 	for in, want := range cases {
@@ -86,5 +86,20 @@ func TestParseUsageBatch(t *testing.T) {
 	}
 	if _, ok := b.Counts["kaa"]; !ok {
 		t.Error("cap should keep the first keys by name")
+	}
+}
+
+func TestGroupUsageRows(t *testing.T) {
+	rows := []UsageRow{
+		{Page: "/browse", Control: "Play", D30: 5},
+		{Page: "/browse", Control: "Rename", D30: 0},
+		{Page: "/stats", Control: "hmShow()", D30: 9},
+	}
+	g := groupUsageRows(rows)
+	if len(g) != 2 || g[0].Page != "/stats" || g[1].Page != "/browse" {
+		t.Fatalf("groups: %+v", g)
+	}
+	if g[1].Total30 != 5 || len(g[1].Rows) != 2 || g[1].Rows[0].Control != "Play" || g[1].Rows[1].Control != "Rename" {
+		t.Errorf("browse group: %+v", g[1])
 	}
 }

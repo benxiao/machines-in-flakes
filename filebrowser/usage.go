@@ -143,3 +143,59 @@ func (a *App) handleUsagePost(w http.ResponseWriter, r *http.Request) {
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
+
+// groupUsageRows groups rows by page (rows keep their order within a page),
+// busiest page first by 30-day total.
+func groupUsageRows(rows []UsageRow) []UsageGroup {
+	var groups []UsageGroup
+	idx := map[string]int{}
+	for _, r := range rows {
+		i, ok := idx[r.Page]
+		if !ok {
+			i = len(groups)
+			idx[r.Page] = i
+			groups = append(groups, UsageGroup{Page: r.Page})
+		}
+		groups[i].Rows = append(groups[i].Rows, r)
+		groups[i].Total30 += r.D30
+	}
+	sort.SliceStable(groups, func(a, b int) bool { return groups[a].Total30 > groups[b].Total30 })
+	return groups
+}
+
+func (a *App) handleUsagePage(w http.ResponseWriter, r *http.Request) {
+	if !isAdmin(r) {
+		http.Error(w, "Forbidden", http.StatusForbidden)
+		return
+	}
+	rows, err := a.db.Query(r.Context(), `
+		SELECT page, control,
+			COALESCE(SUM(count) FILTER (WHERE day > CURRENT_DATE - 7), 0),
+			COALESCE(SUM(count) FILTER (WHERE day > CURRENT_DATE - 30), 0),
+			COALESCE(SUM(count) FILTER (WHERE day > CURRENT_DATE - 90), 0),
+			COALESCE(SUM(count) FILTER (WHERE device = 'phone' AND day > CURRENT_DATE - 30), 0),
+			COALESCE(SUM(count) FILTER (WHERE device = 'desktop' AND day > CURRENT_DATE - 30), 0),
+			COALESCE(to_char(MAX(day) FILTER (WHERE count > 0), 'YYYY-MM-DD'), '')
+		FROM ui_usage
+		GROUP BY page, control
+		ORDER BY page, 4 DESC, 5 DESC, control`)
+	if err != nil {
+		httpErr(w, err, 500)
+		return
+	}
+	defer rows.Close()
+	var list []UsageRow
+	for rows.Next() {
+		var u UsageRow
+		if err := rows.Scan(&u.Page, &u.Control, &u.D7, &u.D30, &u.D90, &u.Phone30, &u.Desktop30, &u.LastUsed); err != nil {
+			httpErr(w, err, 500)
+			return
+		}
+		list = append(list, u)
+	}
+	if err := rows.Err(); err != nil {
+		httpErr(w, err, 500)
+		return
+	}
+	render(w, "usage", UsagePage{ActiveTab: "usage", IsAdmin: true, Groups: groupUsageRows(list)})
+}
