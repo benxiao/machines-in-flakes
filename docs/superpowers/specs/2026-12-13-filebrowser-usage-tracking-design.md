@@ -47,6 +47,9 @@ one combined set of counts is enough (no per-user split).
   coarse-pointer/narrow viewport, else `desktop`). File/folder links in
   listings are collapsed to one name (e.g. `file-link`, `folder-link`) so
   file names are never stored.
+- **Inventory:** once per page per device per day, the script also reports
+  every control present on the page with count 0, so controls that are
+  never pressed still appear on the Usage page (added during planning).
 - **Send:** counts batched in memory; flushed every ~10 s and on
   `pagehide`/`visibilitychange` via `navigator.sendBeacon` to
   `POST /api/usage` (JSON, size-capped, names sanitised server-side).
