@@ -448,7 +448,12 @@ function buildExtMenu() {
 }
 document.addEventListener('click', hideExtMenu);
 document.addEventListener('click', hidePathMenu);
-document.addEventListener('keydown', function(e) { if (e.key === 'Escape') { hideExtMenu(); hidePathMenu(); } });
+document.addEventListener('keydown', function(e) {
+  if (e.key !== 'Escape') return;
+  var ext = document.getElementById('ext-menu'), paths = document.getElementById('sidebar-paths');
+  if (window.fbTrack && ((ext && ext.style.display !== 'none') || (paths && paths.classList.contains('open')))) fbTrack('key:Escape close-menu');
+  hideExtMenu(); hidePathMenu();
+});
 function setView(v) {
   var list = document.getElementById('view-list');
   var grid = document.getElementById('view-grid');

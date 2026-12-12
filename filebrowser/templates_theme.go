@@ -512,10 +512,10 @@ const baseTmpl = `<!DOCTYPE html>
            oninput="onSearchInput()" onfocus="onSearchFocus()">
     <div id="search-panel" class="search-panel" style="display:none">
       <div class="search-filters">
-        <button class="sf-chip active" onclick="setSearchType(this,'all')">All</button>
-        <button class="sf-chip" onclick="setSearchType(this,'video')">Video</button>
-        <button class="sf-chip" onclick="setSearchType(this,'audio')">Audio</button>
-        <button class="sf-chip" onclick="setSearchType(this,'photo')">Photo</button>
+        <button class="sf-chip active" data-track="search-filter-all" onclick="setSearchType(this,'all')">All</button>
+        <button class="sf-chip" data-track="search-filter-video" onclick="setSearchType(this,'video')">Video</button>
+        <button class="sf-chip" data-track="search-filter-audio" onclick="setSearchType(this,'audio')">Audio</button>
+        <button class="sf-chip" data-track="search-filter-photo" onclick="setSearchType(this,'photo')">Photo</button>
       </div>
       <div id="search-results-list"></div>
       <div id="search-status" style="display:none;padding:12px;color:var(--fg-muted);font-size:13px;text-align:center"></div>
@@ -852,12 +852,16 @@ function setMediaSession(title, handlers) {
   try {
     navigator.mediaSession.metadata = new MediaMetadata({ title: title || '', album: 'filebrowser' });
     var ms = navigator.mediaSession;
-    ms.setActionHandler('play',          handlers.play         || null);
-    ms.setActionHandler('pause',         handlers.pause        || null);
-    ms.setActionHandler('previoustrack', handlers.prev         || null);
-    ms.setActionHandler('nexttrack',     handlers.next         || null);
-    ms.setActionHandler('seekbackward',  handlers.seekbackward || null);
-    ms.setActionHandler('seekforward',   handlers.seekforward  || null);
+    // Lock-screen / notification presses are counted for /usage.
+    function tracked(action, h) {
+      return h ? function(d) { if (window.fbTrack) fbTrack('lockscreen:' + action); return h(d); } : null;
+    }
+    ms.setActionHandler('play',          tracked('play',          handlers.play));
+    ms.setActionHandler('pause',         tracked('pause',         handlers.pause));
+    ms.setActionHandler('previoustrack', tracked('previoustrack', handlers.prev));
+    ms.setActionHandler('nexttrack',     tracked('nexttrack',     handlers.next));
+    ms.setActionHandler('seekbackward',  tracked('seekbackward',  handlers.seekbackward));
+    ms.setActionHandler('seekforward',   tracked('seekforward',   handlers.seekforward));
   } catch (e) {}
 }
 // Bind the 'play' event to set playbackState='playing'. We deliberately do NOT
@@ -1117,6 +1121,7 @@ function izInit(wrap, img) {
       // Fast, mostly-horizontal flick → prev/next; anything else springs back.
       if (Math.abs(dx) > 70 && Math.abs(dx) > 2 * Math.abs(dy) && dt < 600) {
         iz.tapT = 0;
+        if (window.fbTrack) fbTrack(dx < 0 ? 'swipe:photo-next' : 'swipe:photo-prev');
         modalNavPhoto(dx < 0 ? 1 : -1);
       } else if (dx || dy) izFit();
     });
@@ -1347,7 +1352,12 @@ function closePreview() {
   document.getElementById('modal-body').style.overflow = '';
   iz.scale = 1; iz.tx = 0; iz.ty = 0; iz.dragging = false;
 }
-document.addEventListener('keydown', function(e){ if(e.key==='Escape') closePreview(); if(e.key==='ArrowLeft') modalNavPhoto(-1); if(e.key==='ArrowRight') modalNavPhoto(1); });
+document.addEventListener('keydown', function(e){
+  // Usage counts only keys that act on an open preview.
+  var name = {Escape: 'key:Escape close-preview', ArrowLeft: 'key:ArrowLeft photo', ArrowRight: 'key:ArrowRight photo'}[e.key];
+  if (name && modal.classList.contains('open') && window.fbTrack) fbTrack(name);
+  if(e.key==='Escape') closePreview(); if(e.key==='ArrowLeft') modalNavPhoto(-1); if(e.key==='ArrowRight') modalNavPhoto(1);
+});
 document.addEventListener('submit', function(e) {
   var action = e.target.getAttribute('action') || '';
   if (action.indexOf('/delete') !== -1) {
@@ -1515,7 +1525,10 @@ document.addEventListener('click', function(e) {
 document.addEventListener('keydown', function(e) {
   if (e.key === 'Escape') {
     var p = document.getElementById('search-panel');
-    if (p && p.style.display !== 'none') { p.style.display = 'none'; e.stopPropagation(); }
+    if (p && p.style.display !== 'none') {
+      if (window.fbTrack) fbTrack('key:Escape close-search');
+      p.style.display = 'none'; e.stopPropagation();
+    }
   }
 });
 </script>
