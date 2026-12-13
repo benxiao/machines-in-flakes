@@ -864,6 +864,7 @@
                         jq
                         sqlite
                         file
+                        usbutils
                         lm_sensors
                         smartmontools
                         nmap
