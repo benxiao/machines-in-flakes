@@ -93,6 +93,7 @@ function updateFavSidebar(trackIdx) {
 var _favDragIdx = null;
 function bindFavDrag() {
   var list = document.getElementById('pl-item-list');
+  if (!list) return; // empty favorites: no list to bind
   list.querySelectorAll('.fav-item').forEach(function(el) {
     el.addEventListener('dragstart', function(e) {
       _favDragIdx = parseInt(el.dataset.idx);

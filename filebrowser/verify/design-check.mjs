@@ -65,7 +65,7 @@ for (const [tag, opts] of profiles) {
     const tb = document.getElementById('tabbar');
     const vis = tb && getComputedStyle(tb).display !== 'none';
     return { tabbar: !!vis, tabbarLinks: tb ? tb.querySelectorAll('a').length : 0,
-             topTabs: [...document.querySelectorAll('nav .tabs a')].filter(a => a.offsetParent).length };
+             topTabs: [...document.querySelectorAll('.tabs a')].filter(a => a.offsetParent).length };
   });
   if (phone) check(tag, '(c) bottom tab bar with 5 tabs', nav.tabbar && nav.tabbarLinks === 5, JSON.stringify(nav));
   else check(tag, '(d) 5 top tabs, no tab bar', !nav.tabbar && nav.topTabs === 5, JSON.stringify(nav));
@@ -116,7 +116,7 @@ for (const [tag, opts] of profiles) {
     if (await toggle.count()) await toggle.click();
     let ok = false;
     try {
-      await p.fill('#search-q', 'a', { timeout: 3000 }); await p.waitForTimeout(900);
+      await p.fill('#search-q', 'ar', { timeout: 3000 }); await p.waitForTimeout(900);
       ok = await p.evaluate(() => getComputedStyle(document.getElementById('search-panel')).display !== 'none');
     } catch (e) { /* not visible */ }
     check(tag, '(i) search opens on the phone', ok && (await toggle.count()) > 0);

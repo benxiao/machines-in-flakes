@@ -39,27 +39,33 @@ body {
 }
 a { color: #58a6ff; text-decoration: none; }
 a:hover { text-decoration: underline; }
-header {
-  background: var(--bg-panel);
-  border-bottom: 1px solid var(--border);
-  padding: 12px 24px;
-}
-.logo { font-size: 18px; font-weight: 600; color: var(--fg-strong); }
-nav {
-  background: var(--bg-panel);
-  border-bottom: 1px solid var(--border);
-  padding: 0 24px;
-  display: flex;
-}
-nav a {
-  display: inline-block;
-  padding: 10px 16px;
-  color: var(--fg-muted);
-  border-bottom: 2px solid transparent;
-  font-size: 14px;
-}
-nav a:hover { color: var(--fg); text-decoration: none; }
-nav a.active { color: var(--fg-strong); border-bottom-color: #f78166; }
+header.topbar { display:flex; align-items:center; gap:10px; height:56px; padding:0 16px 0 20px; background:var(--bg-panel); border-bottom:1px solid var(--border); position:relative; z-index:400; }
+.logo { display:flex; align-items:center; gap:8px; font-size:16px; font-weight:600; color:var(--fg-strong); white-space:nowrap; flex-shrink:0; }
+.logo:hover { text-decoration:none; }
+.logo .i { color:#58a6ff; width:20px; height:20px; }
+.logo .ver { font-size:11px; font-weight:400; color:var(--fg-muted); }
+nav.tabs { display:flex; align-self:stretch; margin-left:12px; }
+nav.tabs a { display:flex; align-items:center; gap:7px; padding:0 12px; color:var(--fg-muted); font-size:14px; border-bottom:2px solid transparent; border-top:2px solid transparent; white-space:nowrap; }
+nav.tabs a:hover { color:var(--fg); text-decoration:none; }
+nav.tabs a.active { color:var(--fg-strong); border-bottom-color:#f78166; }
+.header-search-wrap { flex:1; display:flex; justify-content:flex-end; min-width:0; }
+.search-ico { position:absolute; left:11px; top:0; height:34px; display:flex; align-items:center; color:var(--fg-muted); pointer-events:none; }
+.icon-btn { display:inline-flex; align-items:center; justify-content:center; width:36px; height:36px; border-radius:8px; background:transparent; border:1px solid transparent; color:var(--fg-muted); cursor:pointer; font-size:18px; padding:0; flex-shrink:0; }
+.icon-btn:hover, .icon-btn.active { background:var(--surface-hover); color:var(--fg); }
+#search-toggle { display:none; }
+.when-light { display:none; }
+[data-theme=light] .when-light { display:inline-flex; }
+[data-theme=light] .when-dark { display:none; }
+.more-wrap { position:relative; flex-shrink:0; }
+.more-menu { display:none; position:absolute; right:0; top:calc(100% + 6px); min-width:190px; background:var(--bg-panel); border:1px solid var(--border); border-radius:8px; padding:4px; box-shadow:0 8px 24px rgba(0,0,0,0.4); z-index:600; }
+.more-menu.open { display:block; }
+.more-menu a, .more-menu button { display:flex; align-items:center; gap:10px; width:100%; padding:8px 10px; border-radius:6px; color:var(--fg); font-size:14px; background:none; border:0; cursor:pointer; font-family:inherit; text-align:left; }
+.more-menu a:hover, .more-menu button:hover { background:var(--surface-hover); text-decoration:none; }
+.more-menu a.active { color:var(--fg-strong); background:var(--surface-active); }
+.more-menu .i { color:var(--fg-muted); font-size:16px; }
+.more-menu form { margin:0; }
+.more-sep { border:0; border-top:1px solid var(--border); margin:4px 0; }
+.tabbar { display:none; }
 main { padding: 24px; }
 h2 { font-size: 20px; font-weight: 600; margin: 0 0 4px; color: var(--fg-strong); }
 h3 { font-size: 16px; font-weight: 600; margin: 0 0 12px; color: var(--fg-strong); }
@@ -115,8 +121,9 @@ tr:hover td { background: var(--bg-panel); }
 .browse-sidebar-item:hover { background:var(--bg-panel); color:var(--fg); text-decoration:none; }
 .browse-sidebar-item.active { background:var(--surface-active); color:var(--fg-strong); border-left:3px solid #58a6ff; padding-left:13px; }
 .browse-main { flex:1; min-width:0; padding:16px 24px; overflow:hidden; }
-.header-search { position:relative; width:100%; }
-#search-q { width:100%; padding:6px 14px; background:var(--bg); border:1px solid var(--border); border-radius:20px; color:var(--fg); font-size:14px; font-family:inherit; }
+.header-search { position:relative; width:100%; max-width:260px; transition:max-width .2s; }
+.header-search:focus-within { max-width:440px; }
+#search-q { width:100%; height:34px; padding:6px 14px 6px 34px; background:var(--bg); border:1px solid var(--border); border-radius:20px; color:var(--fg); font-size:14px; font-family:inherit; }
 #search-q:focus { outline:none; border-color:#58a6ff; }
 .search-panel { position:absolute; top:calc(100% + 6px); left:0; right:0; background:var(--bg-panel); border:1px solid var(--border); border-radius:8px; z-index:500; max-height:70vh; overflow-y:auto; box-shadow:0 8px 24px rgba(0,0,0,0.5); }
 .search-filters { display:flex; gap:6px; padding:10px 12px; border-bottom:1px solid var(--surface-hover); flex-wrap:wrap; }
@@ -404,10 +411,21 @@ input.pl-speed::-moz-range-thumb { width:11px; height:11px; border-radius:50%; b
 .hm-legend .hm-cell { cursor:default; }
 @media (max-width: 640px) {
   main { padding: 12px; }
-  header { padding: 10px 16px; flex-wrap: wrap; }
-  #play-stats { order: 3; width: 100%; margin-left: 0; justify-content: flex-start; padding-top: 4px; border-top: 1px solid var(--surface-hover); }
-  nav { overflow-x: auto; -webkit-overflow-scrolling: touch; padding: 0 12px; }
-  nav a { white-space: nowrap; padding: 10px 10px; font-size: 13px; }
+  header.topbar { height:auto; min-height:52px; padding:4px 6px 4px 14px; gap:2px; flex-wrap:wrap; }
+  nav.tabs { display:none; }
+  .logo .ver { display:none; }
+  .header-search-wrap { display:none; order:5; flex-basis:100%; padding:2px 8px 10px 0; }
+  header.topbar.search-open .header-search-wrap { display:flex; }
+  .header-search, .header-search:focus-within { max-width:none; }
+  #search-toggle { display:inline-flex; margin-left:auto; }
+  .icon-btn { width:44px; height:44px; }
+  .tabbar { display:flex; position:fixed; left:0; right:0; bottom:0; z-index:450; background:var(--bg-panel); border-top:1px solid var(--border); padding-bottom:env(safe-area-inset-bottom); }
+  .tabbar a { flex:1; display:flex; flex-direction:column; align-items:center; gap:3px; padding:7px 0 6px; font-size:11px; color:var(--fg-muted); }
+  .tabbar a .i { width:22px; height:22px; }
+  .tabbar a.active { color:#58a6ff; }
+  .tabbar a:hover { text-decoration:none; }
+  body { padding-bottom:calc(58px + env(safe-area-inset-bottom)); }
+  #sel-bar { bottom:calc(58px + env(safe-area-inset-bottom)) !important; }
   .page-header { flex-direction: column; align-items: flex-start; gap: 10px; }
   .section-header { flex-wrap: wrap; gap: 8px; }
   .btn { min-height: 44px; padding: 10px 16px; }
@@ -501,18 +519,21 @@ const baseTmpl = `<!DOCTYPE html>
 </head>
 <body>
 {{iconSprite}}
-<header style="display:flex;align-items:center;gap:16px;padding:10px 24px;background:var(--bg-panel);border-bottom:1px solid var(--border)">
-  <span class="logo" style="flex-shrink:0">
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#58a6ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-4px;margin-right:6px"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>File Browser <span style="font-size:0.65em;font-weight:400;opacity:0.45;vertical-align:1px">v{{appVersion}}</span>
-  </span>
-  <span id="play-stats" style="margin-left:auto;color:var(--fg-muted);font-size:12px;white-space:nowrap;flex-shrink:0;display:flex;gap:12px;align-items:center"></span>
-  <button id="theme-toggle" class="btn btn-edit btn-sm" onclick="toggleTheme()" title="Toggle light/dark theme" style="flex-shrink:0">&#9789;</button>
-</header>
-<div id="search-bar" style="padding:10px 24px;background:var(--bg-panel);border-bottom:1px solid var(--border)">
-  <div class="header-search" id="header-search">
-    <input id="search-q" type="text" placeholder="Search files…" autocomplete="off"
-           oninput="onSearchInput()" onfocus="onSearchFocus()">
-    <div id="search-panel" class="search-panel" style="display:none">
+<header class="topbar" id="topbar">
+  <a class="logo" href="/browse">{{icon "folder"}}<span>File Browser</span><span class="ver">v{{appVersion}}</span></a>
+  <nav class="tabs">
+  <a href="/browse" {{if eq .ActiveTab "browse"}}class="active"{{end}}>{{icon "folder"}}<span>Browse</span></a>
+  <a href="/recent" {{if eq .ActiveTab "recent"}}class="active"{{end}}>{{icon "clock"}}<span>Recent</span></a>
+  <a href="/favorites" {{if eq .ActiveTab "favorites"}}class="active"{{end}}>{{icon "star"}}<span>Favorites</span></a>
+  <a href="/playlists" {{if eq .ActiveTab "playlists"}}class="active"{{end}}>{{icon "music"}}<span>Playlists</span></a>
+  <a href="/stats" {{if eq .ActiveTab "stats"}}class="active"{{end}}>{{icon "bar-chart"}}<span>Stats</span></a>
+  </nav>
+  <div id="search-bar" class="header-search-wrap">
+    <div class="header-search" id="header-search">
+      <span class="search-ico">{{icon "search"}}</span>
+      <input id="search-q" type="text" placeholder="Search files…" autocomplete="off"
+             oninput="onSearchInput()" onfocus="onSearchFocus()">
+      <div id="search-panel" class="search-panel" style="display:none">
       <div class="search-filters">
         <button class="sf-chip active" data-track="search-filter-all" onclick="setSearchType(this,'all')">All</button>
         <button class="sf-chip" data-track="search-filter-video" onclick="setSearchType(this,'video')">Video</button>
@@ -521,25 +542,33 @@ const baseTmpl = `<!DOCTYPE html>
       </div>
       <div id="search-results-list"></div>
       <div id="search-status" style="display:none;padding:12px;color:var(--fg-muted);font-size:13px;text-align:center"></div>
+      </div>
     </div>
   </div>
-</div>
-<nav>
-  <a href="/browse"     {{if eq .ActiveTab "browse"}}class="active"{{end}}>Browse</a>
-  <a href="/recent"     {{if eq .ActiveTab "recent"}}class="active"{{end}}>Recent</a>
-
-  <a href="/stats"      {{if eq .ActiveTab "stats"}}class="active"{{end}}>Stats</a>
-  <a href="/favorites"  {{if eq .ActiveTab "favorites"}}class="active"{{end}}>Favorites</a>
-  <a href="/playlists"  {{if eq .ActiveTab "playlists"}}class="active"{{end}}>Playlists</a>
-  {{if .IsAdmin}}<a href="/users" {{if eq .ActiveTab "users"}}class="active"{{end}}>Users</a>{{end}}
-  {{if .IsAdmin}}<a href="/trash" {{if eq .ActiveTab "trash"}}class="active"{{end}}>Trash</a>{{end}}
-  {{if .IsAdmin}}<a href="/duplicates" {{if eq .ActiveTab "duplicates"}}class="active"{{end}}>Duplicates</a>{{end}}
-  {{if .IsAdmin}}<a href="/torrents" {{if eq .ActiveTab "torrents"}}class="active"{{end}}>Torrents</a>{{end}}
-  {{if .IsAdmin}}<a href="/usage" {{if eq .ActiveTab "usage"}}class="active"{{end}}>Usage</a>{{end}}
-  <a href="/settings"   {{if eq .ActiveTab "settings"}}class="active"{{end}}>Settings</a>
-  <form action="/logout" method="post" style="margin:0;display:flex;align-items:center;padding:0 4px;flex-shrink:0;margin-left:auto">
-    <button type="submit" style="background:transparent;border:1px solid var(--border);color:var(--fg-muted);padding:4px 12px;border-radius:6px;font-size:13px;cursor:pointer;line-height:1.4;white-space:nowrap">Logout</button>
-  </form>
+  <button id="search-toggle" class="icon-btn" onclick="toggleMobileSearch()" title="Search" aria-label="Search">{{icon "search"}}</button>
+  <button id="theme-toggle" class="icon-btn" onclick="toggleTheme()" title="Toggle light/dark theme" aria-label="Toggle light/dark theme"><span class="when-dark">{{icon "sun"}}</span><span class="when-light">{{icon "moon"}}</span></button>
+  <div class="more-wrap">
+    <button id="more-btn" class="icon-btn{{if not (or (eq .ActiveTab "browse") (eq .ActiveTab "recent") (eq .ActiveTab "favorites") (eq .ActiveTab "playlists") (eq .ActiveTab "stats"))}} active{{end}}" onclick="toggleMoreMenu(event)" title="More" aria-label="More" aria-haspopup="true">{{icon "more"}}</button>
+    <div id="more-menu" class="more-menu" onclick="event.stopPropagation()">
+      {{if .IsAdmin}}
+      <a href="/users" {{if eq .ActiveTab "users"}}class="active"{{end}}>{{icon "users"}}Users</a>
+      <a href="/trash" {{if eq .ActiveTab "trash"}}class="active"{{end}}>{{icon "trash"}}Trash</a>
+      <a href="/duplicates" {{if eq .ActiveTab "duplicates"}}class="active"{{end}}>{{icon "copy"}}Duplicates</a>
+      <a href="/torrents" {{if eq .ActiveTab "torrents"}}class="active"{{end}}>{{icon "download"}}Torrents</a>
+      <a href="/usage" {{if eq .ActiveTab "usage"}}class="active"{{end}}>{{icon "bar-chart"}}Usage</a>
+      <hr class="more-sep">
+      {{end}}
+      <a href="/settings" {{if eq .ActiveTab "settings"}}class="active"{{end}}>{{icon "settings"}}Settings</a>
+      <form action="/logout" method="post"><button type="submit">{{icon "log-out"}}Logout</button></form>
+    </div>
+  </div>
+</header>
+<nav id="tabbar" class="tabbar">
+  <a href="/browse" {{if eq .ActiveTab "browse"}}class="active"{{end}}>{{icon "folder"}}<span>Browse</span></a>
+  <a href="/recent" {{if eq .ActiveTab "recent"}}class="active"{{end}}>{{icon "clock"}}<span>Recent</span></a>
+  <a href="/favorites" {{if eq .ActiveTab "favorites"}}class="active"{{end}}>{{icon "star"}}<span>Favorites</span></a>
+  <a href="/playlists" {{if eq .ActiveTab "playlists"}}class="active"{{end}}>{{icon "music"}}<span>Playlists</span></a>
+  <a href="/stats" {{if eq .ActiveTab "stats"}}class="active"{{end}}>{{icon "bar-chart"}}<span>Stats</span></a>
 </nav>
 <main>
 {{template "content" .}}
@@ -589,8 +618,27 @@ const baseTmpl = `<!DOCTYPE html>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/hls.js@1.4"></script>
 <script>
-// Sprite icon markup for scripts; same output as the {{icon}} template func.
+// Sprite icon markup for scripts; same output as the Go icon template func.
 function ic(n) { return '<svg class="i" aria-hidden="true"><use href="#i-' + n + '"/></svg>'; }
+function toggleMoreMenu(e) {
+  e.stopPropagation();
+  var m = document.getElementById('more-menu');
+  m.classList.toggle('open');
+}
+document.addEventListener('click', function() {
+  var m = document.getElementById('more-menu');
+  if (m) m.classList.remove('open');
+});
+document.addEventListener('keydown', function(e) {
+  var m = document.getElementById('more-menu');
+  if (e.key === 'Escape' && m && m.classList.contains('open')) m.classList.remove('open');
+});
+// Phone: the search box lives in a row that opens below the top bar.
+function toggleMobileSearch() {
+  var h = document.getElementById('topbar');
+  var open = h.classList.toggle('search-open');
+  if (open) document.getElementById('search-q').focus();
+}
 function toggleTheme() {
   var next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
   document.documentElement.dataset.theme = next;
@@ -655,26 +703,6 @@ function hlsParams() {
   } catch(e) { return ''; }
 }
 var modal = document.getElementById('preview-modal');
-(function() {
-  function fmtHM(sec) {
-    var h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60);
-    return h > 0 ? h + 'h ' + m + 'm' : m + 'm';
-  }
-  function loadPlayStats() {
-    fetch('/play/stats').then(function(r) { return r.json(); }).then(function(d) {
-      var el = document.getElementById('play-stats');
-      if (!el) return;
-      el.innerHTML =
-        '<span title="Played today">&#9654; ' + fmtHM(d.today_sec) + '</span>' +
-        '<span title="Total play time">&#8734; ' + fmtHM(d.total_sec) + '</span>' +
-        '<span style="color:#484f58">|</span>' +
-        '<span title="Music listened today">&#9835; ' + fmtHM(d.audio_today_sec) + '</span>' +
-        '<span title="Total music time">&#8734;&#9835; ' + fmtHM(d.audio_total_sec) + '</span>';
-    }).catch(function(){});
-  }
-  loadPlayStats();
-  setInterval(loadPlayStats, 60000);
-})();
 // Sort order is remembered per folder on the server (folder_sort); folders
 // never set use the default ("opened"). It used to be one global
 // localStorage value carried into every folder via ?sort=.
