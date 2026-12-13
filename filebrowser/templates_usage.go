@@ -59,7 +59,11 @@ const usageJS = `<script>
     if (tag === 'A') {
       var href = el.getAttribute('href') || '';
       if (href.charAt(0) === '#' || href.indexOf('javascript:') === 0) return onclickName(el) || el.id || 'link';
-      try { return 'link:' + new URL(href, location.href).pathname; } catch (e) { return 'link'; }
+      try {
+        var u = new URL(href, location.href);
+        // Other sites' paths can hold release or file names: never record them.
+        return u.origin === location.origin ? 'link:' + u.pathname : 'link:external';
+      } catch (e) { return 'link'; }
     }
     if (tag === 'BUTTON' || tag === 'INPUT' || tag === 'SELECT' || el.getAttribute('role') === 'button') {
       var text = (tag === 'BUTTON' || tag === 'A') ? clean(el.textContent).slice(0, 60) : '';

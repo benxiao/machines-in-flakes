@@ -23,6 +23,7 @@ const html = `<!doctype html><body>
 <p id="t8">plain text</p>
 <div id="t10" onclick="event.stopPropagation(); toggleMenu(this)">x</div>
 <div id="t11" onclick="event.stopPropagation()"><span id="t11c">x</span></div>
+<a id="t12" href="https://tracker.example/torrent/5/Some-Movie-2024/">x</a>
 <select id="t9"><option>a</option></select>
 ${m[1]}
 </body>`;
@@ -38,12 +39,12 @@ await page.goto('http://fb.test/browse');
 const got = await page.evaluate(() => {
   const n = id => window.fbControlName(document.getElementById(id));
   return { t1: n('t1'), t2: n('t2c'), t3: n('t3'), t4: n('t4'), t5: n('t5c'), t6: n('t6'),
-           t7: n('t7'), t8: n('t8'), t9: n('t9'), t10: n('t10'), t11: n('t11c'), track: typeof window.fbTrack };
+           t7: n('t7'), t8: n('t8'), t9: n('t9'), t10: n('t10'), t11: n('t11c'), t12: n('t12'), track: typeof window.fbTrack };
 });
 await browser.close();
 
 const want = { t1: 'link:/browse', t2: 'openPreview()', t3: 'Delete', t4: 'close-preview',
-               t5: 'Rename', t6: 'Play', t7: 'go()', t8: null, t9: 't9', t10: 'toggleMenu()', t11: null, track: 'function' };
+               t5: 'Rename', t6: 'Play', t7: 'go()', t8: null, t9: 't9', t10: 'toggleMenu()', t11: null, t12: 'link:external', track: 'function' };
 let fail = 0;
 for (const k of Object.keys(want)) {
   if (got[k] !== want[k]) { fail++; console.log(`FAIL ${k}: got ${JSON.stringify(got[k])} want ${JSON.stringify(want[k])}`); }

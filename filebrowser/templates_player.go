@@ -10,8 +10,8 @@ const plTransportHTML = `<div class="pl-transport-btns">
           <button class="pl-nav-btn" onclick="plPrev()" title="Previous">&#9664;&#9664;</button>
           <button id="pl-play-btn" onclick="plTogglePlay()" title="Play / Pause">&#9654;</button>
           <button class="pl-nav-btn" onclick="plNext()" title="Next">&#9654;&#9654;</button>
-          <button id="pl-repeat-btn" class="pl-mode-btn" onclick="plCycleRepeat()" title="Repeat">&#128257;</button>
-          <button id="pl-sleep-btn" class="pl-mode-btn" onclick="plCycleSleep()" title="Sleep timer">&#9790;</button>
+          <button id="pl-repeat-btn" data-track="repeat" class="pl-mode-btn" onclick="plCycleRepeat()" title="Repeat">&#128257;</button>
+          <button id="pl-sleep-btn" data-track="sleep-timer" class="pl-mode-btn" onclick="plCycleSleep()" title="Sleep timer">&#9790;</button>
           <button id="pl-bookmark-btn" class="pl-mode-btn" onclick="plAddBookmark()" title="Bookmark this position">&#128278;</button>
         </div>`
 

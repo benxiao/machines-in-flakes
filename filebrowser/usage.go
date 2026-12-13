@@ -58,13 +58,23 @@ func usagePageKey(path string) string {
 // "Delete 4 files" are one control). Names that look like a file path or
 // file name are rejected (see looksLikePath).
 func cleanUsageControl(s string) (string, bool) {
-	// Links are named "link:<path>" by the client (path only, no query, so
-	// no file names); normalise the path like a page key.
+	// Links are named "link:<path>" by the client (path only, no query) or
+	// "link:external" for other sites. Only paths under this app's own
+	// routes are kept: an external or unknown path can carry a release or
+	// file name (e.g. a tracker's /torrent/123/Some-Movie-2024/).
 	if rest, ok := strings.CutPrefix(s, "link:"); ok {
+		if rest == "external" {
+			return s, true
+		}
 		if !strings.HasPrefix(rest, "/") || strings.IndexFunc(rest, unicode.IsControl) >= 0 {
 			return "", false
 		}
-		return truncRunes("link:"+usagePageKey(rest), usageMaxControl), true
+		key := usagePageKey(rest)
+		segs := strings.Split(strings.Trim(key, "/"), "/")
+		if key != "/" && (!usageLinkRoutes[segs[0]] || len(segs) > 3 || fileExtRe.MatchString(key)) {
+			return "", false
+		}
+		return truncRunes("link:"+key, usageMaxControl), true
 	}
 	if looksLikePath(s) {
 		return "", false
@@ -88,6 +98,16 @@ func cleanUsageControl(s string) (string, bool) {
 	out := strings.Join(strings.Fields(b.String()), " ")
 	out = truncRunes(out, usageMaxControl)
 	return out, out != ""
+}
+
+// usageLinkRoutes are the first path segments of this app's GET routes
+// (see routes.go); links elsewhere are not recorded by path.
+var usageLinkRoutes = map[string]bool{
+	"browse": true, "recent": true, "file": true, "stats": true, "folder": true,
+	"favorites": true, "playlists": true, "users": true, "trash": true,
+	"duplicates": true, "torrents": true, "settings": true, "usage": true,
+	"search": true, "play": true, "video": true, "thumbnail": true, "hls": true,
+	"transcode": true, "api": true, "login": true,
 }
 
 var fileExtRe = regexp.MustCompile(`\.[A-Za-z0-9]{2,5}$`)

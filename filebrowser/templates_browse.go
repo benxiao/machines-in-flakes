@@ -62,7 +62,7 @@ const browseTmpl = `{{define "content"}}
     {{range .Entries}}
     {{with .Dir}}
     <tr class="dir-row" data-dir="{{.AbsPath}}" onclick="browseDir(this)">
-      <td onclick="event.stopPropagation()"><input type="checkbox" class="row-check" value="{{.AbsPath}}" data-type="dir" onchange="updateSelBar()" onclick="event.stopPropagation()" style="cursor:pointer"></td>
+      <td onclick="event.stopPropagation()"><input type="checkbox" class="row-check" data-track="row-select" value="{{.AbsPath}}" data-type="dir" onchange="updateSelBar()" onclick="event.stopPropagation()" style="cursor:pointer"></td>
       <td>
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#58a6ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:6px"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>{{.Name}}
       </td>
@@ -75,7 +75,7 @@ const browseTmpl = `{{define "content"}}
     {{with .File}}
     {{if eq .FileType "archive"}}
     <tr class="dir-row" data-dir="{{.AbsPath}}" onclick="browseDir(this)">
-      <td onclick="event.stopPropagation()"><input type="checkbox" class="row-check" value="{{.AbsPath}}" data-type="other" data-ext="{{.Extension}}" onchange="updateSelBar()" onclick="event.stopPropagation()" style="cursor:pointer"></td>
+      <td onclick="event.stopPropagation()"><input type="checkbox" class="row-check" data-track="row-select" value="{{.AbsPath}}" data-type="other" data-ext="{{.Extension}}" onchange="updateSelBar()" onclick="event.stopPropagation()" style="cursor:pointer"></td>
       <td>
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#db6d28" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:6px"><path d="M21 8v13H3V8"/><path d="M1 3h22v5H1z"/><line x1="10" y1="12" x2="14" y2="12"/></svg>{{.Filename}}
       </td>
@@ -86,7 +86,7 @@ const browseTmpl = `{{define "content"}}
     </tr>
     {{else if eq .FileType "other"}}
     <tr data-path="{{.AbsPath}}" data-name="{{.Filename}}" data-type="other">
-      <td><input type="checkbox" class="row-check" value="{{.AbsPath}}" data-type="other" data-ext="{{.Extension}}" onchange="updateSelBar()" onclick="event.stopPropagation()" style="cursor:pointer"></td>
+      <td><input type="checkbox" class="row-check" data-track="row-select" value="{{.AbsPath}}" data-type="other" data-ext="{{.Extension}}" onchange="updateSelBar()" onclick="event.stopPropagation()" style="cursor:pointer"></td>
       <td><a href="{{fileURL .AbsPath}}" data-path="{{.AbsPath}}" onclick="event.stopPropagation(); recordOpen(this.dataset.path)">{{.Filename}}</a></td>
       <td><span class="badge badge-{{.FileType}}">{{upper .FileType}}</span></td>
       <td class="muted">{{.Size}}</td>
@@ -95,7 +95,7 @@ const browseTmpl = `{{define "content"}}
     </tr>
     {{else}}
     <tr class="file-row" data-path="{{.AbsPath}}" data-name="{{.Filename}}" data-type="{{.FileType}}" onclick="openPreview(this, true)">
-      <td><input type="checkbox" class="row-check" value="{{.AbsPath}}" data-type="{{.FileType}}" data-ext="{{.Extension}}" onchange="updateSelBar()" onclick="event.stopPropagation()" style="cursor:pointer"></td>
+      <td><input type="checkbox" class="row-check" data-track="row-select" value="{{.AbsPath}}" data-type="{{.FileType}}" data-ext="{{.Extension}}" onchange="updateSelBar()" onclick="event.stopPropagation()" style="cursor:pointer"></td>
       <td>{{if eq .FileType "audio"}}<span class="fav-star" title="In favorites"{{if not .Favorite}} hidden{{end}}>&#9733;</span>{{end}}{{.Filename}}</td>
       <td><span class="badge badge-{{.FileType}}">{{upper .FileType}}</span></td>
       <td class="muted">{{.Size}}</td>
@@ -113,7 +113,7 @@ const browseTmpl = `{{define "content"}}
     {{range .Entries}}
     {{with .Dir}}
     <div class="grid-card" data-dir="{{.AbsPath}}" onclick="gridDirClick(event,this)">
-      <input class="grid-chk row-check" type="checkbox" value="{{.AbsPath}}" data-type="dir" onchange="gridCheck(event,this)" onclick="event.stopPropagation()" style="cursor:pointer;width:14px;height:14px">
+      <input class="grid-chk row-check" type="checkbox" data-track="row-select" value="{{.AbsPath}}" data-type="dir" onchange="gridCheck(event,this)" onclick="event.stopPropagation()" style="cursor:pointer;width:14px;height:14px">
       {{if .AlbumArt}}
       <div class="grid-thumb" style="position:relative">
         <img src="{{thumbURL .AlbumArt}}" loading="lazy" alt="" style="width:100%;height:100%;object-fit:cover;display:block"
@@ -134,7 +134,7 @@ const browseTmpl = `{{define "content"}}
     {{with .File}}
     {{if eq .FileType "photo"}}
     <div class="grid-card" data-path="{{.AbsPath}}" data-name="{{.Filename}}" data-type="photo" onclick="gridClick(event,this)">
-      <input class="grid-chk row-check" type="checkbox" value="{{.AbsPath}}" data-type="photo" data-ext="{{.Extension}}" onchange="gridCheck(event,this)" onclick="event.stopPropagation()" style="cursor:pointer;width:14px;height:14px">
+      <input class="grid-chk row-check" type="checkbox" data-track="row-select" value="{{.AbsPath}}" data-type="photo" data-ext="{{.Extension}}" onchange="gridCheck(event,this)" onclick="event.stopPropagation()" style="cursor:pointer;width:14px;height:14px">
       <div class="grid-thumb">
         <img src="{{thumbURL .AbsPath}}" loading="lazy" alt="{{.Filename}}" style="width:100%;height:100%;object-fit:cover;display:block"
              onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
@@ -147,7 +147,7 @@ const browseTmpl = `{{define "content"}}
     {{else if eq .FileType "video"}}
     <div class="grid-card" data-path="{{.AbsPath}}" data-name="{{.Filename}}" data-type="video" onclick="gridClick(event,this)">
       {{if gt .WatchCount 0}}<span class="grid-plays">{{.WatchCount}}×</span>{{end}}
-      <input class="grid-chk row-check" type="checkbox" value="{{.AbsPath}}" data-type="video" data-ext="{{.Extension}}" onchange="gridCheck(event,this)" onclick="event.stopPropagation()" style="cursor:pointer;width:14px;height:14px">
+      <input class="grid-chk row-check" type="checkbox" data-track="row-select" value="{{.AbsPath}}" data-type="video" data-ext="{{.Extension}}" onchange="gridCheck(event,this)" onclick="event.stopPropagation()" style="cursor:pointer;width:14px;height:14px">
       <div class="grid-thumb">
         <img src="{{thumbURL .AbsPath}}" loading="lazy" alt="" style="width:100%;height:100%;object-fit:cover;display:block"
              onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
@@ -160,7 +160,7 @@ const browseTmpl = `{{define "content"}}
     {{else if eq .FileType "audio"}}
     <div class="grid-card" data-path="{{.AbsPath}}" data-name="{{.Filename}}" data-type="audio" onclick="gridClick(event,this)">
       {{if gt .WatchCount 0}}<span class="grid-plays">{{.WatchCount}}×</span>{{end}}
-      <input class="grid-chk row-check" type="checkbox" value="{{.AbsPath}}" data-type="audio" data-ext="{{.Extension}}" onchange="gridCheck(event,this)" onclick="event.stopPropagation()" style="cursor:pointer;width:14px;height:14px">
+      <input class="grid-chk row-check" type="checkbox" data-track="row-select" value="{{.AbsPath}}" data-type="audio" data-ext="{{.Extension}}" onchange="gridCheck(event,this)" onclick="event.stopPropagation()" style="cursor:pointer;width:14px;height:14px">
       {{if $.DirAlbumArt}}
       <div class="grid-thumb">
         <img src="{{thumbURL $.DirAlbumArt}}" loading="lazy" alt="" style="width:100%;height:100%;object-fit:cover;display:block"
@@ -176,19 +176,19 @@ const browseTmpl = `{{define "content"}}
     </div>
     {{else if eq .FileType "pdf"}}
     <div class="grid-card" data-path="{{.AbsPath}}" data-name="{{.Filename}}" data-type="pdf" onclick="gridClick(event,this)">
-      <input class="grid-chk row-check" type="checkbox" value="{{.AbsPath}}" data-type="pdf" data-ext="{{.Extension}}" onchange="gridCheck(event,this)" onclick="event.stopPropagation()" style="cursor:pointer;width:14px;height:14px">
+      <input class="grid-chk row-check" type="checkbox" data-track="row-select" value="{{.AbsPath}}" data-type="pdf" data-ext="{{.Extension}}" onchange="gridCheck(event,this)" onclick="event.stopPropagation()" style="cursor:pointer;width:14px;height:14px">
       <div class="grid-icon"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="#f85149" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg></div>
       <div class="grid-name">{{.Filename}}</div>
     </div>
     {{else if eq .FileType "text"}}
     <div class="grid-card" data-path="{{.AbsPath}}" data-name="{{.Filename}}" data-type="text" onclick="gridClick(event,this)">
-      <input class="grid-chk row-check" type="checkbox" value="{{.AbsPath}}" data-type="text" data-ext="{{.Extension}}" onchange="gridCheck(event,this)" onclick="event.stopPropagation()" style="cursor:pointer;width:14px;height:14px">
+      <input class="grid-chk row-check" type="checkbox" data-track="row-select" value="{{.AbsPath}}" data-type="text" data-ext="{{.Extension}}" onchange="gridCheck(event,this)" onclick="event.stopPropagation()" style="cursor:pointer;width:14px;height:14px">
       <div class="grid-icon"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="#d29922" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><line x1="10" y1="9" x2="8" y2="9"/></svg></div>
       <div class="grid-name">{{.Filename}}</div>
     </div>
     {{else if eq .FileType "archive"}}
     <div class="grid-card" data-dir="{{.AbsPath}}" onclick="gridDirClick(event,this)">
-      <input class="grid-chk row-check" type="checkbox" value="{{.AbsPath}}" data-type="other" data-ext="{{.Extension}}" onchange="gridCheck(event,this)" onclick="event.stopPropagation()" style="cursor:pointer;width:14px;height:14px">
+      <input class="grid-chk row-check" type="checkbox" data-track="row-select" value="{{.AbsPath}}" data-type="other" data-ext="{{.Extension}}" onchange="gridCheck(event,this)" onclick="event.stopPropagation()" style="cursor:pointer;width:14px;height:14px">
       {{if .AlbumArt}}
       <div class="grid-thumb" style="position:relative">
         <img src="{{thumbURL .AlbumArt}}" loading="lazy" alt="" style="width:100%;height:100%;object-fit:cover;display:block"
@@ -207,7 +207,7 @@ const browseTmpl = `{{define "content"}}
     </div>
     {{else}}
     <div class="grid-card" data-path="{{.AbsPath}}" data-name="{{.Filename}}" data-type="other" onclick="gridClick(event,this)">
-      <input class="grid-chk row-check" type="checkbox" value="{{.AbsPath}}" data-type="other" data-ext="{{.Extension}}" onchange="gridCheck(event,this)" onclick="event.stopPropagation()" style="cursor:pointer;width:14px;height:14px">
+      <input class="grid-chk row-check" type="checkbox" data-track="row-select" value="{{.AbsPath}}" data-type="other" data-ext="{{.Extension}}" onchange="gridCheck(event,this)" onclick="event.stopPropagation()" style="cursor:pointer;width:14px;height:14px">
       <a href="{{fileURL .AbsPath}}" data-path="{{.AbsPath}}" onclick="event.stopPropagation(); recordOpen(this.dataset.path)" style="display:contents">
         <div class="grid-icon"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="var(--fg-muted)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></div>
         <div class="grid-name">{{.Filename}}</div>

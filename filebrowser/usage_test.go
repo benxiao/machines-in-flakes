@@ -36,12 +36,14 @@ func TestCleanUsageControl(t *testing.T) {
 		}
 	}
 	// Link names keep their path, normalised like a page key.
-	for in, want := range map[string]string{"link:/browse": "link:/browse", "link:/playlists/7": "link:/playlists/:id"} {
+	for in, want := range map[string]string{"link:/browse": "link:/browse", "link:/playlists/7": "link:/playlists/:id",
+		"link:/folder/play": "link:/folder/play", "link:/": "link:/", "link:external": "link:external"} {
 		if got, good := cleanUsageControl(in); !good || got != want {
 			t.Errorf("%q: got %q,%v want %q", in, got, good, want)
 		}
 	}
-	for _, bad := range []string{"", "   ", "/home/rxiao/x.mp4", "a\x1b[31m/b/c.mp4", "link:", "music/song.mp3", "a/b/c", "~/x", "Clip.mkv"} {
+	for _, bad := range []string{"", "   ", "/home/rxiao/x.mp4", "a\x1b[31m/b/c.mp4", "link:", "music/song.mp3", "a/b/c", "~/x", "Clip.mkv",
+		"link:/torrent/5678/Some-Movie-2024-1080p/", "link:/Some-Movie-2024-1080p", "link:/browse/x.mkv"} {
 		if _, good := cleanUsageControl(bad); good {
 			t.Errorf("%q should be rejected", bad)
 		}
@@ -108,5 +110,31 @@ func TestGroupUsageRows(t *testing.T) {
 	}
 	if g[1].Total30 != 5 || len(g[1].Rows) != 2 || g[1].Rows[0].Control != "Play" || g[1].Rows[1].Control != "Rename" {
 		t.Errorf("browse group: %+v", g[1])
+	}
+}
+
+// Controls whose label changes with state, and the many identical row
+// checkboxes, need a fixed data-track name, or /usage splits one control
+// into several rows (or lumps them all into "input").
+func TestUsageStableNames(t *testing.T) {
+	for _, c := range []struct{ src, marker, want string }{
+		{browseTmpl, `class="row-check"`, `data-track="row-select"`},
+		{browseTmpl, `class="grid-chk row-check"`, `data-track="row-select"`},
+		{plTransportHTML, `id="pl-repeat-btn"`, `data-track="repeat"`},
+		{plTransportHTML, `id="pl-sleep-btn"`, `data-track="sleep-timer"`},
+		{torrentsTmpl, `data-send=`, `data-track="torrent-send"`},
+	} {
+		lines := 0
+		for _, line := range strings.Split(c.src, "\n") {
+			if strings.Contains(line, c.marker) {
+				lines++
+				if !strings.Contains(line, c.want) {
+					t.Errorf("%s without %s: %s", c.marker, c.want, strings.TrimSpace(line))
+				}
+			}
+		}
+		if lines == 0 {
+			t.Errorf("marker %s not found", c.marker)
+		}
 	}
 }
