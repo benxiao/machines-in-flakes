@@ -29,6 +29,8 @@ var pages map[string]*template.Template
 
 func initTemplates() {
 	funcMap := template.FuncMap{
+		"icon":       iconHTML,
+		"iconSprite": func() template.HTML { return template.HTML(iconSprite) },
 		"appVersion": func() string { return appVersion },
 		"upper": strings.ToUpper,
 		"browseURL": func(path string) template.URL {

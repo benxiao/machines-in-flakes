@@ -379,6 +379,7 @@ input.pl-speed::-moz-range-thumb { width:11px; height:11px; border-radius:50%; b
 .stat-card-label { font-size:11px; text-transform:uppercase; letter-spacing:0.5px; color:var(--fg-muted); margin-bottom:6px; white-space:nowrap; }
 .stat-card-video { color:#58a6ff; font-size:14px; font-variant-numeric:tabular-nums; white-space:nowrap; }
 .stat-card-audio { color:#bc60ff; font-size:14px; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.i { width:1em; height:1em; vertical-align:-0.125em; flex-shrink:0; }
 .stats-panel { background:var(--bg-panel); border:1px solid var(--border); border-radius:8px; padding:16px; margin-bottom:20px; }
 /* GitHub-style activity heatmap: week columns, Monday-start day rows */
 .hm-scroll { overflow-x:auto; -webkit-overflow-scrolling:touch; padding-bottom:4px; }
@@ -499,6 +500,7 @@ const baseTmpl = `<!DOCTYPE html>
 <style>` + css + `</style>
 </head>
 <body>
+{{iconSprite}}
 <header style="display:flex;align-items:center;gap:16px;padding:10px 24px;background:var(--bg-panel);border-bottom:1px solid var(--border)">
   <span class="logo" style="flex-shrink:0">
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#58a6ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-4px;margin-right:6px"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>File Browser <span style="font-size:0.65em;font-weight:400;opacity:0.45;vertical-align:1px">v{{appVersion}}</span>
@@ -587,6 +589,8 @@ const baseTmpl = `<!DOCTYPE html>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/hls.js@1.4"></script>
 <script>
+// Sprite icon markup for scripts; same output as the {{icon}} template func.
+function ic(n) { return '<svg class="i" aria-hidden="true"><use href="#i-' + n + '"/></svg>'; }
 function toggleTheme() {
   var next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
   document.documentElement.dataset.theme = next;
