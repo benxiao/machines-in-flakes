@@ -108,7 +108,7 @@ Notes:
 - The router's `reasoning` transformer turns seppia's `reasoning_content` into thinking blocks (without it, ccr drops the thinking and `qwen4-code` shows none). qwen4 thinks briefly by design: the template's default effort is already `high` (`xhigh`/`low`/`off` via `chat_template_kwargs.reasoning_effort`)
 - Token usage needs two more router transformers: `streamoptions` (seppia reports usage in a stream only when asked) and `usagefold` (`qwen4/ccr-usagefold.js`, local). ccr 2.0.0 never reads the usage chunk that comes after `finish_reason`, and `reasoning` drops the `finish_reason` chunk (empty delta). Without them the context meter stays at 0% and tool calls end as `end_turn`
 - Runtime env: `QWEN4_CTX`, `QWEN4_DIR`, `QWEN4_HOST`
-- `.#qwen4-code` — `makeLocalCode` against the router on 8095, reading the context size from seppia's `/v1/models` (`max_model_len`)
+- `.#qwen4-code` — `makeLocalCode` against the router on 8095, reading the context size from seppia's `/v1/models` (`max_model_len`). It sets `ssh = true` (`LOCAL_SANDBOX_SSH=1`): `~/.ssh/id_rsa`, `config` and `known_hosts` are mounted read-only so it can `git push` and `ssh athena`. That is the main key (full GitHub-account access), and a session on athena is not sandboxed. A wrapper runs `ssh -F ~/.ssh/config`, because in the sandbox's user namespace root-owned files look like they belong to nobody, and ssh then refuses `/etc/ssh/ssh_config.d`
 
 ### Machines
 

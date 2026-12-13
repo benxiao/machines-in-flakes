@@ -311,9 +311,19 @@
       # `docker run -v /:/host`), /run/user/$UID (the session D-Bus could start
       # programs outside the sandbox; also the ssh/gpg agents) and credentials.
       # bwrap sets no_new_privs, so sudo cannot elevate even with a NOPASSWD rule.
+      # LOCAL_SANDBOX_SSH=1 opts in to SSH (git push to GitHub, ssh athena): the
+      # key ~/.ssh/id_rsa, config and known_hosts are mounted read-only. That key
+      # is the main one, with full GitHub-account access, and a session on
+      # another host is outside the sandbox.
       local-sandbox =
         let
           pkgs = nixpkgs-unstable.legacyPackages.x86_64-linux;
+          # In the sandbox's user namespace root-owned files appear owned by
+          # nobody, and ssh refuses the system ssh_config.d files; read only
+          # the user's config.
+          sandboxSsh = pkgs.writeShellScriptBin "ssh" ''
+            exec ${pkgs.openssh}/bin/ssh -F "$HOME/.ssh/config" "$@"
+          '';
         in
         pkgs.writeShellApplication {
           name = "local-sandbox";
@@ -346,6 +356,12 @@
                      .local/share/ai-memory .config/gh .config/gcloud .aws .kube; do
               [ -d "$HOME/$p" ] && args+=(--tmpfs "$HOME/$p")
             done
+            if [ "''${LOCAL_SANDBOX_SSH:-}" = 1 ]; then
+              for p in id_rsa id_rsa.pub config known_hosts; do
+                [ -f "$HOME/.ssh/$p" ] && args+=(--ro-bind "$HOME/.ssh/$p" "$HOME/.ssh/$p")
+              done
+              export PATH="${sandboxSsh}/bin:$PATH" GIT_SSH_COMMAND="${sandboxSsh}/bin/ssh"
+            fi
             for p in .claude.json .netrc .git-credentials; do
               [ -f "$HOME/$p" ] && args+=(--ro-bind /dev/null "$HOME/$p")
             done
@@ -367,7 +383,8 @@
       # files without asking. A later `--permission-mode manual` overrides it.
       # The context size is read from the model server (`ctxPort`, default
       # `port`) at `ctxUrl`, field `ctxJq`.
-      makeLocalCode = { name, port, ctxPort ? port, ctxUrl ? "/props", ctxJq ? ".default_generation_settings.n_ctx" }:
+      # `ssh = true` gives the sandbox the SSH key (see local-sandbox).
+      makeLocalCode = { name, port, ctxPort ? port, ctxUrl ? "/props", ctxJq ? ".default_generation_settings.n_ctx", ssh ? false }:
         let
           pkgs = nixpkgs-unstable.legacyPackages.x86_64-linux;
         in
@@ -410,6 +427,7 @@
             # pushes the main conversation out of it and the whole history
             # has to be processed again.
             # Sandboxed (see local-sandbox): it writes only to this directory.
+            ${if ssh then "export LOCAL_SANDBOX_SSH=1" else "unset LOCAL_SANDBOX_SSH"}
             exec local-sandbox claude --permission-mode bypassPermissions \
               --disallowedTools "Agent,Workflow,SendMessage,ListAgents" "$@"
           '';
@@ -424,6 +442,7 @@
         ctxPort = 8003;
         ctxUrl = "/v1/models";
         ctxJq = ".data[0].max_model_len";
+        ssh = true;
       };
 
       # LocModel (NEXORA SOFTWARE): closed-source Tauri desktop app that installs
