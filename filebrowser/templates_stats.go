@@ -7,23 +7,23 @@ const statsTmpl = `{{define "content"}}
 <div class="stat-cards">
   <div class="stat-card">
     <div class="stat-card-label">Today</div>
-    <div class="stat-card-video">&#9654; {{fmtDur .Totals.TodayVideo}}</div>
-    <div class="stat-card-audio">&#9834; {{fmtDur .Totals.TodayAudio}}</div>
+    <div class="stat-card-video">{{icon "film"}} {{fmtDur .Totals.TodayVideo}}</div>
+    <div class="stat-card-audio">{{icon "music"}} {{fmtDur .Totals.TodayAudio}}</div>
   </div>
   <div class="stat-card">
     <div class="stat-card-label">Last 7 days</div>
-    <div class="stat-card-video">&#9654; {{fmtDur .Totals.WeekVideo}}</div>
-    <div class="stat-card-audio">&#9834; {{fmtDur .Totals.WeekAudio}}</div>
+    <div class="stat-card-video">{{icon "film"}} {{fmtDur .Totals.WeekVideo}}</div>
+    <div class="stat-card-audio">{{icon "music"}} {{fmtDur .Totals.WeekAudio}}</div>
   </div>
   <div class="stat-card">
     <div class="stat-card-label">Last 30 days</div>
-    <div class="stat-card-video">&#9654; {{fmtDur .Totals.MonthVideo}}</div>
-    <div class="stat-card-audio">&#9834; {{fmtDur .Totals.MonthAudio}}</div>
+    <div class="stat-card-video">{{icon "film"}} {{fmtDur .Totals.MonthVideo}}</div>
+    <div class="stat-card-audio">{{icon "music"}} {{fmtDur .Totals.MonthAudio}}</div>
   </div>
   <div class="stat-card">
     <div class="stat-card-label">All time</div>
-    <div class="stat-card-video">&#9654; {{fmtDur .Totals.AllVideo}}</div>
-    <div class="stat-card-audio">&#9834; {{fmtDur .Totals.AllAudio}}</div>
+    <div class="stat-card-video">{{icon "film"}} {{fmtDur .Totals.AllVideo}}</div>
+    <div class="stat-card-audio">{{icon "music"}} {{fmtDur .Totals.AllAudio}}</div>
   </div>
 </div>
 

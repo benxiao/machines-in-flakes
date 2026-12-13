@@ -21,10 +21,12 @@ input:focus { outline: none; border-color: #58a6ff; }
 .btn-primary { display: block; width: 100%; padding: 8px; background: #238636; border: 1px solid #2ea043; color: #fff; border-radius: 6px; font-size: 14px; font-weight: 500; cursor: pointer; margin-top: 20px; }
 .btn-primary:hover { background: #2ea043; }
 .error-box { color: #f85149; font-size: 13px; margin-bottom: 16px; padding: 10px 14px; background: rgba(248,81,73,0.1); border-radius: 6px; border: 1px solid rgba(248,81,73,0.3); }
+.i { width:1em; height:1em; vertical-align:-0.125em; }
 </style>
 </head>
 <body>
-<button onclick="toggleTheme()" title="Toggle light/dark theme" style="position:fixed;top:16px;right:16px;background:transparent;border:1px solid var(--border);color:var(--fg-muted);width:32px;height:32px;border-radius:6px;cursor:pointer;font-size:16px">&#9789;</button>
+{{iconSprite}}
+<button onclick="toggleTheme()" title="Toggle light/dark theme" style="position:fixed;top:16px;right:16px;background:transparent;border:1px solid var(--border);color:var(--fg-muted);width:32px;height:32px;border-radius:6px;cursor:pointer;font-size:16px">{{icon "sun"}}</button>
 <script>
 function toggleTheme() {
   var next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';

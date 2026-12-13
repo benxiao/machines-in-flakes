@@ -12,7 +12,7 @@ package main
 // localStorage (only the headset ever uses it).
 //
 // In-headset controls: trigger = play/pause, right stick left/right = seek
-// ±10s, A/X = recentre in front of you, grip = swap eyes, B/Y (or the Meta
+// back/forward 10s, A/X = recentre in front of you, grip = swap eyes, B/Y (or the Meta
 // button) = exit. Flat-screen calibration (remembered in localStorage
 // fb_vr_flat): right stick up/down = distance (= perceived scale, angular
 // size kept), left stick up/down = screen size (angle), left stick
@@ -263,7 +263,8 @@ function vrRun(THREE, session, video) {
     if (!show) return;
     var d = video.duration, c = video.currentTime;
     var label = VR_LAYOUTS.filter(function(l) { return l[0] === layout; })[0];
-    var txt = (video.paused ? '❚❚  ' : '▶  ') + fmt(c) + ' / ' + fmt(d) + '    ' + (label ? label[1] : '') + (swap ? ' (eyes swapped)' : '');
+    var txt = (video.paused ? '❚❚  ' : '▶  ') + fmt(c) // fillText-status: canvas text in the headset, no sprite icons there
+     + ' / ' + fmt(d) + '    ' + (label ? label[1] : '') + (swap ? ' (eyes swapped)' : '');
     var msg = performance.now() < hudUntil ? hudMsg : '';
     var pct = isFinite(d) && d > 0 ? c / d : 0;
     var key = txt + '|' + msg + '|' + Math.round(pct * 500);

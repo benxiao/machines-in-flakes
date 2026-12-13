@@ -6,9 +6,9 @@ const browseTmpl = `{{define "content"}}
 <script>window.PLAYLISTS = {{.PlaylistsJSON}};</script>
 <div class="browse-layout">
   <div class="browse-sidebar" id="browse-sidebar">
-    <button class="sidebar-toggle" id="sidebar-toggle" data-track="sidebar-toggle" onclick="toggleSidebar()" title="Collapse sidebar">&#8249;</button>
+    <button class="sidebar-toggle" id="sidebar-toggle" data-track="sidebar-toggle" onclick="toggleSidebar()" title="Collapse sidebar">{{icon "chevron-left"}}</button>
     <button class="sidebar-path-picker" id="sidebar-path-picker" onclick="togglePathMenu(event)" title="Choose a root folder">
-      <span>{{if .CurrentRoot}}{{base .CurrentRoot}}{{else}}Choose folder{{end}}</span> &#9662;
+      <span>{{if .CurrentRoot}}{{base .CurrentRoot}}{{else}}Choose folder{{end}}</span> {{icon "chevron-down"}}
     </button>
     <div class="sidebar-paths" id="sidebar-paths" onclick="event.stopPropagation()">
       {{range .Paths}}
@@ -100,7 +100,7 @@ const browseTmpl = `{{define "content"}}
     {{else}}
     <tr class="file-row" data-path="{{.AbsPath}}" data-name="{{.Filename}}" data-type="{{.FileType}}" onclick="openPreview(this, true)">
       <td><input type="checkbox" class="row-check" data-track="row-select" value="{{.AbsPath}}" data-type="{{.FileType}}" data-ext="{{.Extension}}" onchange="updateSelBar()" onclick="event.stopPropagation()" style="cursor:pointer"></td>
-      <td>{{if eq .FileType "audio"}}<span class="fav-star" title="In favorites"{{if not .Favorite}} hidden{{end}}>&#9733;</span>{{end}}{{.Filename}}</td>
+      <td>{{if eq .FileType "audio"}}<span class="fav-star" title="In favorites"{{if not .Favorite}} hidden{{end}}>{{icon "star"}}</span>{{end}}{{.Filename}}</td>
       <td><span class="badge badge-{{.FileType}}">{{upper .FileType}}</span></td>
       <td class="muted">{{.Size}}</td>
       <td class="muted">{{if eq $.SortBy "opened"}}{{.LastOpenedAt}}{{else}}{{.ModifiedAt}}{{end}}</td>
@@ -176,7 +176,7 @@ const browseTmpl = `{{define "content"}}
       {{else}}
       <div class="grid-icon"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="#bc60ff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></div>
       {{end}}
-      <div class="grid-name"><span class="fav-star" title="In favorites"{{if not .Favorite}} hidden{{end}}>&#9733;</span>{{.Filename}}</div>
+      <div class="grid-name"><span class="fav-star" title="In favorites"{{if not .Favorite}} hidden{{end}}>{{icon "star"}}</span>{{.Filename}}</div>
     </div>
     {{else if eq .FileType "pdf"}}
     <div class="grid-card" data-path="{{.AbsPath}}" data-name="{{.Filename}}" data-type="pdf" onclick="gridClick(event,this)">
@@ -233,14 +233,14 @@ const browseTmpl = `{{define "content"}}
     {{range .Playlists}}<option value="{{.ID}}">{{.Name}}</option>{{end}}
   </select>
   <button id="sel-pl-btn" class="btn btn-primary btn-sm" style="display:none" onclick="addSelectedToPlaylist()">Add to Playlist</button>
-  <button id="sel-fav-btn" class="btn btn-edit btn-sm" style="display:none" onclick="favoriteSelected()">&#9734; Favorite</button>
+  <button id="sel-fav-btn" class="btn btn-edit btn-sm" style="display:none" onclick="favoriteSelected()">{{icon "star"}} Favorite</button>
   <button id="sel-ext-btn" class="btn btn-edit btn-sm" style="display:none" onclick="selectSameExt()"></button>
   <button class="btn btn-edit btn-sm" onclick="downloadSelected()">⬇ Download</button>
   {{if and .IsAdmin (not .InArchive)}}
   <button id="sel-rename" class="btn btn-edit btn-sm" style="display:none" onclick="renameSelected()">&#x270E; Rename</button>
-  <button class="btn btn-edit btn-sm" onclick="moveSelected()">&#128193; Move</button>
-  <button class="btn btn-danger btn-sm" onclick="deleteSelected()">&#128465; Delete</button>
-  <button id="sel-hashdel-btn" class="btn btn-danger btn-sm" style="display:none" onclick="deleteAllCopies()">&#128465; Delete All Copies</button>
+  <button class="btn btn-edit btn-sm" onclick="moveSelected()">{{icon "move"}} Move</button>
+  <button class="btn btn-danger btn-sm" onclick="deleteSelected()">{{icon "trash"}} Delete</button>
+  <button id="sel-hashdel-btn" class="btn btn-danger btn-sm" style="display:none" onclick="deleteAllCopies()">{{icon "trash"}} Delete All Copies</button>
   {{end}}
   <button class="btn btn-edit btn-sm" onclick="clearSelection()">&#x2715; Clear</button>
   <span id="sel-ok" style="display:none;color:#3fb950;font-size:13px"></span>
@@ -412,7 +412,7 @@ function buildExtMenu() {
     d.className = 'ext-menu-item';
     var mark = document.createElement('span');
     mark.className = 'mark';
-    mark.textContent = '✓';
+    mark.innerHTML = ic('check');
     if (!checked) mark.style.visibility = 'hidden';
     d.appendChild(mark);
     var l = document.createElement('span');
@@ -491,7 +491,7 @@ function copyPDFMarkdown() {
   var path = document.getElementById('modal-pdf').dataset.mdPath;
   if (!path) return;
   var btn = document.getElementById('modal-pdf-md-btn');
-  btn.textContent = '⏳ Converting…';
+  btn.textContent = 'Converting…';
   btn.disabled = true;
   fetch('/api/pdf/markdown?path=' + encodeURIComponent(path))
     .then(function(r) {
@@ -513,11 +513,11 @@ function copyPDFMarkdown() {
       if (!ok) throw new Error('Clipboard unavailable');
     })
     .then(function() {
-      btn.textContent = '✓ Copied!';
-      setTimeout(function() { btn.textContent = '📋 Copy as Markdown'; btn.disabled = false; }, 2000);
+      btn.innerHTML = ic('check') + ' Copied!';
+      setTimeout(function() { btn.innerHTML = ic('copy') + ' Copy as Markdown'; btn.disabled = false; }, 2000);
     })
     .catch(function(e) {
-      btn.textContent = '📋 Copy as Markdown';
+      btn.innerHTML = ic('copy') + ' Copy as Markdown';
       btn.disabled = false;
       alert('Failed: ' + e.message);
     });
@@ -782,7 +782,7 @@ function toggleSidebar() {
   if (!sb) return;
   sb.classList.toggle('collapsed');
   var col = sb.classList.contains('collapsed');
-  btn.innerHTML = col ? '&#8250;' : '&#8249;';
+  btn.innerHTML = ic(col ? 'chevron-right' : 'chevron-left');
   btn.title = col ? 'Expand sidebar' : 'Collapse sidebar';
   try { localStorage.setItem('fb_sidebar', col ? '1' : ''); } catch(e) {}
 }
@@ -791,7 +791,7 @@ function toggleSidebar() {
     if (localStorage.getItem('fb_sidebar') === '1') {
       var sb = document.getElementById('browse-sidebar');
       var btn = document.getElementById('sidebar-toggle');
-      if (sb) { sb.classList.add('collapsed'); if (btn) { btn.innerHTML = '&#8250;'; btn.title = 'Expand sidebar'; } }
+      if (sb) { sb.classList.add('collapsed'); if (btn) { btn.innerHTML = ic('chevron-right'); btn.title = 'Expand sidebar'; } }
     }
   } catch(e) {}
 })();

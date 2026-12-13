@@ -165,6 +165,8 @@ tr:hover td { background: var(--bg-panel); }
 .grid-name { font-size:12px; line-height:1.3; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; max-width:104px; width:100%; word-break:break-word; }
 .fav-star { color:#e3b341; margin-right:5px; }
 .fav-star[hidden] { display:none; }
+.fav-star .i, .pl-unstar-btn .i { fill:currentColor; }
+.btn .i { margin-right:1px; }
 .grid-plays { position:absolute; top:6px; right:6px; font-size:10px; background:rgba(0,0,0,0.6); color:#fff; border-radius:4px; padding:1px 4px; }
 .continue-row { display:flex; gap:10px; overflow-x:auto; -webkit-overflow-scrolling:touch; padding-bottom:4px; margin-bottom:20px; }
 .continue-row .grid-card { flex:0 0 104px; }
@@ -605,16 +607,16 @@ const baseTmpl = `<!DOCTYPE html>
       <pre id="modal-text" style="display:none"></pre>
     </div>
     <div id="modal-pdf-controls" style="display:none;justify-content:center;align-items:center;gap:12px;padding:10px;background:var(--bg);border-top:1px solid var(--border);flex-shrink:0">
-      <button id="modal-pdf-md-btn" class="btn btn-edit btn-sm" onclick="copyPDFMarkdown()">&#128203; Copy as Markdown</button>
+      <button id="modal-pdf-md-btn" class="btn btn-edit btn-sm" onclick="copyPDFMarkdown()">{{icon "copy"}} Copy as Markdown</button>
     </div>
     <div id="modal-iz-hint" style="display:none;color:var(--fg-muted);font-size:11px;text-align:center;flex-shrink:0;background:var(--bg);border-top:1px solid var(--surface-hover)"><span class="iz-hint-mouse">Scroll to zoom &middot; drag to pan &middot; double-click to zoom&thinsp;/&thinsp;fit</span><span class="iz-hint-touch">Pinch to zoom &middot; swipe for next&thinsp;/&thinsp;prev &middot; double-tap to zoom&thinsp;/&thinsp;fit</span></div>
     <div id="modal-photo-controls" style="display:none;justify-content:center;align-items:center;gap:12px;background:var(--bg);border-top:1px solid var(--border);flex-shrink:0">
-      <button id="modal-slideshow-btn" class="btn btn-edit btn-sm" onclick="toggleSlideshow()">&#9654; Slideshow</button>
+      <button id="modal-slideshow-btn" class="btn btn-edit btn-sm" onclick="toggleSlideshow()">{{icon "slideshow"}} Slideshow</button>
       <button id="modal-exif-btn" class="btn btn-edit btn-sm" onclick="toggleExifPanel()">&#9432; Info</button>
     </div>
     <div id="modal-media-controls" style="display:none;justify-content:center;align-items:center;gap:12px;padding:10px;background:var(--bg);border-top:1px solid var(--border);flex-shrink:0">
-      <button id="modal-seek-back" class="btn btn-edit btn-sm" onclick="seekActiveMedia(-15)">&#9664;&#9664; 15s</button>
-      <button id="modal-seek-fwd" class="btn btn-edit btn-sm" onclick="seekActiveMedia(15)">15s &#9654;&#9654;</button>
+      <button id="modal-seek-back" class="btn btn-edit btn-sm" onclick="seekActiveMedia(-15)" aria-label="Back 15 seconds">{{icon "skip-back"}} 15s</button>
+      <button id="modal-seek-fwd" class="btn btn-edit btn-sm" onclick="seekActiveMedia(15)" aria-label="Forward 15 seconds">15s {{icon "skip-forward"}}</button>
       <div id="modal-speed-wrap" class="pl-speed-wrap" style="display:none">
         <span class="pl-speed-icon" title="Playback speed">{{icon "gauge"}}</span>
         <input type="range" class="pl-speed" id="modal-speed" value="1" min="0.7" max="1.3" step="0.01">
@@ -622,13 +624,13 @@ const baseTmpl = `<!DOCTYPE html>
       </div>
       <span id="modal-vr-wrap" style="display:none;align-items:center;gap:6px">
         <select id="modal-vr-layout" title="Video layout in VR" style="background:var(--bg-panel);color:var(--fg);border:1px solid var(--border);border-radius:6px;padding:3px 6px;font-size:13px"></select>
-        <button class="btn btn-primary btn-sm" onclick="vrEnter()" title="Watch in the headset (WebXR)">&#129405; VR</button>
+        <button class="btn btn-primary btn-sm" onclick="vrEnter()" title="Watch in the headset (WebXR)">{{icon "headset"}} VR</button>
       </span>
       <span id="modal-resume-badge" style="color:var(--fg-muted);font-size:12px;margin-left:8px"></span>
     </div>
   </div>
-  <button id="modal-nav-prev" data-track="photo-prev" class="modal-nav-btn modal-nav-prev" style="display:none" onclick="event.stopPropagation();modalNavPhoto(-1)">&#8249;</button>
-  <button id="modal-nav-next" data-track="photo-next" class="modal-nav-btn modal-nav-next" style="display:none" onclick="event.stopPropagation();modalNavPhoto(1)">&#8250;</button>
+  <button id="modal-nav-prev" data-track="photo-prev" class="modal-nav-btn modal-nav-prev" style="display:none" onclick="event.stopPropagation();modalNavPhoto(-1)" aria-label="Previous photo">{{icon "chevron-left"}}</button>
+  <button id="modal-nav-next" data-track="photo-next" class="modal-nav-btn modal-nav-next" style="display:none" onclick="event.stopPropagation();modalNavPhoto(1)" aria-label="Next photo">{{icon "chevron-right"}}</button>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/hls.js@1.4"></script>
 <script>
@@ -1028,13 +1030,13 @@ function stopSlideshow() {
   clearInterval(slideshowTimer);
   slideshowTimer = null;
   var btn = document.getElementById('modal-slideshow-btn');
-  if (btn) { btn.textContent = '▶ Slideshow'; btn.classList.remove('btn-edit'); }
+  if (btn) { btn.innerHTML = ic('slideshow') + ' Slideshow'; btn.classList.remove('btn-edit'); }
 }
 function toggleSlideshow() {
   if (slideshowTimer) { stopSlideshow(); return; }
   slideshowTimer = setInterval(function() { modalNavPhoto(1); }, 4000);
   var btn = document.getElementById('modal-slideshow-btn');
-  btn.textContent = '⏸ Slideshow';
+  btn.innerHTML = ic('pause') + ' Slideshow';
   btn.classList.add('btn-edit');
 }
 function toggleExifPanel() {
@@ -1472,7 +1474,7 @@ function runSearch(offset) {
         // so a mixed folder's nested list keeps same-type files together
         // instead of interleaving them alphabetically.
         var chevron = !inline
-          ? '<button class="sr-expand" data-dir="' + escAttr(item.dir_path) + '" data-count="' + item.match_count + '" onclick="toggleSearchFiles(event,this)" title="Show matching files">&#9656;</button>'
+          ? '<button class="sr-expand" data-dir="' + escAttr(item.dir_path) + '" data-count="' + item.match_count + '" onclick="toggleSearchFiles(event,this)" title="Show matching files">' + ic('chevron-right') + '</button>'
           : '';
         var filesHtml = inline ? item.files.map(renderSearchFile).join('') : '';
         return '<div class="search-result-group">' +
@@ -1535,8 +1537,8 @@ function toggleSearchFiles(e, btn) {
   var group = btn.closest('.search-result-group');
   var wrap = group ? group.querySelector('.sr-files') : null;
   if (!wrap) return;
-  if (wrap.innerHTML && wrap.style.display !== 'none') { wrap.style.display = 'none'; btn.innerHTML = '&#9656;'; return; }
-  if (wrap.innerHTML) { wrap.style.display = ''; btn.innerHTML = '&#9662;'; return; }
+  if (wrap.innerHTML && wrap.style.display !== 'none') { wrap.style.display = 'none'; btn.innerHTML = ic('chevron-right'); return; }
+  if (wrap.innerHTML) { wrap.style.display = ''; btn.innerHTML = ic('chevron-down'); return; }
   btn.innerHTML = '&#8943;';
   var q = document.getElementById('search-q').value.trim();
   var count = parseInt(btn.dataset.count || '0', 10);
@@ -1549,9 +1551,9 @@ function toggleSearchFiles(e, btn) {
       }
       wrap.innerHTML = html;
       wrap.style.display = '';
-      btn.innerHTML = '&#9662;';
+      btn.innerHTML = ic('chevron-down');
     })
-    .catch(function(){ btn.innerHTML = '&#9656;'; });
+    .catch(function(){ btn.innerHTML = ic('chevron-right'); });
 }
 function escHtml(s) {
   return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');

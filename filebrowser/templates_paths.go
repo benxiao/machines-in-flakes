@@ -53,7 +53,7 @@ const settingsTmpl = `{{define "content"}}
   <div class="page-header-left">
     <h2>Settings</h2>
   </div>
-  <span id="settings-saved-toast" style="color:#3fb950;font-size:13px;opacity:0;transition:opacity 0.3s">Saved ✓</span>
+  <span id="settings-saved-toast" style="color:#3fb950;font-size:13px;opacity:0;transition:opacity 0.3s">Saved {{icon "check"}}</span>
 </div>
 {{if .PathError}}<div class="error-box">{{.PathError}}</div>{{end}}
 {{if .IsAdmin}}
@@ -256,7 +256,7 @@ function pollReindexStatus(btn) {
         pollReindexStatus(btn);
       } else {
         btn.disabled = false;
-        btn.textContent = 'Done — ' + s.count + ' files ✓';
+        btn.innerHTML = 'Done — ' + s.count + ' files ' + ic('check');
         setTimeout(function() { btn.textContent = 'Reindex Files'; }, 3000);
       }
     });

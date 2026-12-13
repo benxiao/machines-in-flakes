@@ -9,11 +9,11 @@ var PLAYLIST_STATE = null;
 </script>
 <div class="page-header">
   <div class="page-header-left">
-    <h2>Favorites &#9733;</h2>
+    <h2 class="title-with-icon">{{icon "star"}} Favorites</h2>
   </div>
 </div>
 {{if not .Items}}
-<p class="muted">No favorites yet. In Browse, click &#9734; on a folder or audio file to add it here.</p>
+<p class="muted">No favorites yet. In Browse, use Favorite on a folder or audio file to add it here.</p>
 {{else}}
 <div class="pl-layout" id="pl-layout">
   <div class="pl-player">
@@ -51,13 +51,13 @@ var PLAYLIST_STATE = null;
     {{range $i, $it := .Items}}
     <div class="fav-item" draggable="true" data-idx="{{$i}}" onclick="startPlaylistItem({{$it.StartIdx}}, 0, true)">
       <span class="pl-drag" onclick="event.stopPropagation()">&#8942;&#8942;</span>
-      <span class="fav-item-icon">{{if $it.IsFolder}}&#128193;{{else}}&#9834;{{end}}</span>
+      <span class="fav-item-icon">{{if $it.IsFolder}}{{icon "folder"}}{{else}}{{icon "music"}}{{end}}</span>
       <div class="fav-item-info">
         <span class="fav-item-name">{{$it.Name}}</span>
         <span class="fav-item-path">{{$it.Dir}}</span>
       </div>
       {{if $it.IsFolder}}<span class="fav-item-count">{{$it.TrackCount}}</span>{{end}}
-      <button class="pl-unstar-btn" onclick="event.stopPropagation();plUnstarFavItem(this,{{$i}})" title="Remove from favorites">&#9733;</button>
+      <button class="pl-unstar-btn" onclick="event.stopPropagation();plUnstarFavItem(this,{{$i}})" title="Remove from favorites">{{icon "star"}}</button>
     </div>
     {{end}}
     </div>
@@ -178,7 +178,7 @@ function plUnstarFavItem(btn, itemIdx) {
     if (FAVORITE_ITEMS.length === 0) {
       var a = document.getElementById('pl-audio');
       if (a) { a.pause(); a.src = ''; }
-      document.getElementById('pl-layout').outerHTML = '<p class="muted" style="padding:24px">No favorites yet. In Browse, click &#9734; on a folder or audio file to add it here.</p>';
+      document.getElementById('pl-layout').outerHTML = '<p class="muted" style="padding:24px">No favorites yet. In Browse, use Favorite on a folder or audio file to add it here.</p>';
       return;
     }
     if (plCurrentIdx >= end) {

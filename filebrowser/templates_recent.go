@@ -30,7 +30,7 @@ const recentTmpl = `{{define "content"}}
   <div class="grid-icon"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="#bc60ff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></div>
   {{end}}
   <div class="grid-name">{{.Filename}}</div>
-  <div class="continue-resume">&#9654; {{fmtPos .PositionSec}}</div>
+  <div class="continue-resume">{{icon "play"}} {{fmtPos .PositionSec}}</div>
 </div>
 {{end}}
 </div>

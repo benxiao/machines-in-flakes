@@ -202,7 +202,7 @@ function render() {
       '<td class="muted" style="font-size:12px">'+esc(r.engines.map(function(e){ return engineNames[e] || e; }).join(', '))+'</td>' +
       '<td class="num muted">'+(r._score >= 1 ? r._score.toFixed(2) : r._score.toPrecision(2))+'</td>' +
       '<td class="num">'+fmtSize(r.size)+'</td>' +
-      '<td class="ts-actions">'+copy+'<button class="btn btn-sm btn-primary" data-track="torrent-send" data-send="'+esc(key)+'">'+(r._sent ? '✓ Sent' : 'Send')+'</button>'+(r._err ? '<div class="ts-err">'+esc(r._err)+'</div>' : '')+'</td>' +
+      '<td class="ts-actions">'+copy+'<button class="btn btn-sm btn-primary" data-track="torrent-send" data-send="'+esc(key)+'">'+(r._sent ? ic('check') + ' Sent' : 'Send')+'</button>'+(r._err ? '<div class="ts-err">'+esc(r._err)+'</div>' : '')+'</td>' +
       '</tr>';
   }).join('');
   document.getElementById('ts-body').innerHTML = html;
