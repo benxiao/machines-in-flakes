@@ -259,16 +259,22 @@
             fetch "$dir/DFlash2/model.safetensors" "$df/model.safetensors" \
               50dd263ecee4e8e8ec26c1a7c3d3b9630450305483c35cad2f4b60cb7ad3dc9d
             [ -f "$dir/DFlash2/config.json" ] || curl -fL -o "$dir/DFlash2/config.json" "$df/config.json"
+            # Vision tower (ViT sidecar); seppia loads it as int8, ~0.6 GB VRAM.
+            fetch "$dir/mmproj-BF16.gguf" https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/resolve/main/mmproj-BF16.gguf \
+              db3ccef727493272bd338ca87a3e186caaf5fe442118de1c561f7e07ac15a70e
 
             if [ "''${1:-}" != serve ]; then
               exec ${seppia}/bin/seppia "$@"
             fi
             shift
 
-            # bf16 KV is lossless; 262144 is the model's native window.
+            # 524288 ctx (the model's native window is 1048576): bf16 KV would
+            # need 16 GB there, so use seal4 (4.4 bits, ~3 GB at 512K; best
+            # fidelity of seppia's SealKV formats, recalled a needle at 453K).
             exec ${seppia}/bin/seppia serve "$model" \
               --drafter dflash2 --drafter-path "$dir/DFlash2" \
-              --quant kv=bf16 --embed-host --ctx "''${QWEN4_CTX:-262144}" \
+              --vision "$dir/mmproj-BF16.gguf" \
+              --quant kv=seal4 --embed-host --ctx "''${QWEN4_CTX:-524288}" \
               --host "''${QWEN4_HOST:-127.0.0.1}" --port 8003 --model-id qwen4 "$@"
           '';
         };
