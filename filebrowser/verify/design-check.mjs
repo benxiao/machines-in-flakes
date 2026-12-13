@@ -125,7 +125,7 @@ for (const [tag, opts] of profiles) {
       const t = document.getElementById('tabbar');
       return { sel: s.bottom, tab: t ? t.getBoundingClientRect().top : null };
     });
-    check(tag, '(h) selection bar above tab bar', r.tab !== null && r.sel <= r.tab + 1, JSON.stringify(r));
+    check(tag, '(h) selection bar sits on the tab bar', r.tab !== null && Math.abs(r.sel - r.tab) <= 1, JSON.stringify(r));
 
     // (m) the sort/view menu is fully usable (not clipped by its container)
     await p.goto(B + `/browse?dir=${enc(M + '/Photos/2026 Trip')}`); await p.waitForTimeout(300);
@@ -150,12 +150,47 @@ for (const [tag, opts] of profiles) {
     check(tag, '(i) search opens on the phone', ok && (await toggle.count()) > 0);
   }
 
+  // (o) a collapsed sidebar shows the expand chevron after a reload
+  await p.goto(B + PAGES.browse); await p.waitForTimeout(300);
+  await p.evaluate(() => localStorage.setItem('fb_sidebar', '1'));
+  await p.reload(); await p.waitForTimeout(400);
+  const sbt = await p.evaluate(() => { const b = document.getElementById('sidebar-toggle'); const u = b && b.querySelector('use'); return { icon: u && u.getAttribute('href'), title: b && b.title }; });
+  await p.evaluate(() => localStorage.removeItem('fb_sidebar'));
+  check(tag, '(o) collapsed sidebar shows expand chevron', sbt.icon === '#i-chevron-right' && sbt.title === 'Expand sidebar', JSON.stringify(sbt));
+
+  if (!phone) {
+    // (p) the search panel stays wide while results are open, even after the input loses focus
+    await p.goto(B + PAGES.browse); await p.waitForTimeout(300);
+    await p.fill('#search-q', 'ar'); await p.waitForTimeout(900);
+    await p.evaluate(() => document.activeElement.blur()); await p.waitForTimeout(400);
+    const pw = await p.evaluate(() => document.getElementById('search-panel').getBoundingClientRect().width);
+    check(tag, '(p) search panel stays wide', pw >= 430, `${Math.round(pw)}px`);
+    // (q) opening one menu closes the other
+    await p.goto(B + PAGES.browse); await p.waitForTimeout(300);
+    await p.click('#view-menu-btn'); await p.click('#more-btn'); await p.waitForTimeout(150);
+    const open = await p.evaluate(() => document.querySelectorAll('.more-menu.open').length);
+    check(tag, '(q) only one menu open', open === 1, `${open} open`);
+  }
+
   // (j) both themes
   await p.goto(B + PAGES.browse); await p.waitForTimeout(300);
   await p.click('#theme-toggle'); await p.waitForTimeout(300);
   await p.screenshot({ path: `${SHOTS}/${tag}-browse-theme2.png` });
   await p.click('#theme-toggle');
   check(tag, 'no page errors', errs.length === 0, errs.slice(0, 3).join(' | '));
+  await ctx.close();
+}
+for (const w of [900, 768, 700]) {
+  const ctx = await browser.newContext({ viewport: { width: w, height: 900 } });
+  const p = await ctx.newPage();
+  await p.goto(B + '/login');
+  await p.fill('input[name=username]', 'admin'); await p.fill('input[name=password]', 'adminpw');
+  await Promise.all([p.waitForNavigation(), p.click('button[type=submit]')]);
+  await p.goto(B + PAGES.browse); await p.waitForTimeout(400);
+  const r = await p.evaluate(() => ({ ov: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    search: document.getElementById('search-q').getBoundingClientRect().width }));
+  check(`${w}px`, '(n) header fits, search usable', r.ov <= 0 && r.search >= 150, JSON.stringify(r));
+  await p.screenshot({ path: `${SHOTS}/w${w}-browse.png` });
   await ctx.close();
 }
 await browser.close();

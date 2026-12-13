@@ -66,6 +66,14 @@ nav.tabs a.active { color:var(--fg-strong); border-bottom-color:#f78166; }
 .more-menu form { margin:0; }
 .more-sep { border:0; border-top:1px solid var(--border); margin:4px 0; }
 .tabbar { display:none; }
+@media (min-width: 641px) and (max-width: 1000px) {
+  nav.tabs a span, .logo .ver { display:none; }
+  nav.tabs a { padding:0 10px; }
+  nav.tabs { margin-left:4px; }
+}
+@media (min-width: 641px) and (max-width: 760px) {
+  .logo span { display:none; }
+}
 .toolbar { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
 .toolbar .btn { display:inline-flex; align-items:center; gap:6px; }
 .vm-wrap { position:relative; }
@@ -128,7 +136,8 @@ tr:hover td { background: var(--bg-panel); }
 .browse-sidebar-item.active { background:var(--surface-active); color:var(--fg-strong); border-left:3px solid #58a6ff; padding-left:13px; }
 .browse-main { flex:1; min-width:0; padding:16px 24px; overflow-x:clip; overflow-y:visible; }
 .header-search { position:relative; width:100%; max-width:260px; transition:max-width .2s; }
-.header-search:focus-within { max-width:440px; }
+.header-search:focus-within, .header-search:has(.search-panel:not([style*="none"])) { max-width:440px; }
+@media (min-width: 641px) { .search-panel { left:auto; min-width:min(560px, calc(100vw - 32px)); } }
 #search-q { width:100%; height:34px; padding:6px 14px 6px 34px; background:var(--bg); border:1px solid var(--border); border-radius:20px; color:var(--fg); font-size:14px; font-family:inherit; }
 #search-q:focus { outline:none; border-color:#58a6ff; }
 .search-panel { position:absolute; top:calc(100% + 6px); left:0; right:0; background:var(--bg-panel); border:1px solid var(--border); border-radius:8px; z-index:500; max-height:70vh; overflow-y:auto; box-shadow:0 8px 24px rgba(0,0,0,0.5); }
@@ -435,8 +444,8 @@ input.pl-speed::-moz-range-thumb { width:11px; height:11px; border-radius:50%; b
   .toolbar { flex-wrap:nowrap; }
   .toolbar .tb-label { display:none; }
   .toolbar .btn-sm { min-height:40px; padding:8px 12px; font-size:16px; }
-  .tabbar { display:flex; position:fixed; left:0; right:0; bottom:0; z-index:450; background:var(--bg-panel); border-top:1px solid var(--border); padding-bottom:env(safe-area-inset-bottom); }
-  .tabbar a { flex:1; display:flex; flex-direction:column; align-items:center; gap:3px; padding:7px 0 6px; font-size:11px; color:var(--fg-muted); }
+  .tabbar { display:flex; position:fixed; left:0; right:0; bottom:0; z-index:450; box-sizing:border-box; height:calc(58px + env(safe-area-inset-bottom)); background:var(--bg-panel); border-top:1px solid var(--border); padding-bottom:env(safe-area-inset-bottom); }
+  .tabbar a { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; font-size:11px; color:var(--fg-muted); }
   .tabbar a .i { width:22px; height:22px; }
   .tabbar a.active { color:#58a6ff; }
   .tabbar a:hover { text-decoration:none; }
@@ -530,7 +539,10 @@ const baseTmpl = `<!DOCTYPE html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>File Browser</title>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-<script>try{var _t=localStorage.getItem('fb_theme');if(_t)document.documentElement.dataset.theme=_t;}catch(e){}</script>
+<script>try{var _t=localStorage.getItem('fb_theme');if(_t)document.documentElement.dataset.theme=_t;}catch(e){}
+// Sprite icon markup for scripts (same output as the Go icon template func);
+// defined in head so inline page scripts can use it.
+function ic(n) { return '<svg class="i" aria-hidden="true"><use href="#i-' + n + '"/></svg>'; }</script>
 <style>` + css + `</style>
 </head>
 <body>
@@ -538,11 +550,11 @@ const baseTmpl = `<!DOCTYPE html>
 <header class="topbar" id="topbar">
   <a class="logo" href="/browse">{{icon "folder"}}<span>File Browser</span><span class="ver">v{{appVersion}}</span></a>
   <nav class="tabs">
-  <a href="/browse" {{if eq .ActiveTab "browse"}}class="active"{{end}}>{{icon "folder"}}<span>Browse</span></a>
-  <a href="/recent" {{if eq .ActiveTab "recent"}}class="active"{{end}}>{{icon "clock"}}<span>Recent</span></a>
-  <a href="/favorites" {{if eq .ActiveTab "favorites"}}class="active"{{end}}>{{icon "star"}}<span>Favorites</span></a>
-  <a href="/playlists" {{if eq .ActiveTab "playlists"}}class="active"{{end}}>{{icon "music"}}<span>Playlists</span></a>
-  <a href="/stats" {{if eq .ActiveTab "stats"}}class="active"{{end}}>{{icon "bar-chart"}}<span>Stats</span></a>
+  <a href="/browse" title="Browse" {{if eq .ActiveTab "browse"}}class="active"{{end}}>{{icon "folder"}}<span>Browse</span></a>
+  <a href="/recent" title="Recent" {{if eq .ActiveTab "recent"}}class="active"{{end}}>{{icon "clock"}}<span>Recent</span></a>
+  <a href="/favorites" title="Favorites" {{if eq .ActiveTab "favorites"}}class="active"{{end}}>{{icon "star"}}<span>Favorites</span></a>
+  <a href="/playlists" title="Playlists" {{if eq .ActiveTab "playlists"}}class="active"{{end}}>{{icon "music"}}<span>Playlists</span></a>
+  <a href="/stats" title="Stats" {{if eq .ActiveTab "stats"}}class="active"{{end}}>{{icon "bar-chart"}}<span>Stats</span></a>
   </nav>
   <div id="search-bar" class="header-search-wrap">
     <div class="header-search" id="header-search">
@@ -580,11 +592,11 @@ const baseTmpl = `<!DOCTYPE html>
   </div>
 </header>
 <nav id="tabbar" class="tabbar">
-  <a href="/browse" {{if eq .ActiveTab "browse"}}class="active"{{end}}>{{icon "folder"}}<span>Browse</span></a>
-  <a href="/recent" {{if eq .ActiveTab "recent"}}class="active"{{end}}>{{icon "clock"}}<span>Recent</span></a>
-  <a href="/favorites" {{if eq .ActiveTab "favorites"}}class="active"{{end}}>{{icon "star"}}<span>Favorites</span></a>
-  <a href="/playlists" {{if eq .ActiveTab "playlists"}}class="active"{{end}}>{{icon "music"}}<span>Playlists</span></a>
-  <a href="/stats" {{if eq .ActiveTab "stats"}}class="active"{{end}}>{{icon "bar-chart"}}<span>Stats</span></a>
+  <a href="/browse" title="Browse" {{if eq .ActiveTab "browse"}}class="active"{{end}}>{{icon "folder"}}<span>Browse</span></a>
+  <a href="/recent" title="Recent" {{if eq .ActiveTab "recent"}}class="active"{{end}}>{{icon "clock"}}<span>Recent</span></a>
+  <a href="/favorites" title="Favorites" {{if eq .ActiveTab "favorites"}}class="active"{{end}}>{{icon "star"}}<span>Favorites</span></a>
+  <a href="/playlists" title="Playlists" {{if eq .ActiveTab "playlists"}}class="active"{{end}}>{{icon "music"}}<span>Playlists</span></a>
+  <a href="/stats" title="Stats" {{if eq .ActiveTab "stats"}}class="active"{{end}}>{{icon "bar-chart"}}<span>Stats</span></a>
 </nav>
 <main>
 {{template "content" .}}
@@ -612,7 +624,7 @@ const baseTmpl = `<!DOCTYPE html>
     <div id="modal-iz-hint" style="display:none;color:var(--fg-muted);font-size:11px;text-align:center;flex-shrink:0;background:var(--bg);border-top:1px solid var(--surface-hover)"><span class="iz-hint-mouse">Scroll to zoom &middot; drag to pan &middot; double-click to zoom&thinsp;/&thinsp;fit</span><span class="iz-hint-touch">Pinch to zoom &middot; swipe for next&thinsp;/&thinsp;prev &middot; double-tap to zoom&thinsp;/&thinsp;fit</span></div>
     <div id="modal-photo-controls" style="display:none;justify-content:center;align-items:center;gap:12px;background:var(--bg);border-top:1px solid var(--border);flex-shrink:0">
       <button id="modal-slideshow-btn" class="btn btn-edit btn-sm" onclick="toggleSlideshow()">{{icon "slideshow"}} Slideshow</button>
-      <button id="modal-exif-btn" class="btn btn-edit btn-sm" onclick="toggleExifPanel()">&#9432; Info</button>
+      <button id="modal-exif-btn" class="btn btn-edit btn-sm" onclick="toggleExifPanel()">{{icon "info"}} Info</button>
     </div>
     <div id="modal-media-controls" style="display:none;justify-content:center;align-items:center;gap:12px;padding:10px;background:var(--bg);border-top:1px solid var(--border);flex-shrink:0">
       <button id="modal-seek-back" class="btn btn-edit btn-sm" onclick="seekActiveMedia(-15)" aria-label="Back 15 seconds">{{icon "skip-back"}} 15s</button>
@@ -634,11 +646,17 @@ const baseTmpl = `<!DOCTYPE html>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/hls.js@1.4"></script>
 <script>
-// Sprite icon markup for scripts; same output as the Go icon template func.
-function ic(n) { return '<svg class="i" aria-hidden="true"><use href="#i-' + n + '"/></svg>'; }
+// Close every dropdown except keep (the More and sort/view menus, the
+// extension filter and the sidebar path picker), so only one is open.
+function closeMenus(keep) {
+  document.querySelectorAll('.more-menu.open').forEach(function(m) { if (m !== keep) m.classList.remove('open'); });
+  if (typeof hideExtMenu === 'function' && keep !== document.getElementById('ext-menu')) hideExtMenu();
+  if (typeof hidePathMenu === 'function' && keep !== document.getElementById('sidebar-paths')) hidePathMenu();
+}
 function toggleMoreMenu(e) {
   e.stopPropagation();
   var m = document.getElementById('more-menu');
+  closeMenus(m);
   m.classList.toggle('open');
 }
 document.addEventListener('click', function() {

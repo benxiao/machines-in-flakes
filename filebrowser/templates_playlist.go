@@ -102,7 +102,7 @@ var PLAYLIST_STATE = {{toJSON .State}};
       <span class="pl-drag" onclick="event.stopPropagation()">&#8942;&#8942;</span>
       <span class="pl-item-name">{{$it.Name}}</span>
       <span class="badge badge-{{$it.FileType}}" style="flex-shrink:0">{{upper $it.FileType}}</span>
-      <button class="btn btn-danger btn-sm" style="flex-shrink:0;padding:2px 7px" onclick="event.stopPropagation();removePlaylistItem({{$it.ID}})">&#x2715;</button>
+      <button class="btn btn-danger btn-sm" style="flex-shrink:0;padding:2px 7px" onclick="event.stopPropagation();removePlaylistItem({{$it.ID}})" title="Remove from playlist" aria-label="Remove from playlist">{{icon "x"}}</button>
     </div>
     {{end}}
     </div>
@@ -162,7 +162,7 @@ function renderPlSidebar() {
       '<span class="pl-drag" onclick="event.stopPropagation()">&#8942;&#8942;</span>' +
       '<span class="pl-item-name">' + escHtml(item.Name) + '</span>' +
       '<span class="badge badge-' + item.FileType + '" style="flex-shrink:0">' + item.FileType.toUpperCase() + '</span>' +
-      '<button class="btn btn-danger btn-sm" style="flex-shrink:0;padding:2px 7px" onclick="event.stopPropagation();removePlaylistItem(' + item.ID + ')">&#x2715;</button>' +
+      '<button class="btn btn-danger btn-sm" style="flex-shrink:0;padding:2px 7px" onclick="event.stopPropagation();removePlaylistItem(' + item.ID + ')" title="Remove from playlist" aria-label="Remove from playlist">' + ic('x') + '</button>' +
       '</div>';
   }).join('');
   bindPlDrag();

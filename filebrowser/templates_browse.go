@@ -235,14 +235,14 @@ const browseTmpl = `{{define "content"}}
   <button id="sel-pl-btn" class="btn btn-primary btn-sm" style="display:none" onclick="addSelectedToPlaylist()">Add to Playlist</button>
   <button id="sel-fav-btn" class="btn btn-edit btn-sm" style="display:none" onclick="favoriteSelected()">{{icon "star"}} Favorite</button>
   <button id="sel-ext-btn" class="btn btn-edit btn-sm" style="display:none" onclick="selectSameExt()"></button>
-  <button class="btn btn-edit btn-sm" onclick="downloadSelected()">⬇ Download</button>
+  <button class="btn btn-edit btn-sm" onclick="downloadSelected()">{{icon "download"}} Download</button>
   {{if and .IsAdmin (not .InArchive)}}
-  <button id="sel-rename" class="btn btn-edit btn-sm" style="display:none" onclick="renameSelected()">&#x270E; Rename</button>
+  <button id="sel-rename" class="btn btn-edit btn-sm" style="display:none" onclick="renameSelected()">{{icon "edit"}} Rename</button>
   <button class="btn btn-edit btn-sm" onclick="moveSelected()">{{icon "move"}} Move</button>
   <button class="btn btn-danger btn-sm" onclick="deleteSelected()">{{icon "trash"}} Delete</button>
   <button id="sel-hashdel-btn" class="btn btn-danger btn-sm" style="display:none" onclick="deleteAllCopies()">{{icon "trash"}} Delete All Copies</button>
   {{end}}
-  <button class="btn btn-edit btn-sm" onclick="clearSelection()">&#x2715; Clear</button>
+  <button class="btn btn-edit btn-sm" onclick="clearSelection()">{{icon "x"}} Clear</button>
   <span id="sel-ok" style="display:none;color:#3fb950;font-size:13px"></span>
 </div>
 <div id="ext-menu" style="display:none" onclick="event.stopPropagation()"></div>
@@ -385,6 +385,7 @@ function hidePathMenu() {
 function togglePathMenu(ev) {
   ev.stopPropagation();
   var menu = document.getElementById('sidebar-paths');
+  closeMenus(menu);
   if (menu.classList.contains('open')) { hidePathMenu(); return; }
   menu.classList.add('open');
   var r = ev.currentTarget.getBoundingClientRect();
@@ -393,6 +394,7 @@ function togglePathMenu(ev) {
 function toggleExtMenu(ev) {
   ev.stopPropagation();
   var menu = document.getElementById('ext-menu');
+  closeMenus(menu);
   if (menu.style.display !== 'none') { hideExtMenu(); return; }
   buildExtMenu();
   var r = ev.currentTarget.getBoundingClientRect();
@@ -474,8 +476,9 @@ function setView(v) {
 }
 function toggleViewMenu(e) {
   e.stopPropagation();
-  hideExtMenu();
-  document.getElementById('view-menu').classList.toggle('open');
+  var m = document.getElementById('view-menu');
+  closeMenus(m);
+  m.classList.toggle('open');
 }
 function gridClick(event, el) {
   var chk = el.querySelector('.grid-chk');
@@ -623,7 +626,7 @@ function deleteAllCopies() {
   if (checks.length !== 1) return;
   var path = checks[0].value;
   var btn = document.getElementById('sel-hashdel-btn');
-  var origText = btn.textContent;
+  var origHTML = btn.innerHTML;
   btn.disabled = true;
   btn.textContent = 'Searching…';
   fetch('/api/file/hash-matches', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({path: path})})
@@ -633,7 +636,7 @@ function deleteAllCopies() {
     })
     .then(function(data) {
       btn.disabled = false;
-      btn.textContent = origText;
+      btn.innerHTML = origHTML;
       var paths = data.paths || [];
       if (paths.length <= 1) {
         alert('No other copies of this file were found.');
@@ -653,7 +656,7 @@ function deleteAllCopies() {
     })
     .catch(function(e) {
       btn.disabled = false;
-      btn.textContent = origText;
+      btn.innerHTML = origHTML;
       alert('Search failed: ' + e.message);
     });
 }

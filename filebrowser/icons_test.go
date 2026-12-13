@@ -48,11 +48,11 @@ func TestIconUsesExist(t *testing.T) {
 // UI used as icons. × (close, and the speed suffix) stays allowed.
 func TestTemplatesNoEmoji(t *testing.T) {
 	bannedRange := func(r int) bool {
-		return (r >= 0x1F000 && r <= 0x1FAFF) || (r >= 0x2600 && r <= 0x27BF) || (r >= 0x23E9 && r <= 0x23FA)
+		return (r >= 0x1F000 && r <= 0x1FAFF) || (r >= 0x2600 && r <= 0x27BF) || (r >= 0x23E9 && r <= 0x23FA) || (r >= 0x2B00 && r <= 0x2BFF)
 	}
 	bannedEntity := map[int]bool{9654: true, 9664: true, 9646: true, 9776: true, 8859: true, 8679: true, 177: true,
-		8734: true, 9835: true, 9790: true, 8249: true, 8250: true, 9662: true, 9733: true, 9734: true, 10227: true, 9656: true}
-	ent := regexp.MustCompile(`&#(\d+);`)
+		8734: true, 9835: true, 9790: true, 8249: true, 8250: true, 9662: true, 9733: true, 9734: true, 10227: true, 9656: true, 9432: true}
+	ent := regexp.MustCompile(`&#(\d+);|&#[xX]([0-9a-fA-F]+);`)
 	files, _ := filepath.Glob("templates_*.go")
 	for _, f := range files {
 		b, err := os.ReadFile(f)
@@ -68,7 +68,11 @@ func TestTemplatesNoEmoji(t *testing.T) {
 			}
 			for _, m := range ent.FindAllStringSubmatch(line, -1) {
 				var n int
-				fmt.Sscan(m[1], &n)
+				if m[1] != "" {
+					fmt.Sscan(m[1], &n)
+				} else {
+					fmt.Sscanf(m[2], "%x", &n)
+				}
 				if bannedRange(n) || bannedEntity[n] {
 					bad += m[0]
 				}
@@ -77,5 +81,17 @@ func TestTemplatesNoEmoji(t *testing.T) {
 				t.Errorf("%s:%d: %s", f, i+1, bad)
 			}
 		}
+	}
+}
+
+// Buttons that hold an icon must save/restore innerHTML, not textContent,
+// or the icon disappears after a busy state.
+func TestIconButtonsRestoreMarkup(t *testing.T) {
+	b, err := os.ReadFile("templates_browse.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(b), "btn.textContent = origText") {
+		t.Error("deleteAllCopies restores its label with textContent (drops the icon)")
 	}
 }
