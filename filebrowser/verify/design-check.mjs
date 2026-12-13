@@ -94,8 +94,25 @@ for (const [tag, opts] of profiles) {
   check(tag, '(g) speed label reads as a rate', /^\d\.\d\d×$/.test(label || ''), JSON.stringify(label));
   const icon0 = await p.evaluate(() => { const u = document.querySelector('#pl-play-btn use'); return u && u.getAttribute('href'); });
   await p.click('#pl-play-btn'); await p.waitForTimeout(1200);
-  const icon1 = await p.evaluate(() => { const u = document.querySelector('#pl-play-btn use'); return u && u.getAttribute('href'); });
-  check(tag, '(k) play button icon toggles', icon0 === '#i-play' && icon1 === '#i-pause', `${icon0} -> ${icon1}`);
+  const st = await p.evaluate(() => {
+    const u = document.querySelector('#pl-play-btn use'), a = document.getElementById('pl-audio');
+    return { icon: u && u.getAttribute('href'), paused: a ? a.paused : null };
+  });
+  // Autoplay may have started playback, so either direction is fine as long
+  // as the icon flips and matches the audio element's state.
+  const valid = ['#i-play', '#i-pause'];
+  check(tag, '(k) play button icon toggles', valid.includes(icon0) && valid.includes(st.icon) && icon0 !== st.icon &&
+        st.icon === (st.paused ? '#i-play' : '#i-pause'), `${icon0} -> ${st.icon}, paused=${st.paused}`);
+
+  // (l) every transport button fits inside the player card (sleep timer on, the widest state)
+  await p.click('#pl-sleep-btn'); await p.waitForTimeout(200);
+  const clip = await p.evaluate(() => {
+    const box = document.querySelector('.pl-transport-btns').closest('.pl-audio-ui, #pl-audio-ui') || document.querySelector('.pl-transport-btns').parentElement;
+    const r = box.getBoundingClientRect();
+    return [...document.querySelectorAll('.pl-transport-btns button')].filter(b => { const q = b.getBoundingClientRect(); return q.left < r.left || q.right > r.right; }).map(b => b.id || b.title);
+  });
+  for (let i = 0; i < 3; i++) await p.click('#pl-sleep-btn'); // 15→30→60→off
+  check(tag, '(l) player buttons fit the card', clip.length === 0, clip.join(','));
 
   if (phone) {
     // (h) selection bar clear of the tab bar

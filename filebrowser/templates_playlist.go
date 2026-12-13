@@ -77,13 +77,13 @@ var PLAYLIST_STATE = {{toJSON .State}};
       </div>
       <div class="pl-transport">
         <div class="pl-speed-wrap">
-          <span class="pl-speed-icon">&#177;</span>
+          <span class="pl-speed-icon" title="Playback speed">{{icon "gauge"}}</span>
           <input type="range" class="pl-speed" id="pl-speed" value="1" min="0.7" max="1.3" step="0.01">
           <span class="pl-speed-label" id="pl-speed-label" onclick="plResetSpeed()" title="Reset to normal speed"></span>
         </div>
         ` + plTransportHTML + `
         <div class="pl-vol-wrap">
-          <span class="pl-vol-icon">&#128266;</span>
+          <span class="pl-vol-icon">{{icon "volume"}}</span>
           <input type="range" class="pl-vol" id="pl-vol" value="100" min="0" max="100" step="1">
         </div>
       </div>
@@ -245,7 +245,7 @@ var START_IDX = {{.StartIdx}};
 </script>
 <div class="page-header">
   <div class="page-header-left">
-    <h2>&#127925; {{.Folder}}</h2>
+    <h2 class="title-with-icon">{{icon "music"}} {{.Folder}}</h2>
     <a class="btn btn-sm" href="/browse?path={{.Dir}}">Back to folder</a>
   </div>
 </div>
@@ -264,13 +264,13 @@ var START_IDX = {{.StartIdx}};
       </div>
       <div class="pl-transport">
         <div class="pl-speed-wrap">
-          <span class="pl-speed-icon">&#177;</span>
+          <span class="pl-speed-icon" title="Playback speed">{{icon "gauge"}}</span>
           <input type="range" class="pl-speed" id="pl-speed" value="1" min="0.7" max="1.3" step="0.01">
           <span class="pl-speed-label" id="pl-speed-label" onclick="plResetSpeed()" title="Reset to normal speed"></span>
         </div>
         ` + plTransportHTML + `
         <div class="pl-vol-wrap">
-          <span class="pl-vol-icon">&#128266;</span>
+          <span class="pl-vol-icon">{{icon "volume"}}</span>
           <input type="range" class="pl-vol" id="pl-vol" value="100" min="0" max="100" step="1">
         </div>
       </div>

@@ -359,22 +359,27 @@ input.pl-seek::-moz-range-thumb { width:14px; height:14px; border-radius:50%; ba
 .pl-time-row { display:flex; justify-content:space-between; font-size:11px; color:var(--fg-muted); }
 .pl-transport { display:grid; grid-template-columns:1fr auto 1fr; align-items:center; }
 .pl-transport-btns { display:flex; align-items:center; justify-content:center; gap:16px; }
-.pl-nav-btn { background:var(--surface-hover); border:1px solid var(--border); border-radius:50%; width:36px; height:36px; cursor:pointer; color:var(--fg-muted); font-size:11px; display:flex; align-items:center; justify-content:center; padding:0; line-height:1; }
+.pl-nav-btn { background:var(--surface-hover); border:1px solid var(--border); border-radius:50%; width:36px; height:36px; cursor:pointer; color:var(--fg-muted); font-size:14px; display:flex; align-items:center; justify-content:center; padding:0; line-height:1; }
 .pl-nav-btn:hover { background:var(--border); color:var(--fg); }
-.pl-mode-btn { background:transparent; border:none; border-radius:6px; width:32px; height:32px; cursor:pointer; font-size:15px; opacity:0.35; padding:0; line-height:1; }
-.pl-mode-btn:hover { background:var(--surface-hover); }
-.pl-mode-btn.active { opacity:1; background:rgba(188,96,255,0.15); }
-#pl-sleep-btn.active { font-size:11px; color:#bc60ff; }
-#pl-play-btn { background:var(--surface-hover); border:1px solid var(--border); border-radius:50%; width:44px; height:44px; cursor:pointer; color:var(--fg); font-size:16px; display:flex; align-items:center; justify-content:center; padding:0; line-height:1; }
+.pl-mode-btn { position:relative; display:inline-flex; align-items:center; justify-content:center; gap:3px; background:transparent; border:none; border-radius:8px; width:34px; height:34px; cursor:pointer; font-size:18px; color:var(--fg-muted); padding:0; line-height:1; }
+.pl-mode-btn:hover { background:var(--surface-hover); color:var(--fg); }
+/* Active modes: accent colour, tint and a dot, so on/off reads at a glance. */
+.pl-mode-btn.active { color:#bc60ff; background:rgba(188,96,255,0.18); }
+.pl-mode-btn.active::after { content:''; position:absolute; bottom:3px; left:50%; width:4px; height:4px; margin-left:-2px; border-radius:50%; background:#bc60ff; }
+#pl-sleep-btn.active { width:auto; padding:0 7px; }
+.sleep-min { font-size:11px; font-weight:600; }
+.title-with-icon { display:flex; align-items:center; gap:8px; }
+.title-with-icon .i { color:#bc60ff; }
+#pl-play-btn { background:var(--surface-hover); border:1px solid var(--border); border-radius:50%; width:44px; height:44px; cursor:pointer; color:var(--fg); font-size:18px; display:flex; align-items:center; justify-content:center; padding:0; line-height:1; }
 #pl-play-btn:hover { background:var(--border); border-color:#bc60ff; }
 .pl-vol-wrap { display:flex; align-items:center; gap:5px; justify-self:end; }
-.pl-vol-icon { color:var(--fg-muted); font-size:13px; cursor:default; user-select:none; }
+.pl-vol-icon { color:var(--fg-muted); font-size:16px; cursor:default; user-select:none; display:inline-flex; }
 input.pl-vol { -webkit-appearance:none; appearance:none; width:70px; height:4px; background:var(--border); border-radius:2px; outline:none; cursor:pointer; }
 input.pl-vol::-webkit-slider-thumb { -webkit-appearance:none; width:11px; height:11px; border-radius:50%; background:#58a6ff; cursor:pointer; }
 input.pl-vol::-moz-range-thumb { width:11px; height:11px; border-radius:50%; background:#58a6ff; border:none; cursor:pointer; }
 @media (pointer: coarse) { .pl-vol-wrap { display:none; } }
 .pl-speed-wrap { display:flex; align-items:center; gap:5px; justify-self:start; }
-.pl-speed-icon { color:var(--fg-muted); font-size:13px; cursor:default; user-select:none; }
+.pl-speed-icon { color:var(--fg-muted); font-size:15px; cursor:default; user-select:none; display:inline-flex; }
 .pl-speed-label { color:var(--fg-muted); font-size:11px; cursor:pointer; user-select:none; min-width:34px; white-space:nowrap; }
 .pl-speed-label:hover { color:#58a6ff; text-decoration:underline; }
 input.pl-speed { -webkit-appearance:none; appearance:none; width:70px; height:4px; background:var(--border); border-radius:2px; outline:none; cursor:pointer; }
@@ -497,7 +502,7 @@ input.pl-speed::-moz-range-thumb { width:11px; height:11px; border-radius:50%; b
      (volume is already hidden on touch). One grid row each, instead of the
      desktop 1fr-auto-1fr columns that collide at phone widths. */
   .pl-transport { grid-template-columns:1fr; row-gap:14px; justify-items:center; }
-  .pl-transport-btns { order:-1; gap:16px; }
+  .pl-transport-btns { order:-1; gap:4px; width:100%; justify-content:space-between; }
   .pl-speed-wrap { justify-self:center; }
   input.pl-speed { width:140px; }
   /* Selection bar wraps to multiple rows with admin buttons */
@@ -602,7 +607,7 @@ const baseTmpl = `<!DOCTYPE html>
       <button id="modal-seek-back" class="btn btn-edit btn-sm" onclick="seekActiveMedia(-15)">&#9664;&#9664; 15s</button>
       <button id="modal-seek-fwd" class="btn btn-edit btn-sm" onclick="seekActiveMedia(15)">15s &#9654;&#9654;</button>
       <div id="modal-speed-wrap" class="pl-speed-wrap" style="display:none">
-        <span class="pl-speed-icon">&#177;</span>
+        <span class="pl-speed-icon" title="Playback speed">{{icon "gauge"}}</span>
         <input type="range" class="pl-speed" id="modal-speed" value="1" min="0.7" max="1.3" step="0.01">
         <span class="pl-speed-label" id="modal-speed-label" onclick="modalSetSpeed(1, true)" title="Reset to normal speed"></span>
       </div>
@@ -833,7 +838,7 @@ function renderSpeedSlider(input, label, rate) {
   var pctDelta = Math.round((rate - 1) * 100);
   var pctText = pctDelta === 0 ? 'normal' : (pctDelta > 0 ? '+' : '') + pctDelta + '%';
   input.title = 'Speed: ' + pctText;
-  if (label) label.textContent = pctText;
+  if (label) label.textContent = rate.toFixed(2) + '×';
 }
 // Preview-modal audio speed (desktop only — mobile audio hands off to
 // /folder/play, which has its own slider). Per-track like the player pages;

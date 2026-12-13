@@ -6,13 +6,13 @@ package main
 // Shared player transport bar, spliced into the four playlist-engine
 // templates (playlist detail, top played, folder play, favorites).
 const plTransportHTML = `<div class="pl-transport-btns">
-          <button id="pl-shuffle-btn" class="pl-mode-btn" onclick="plToggleShuffle()" title="Shuffle">&#128256;</button>
-          <button class="pl-nav-btn" onclick="plPrev()" title="Previous">&#9664;&#9664;</button>
-          <button id="pl-play-btn" onclick="plTogglePlay()" title="Play / Pause">&#9654;</button>
-          <button class="pl-nav-btn" onclick="plNext()" title="Next">&#9654;&#9654;</button>
-          <button id="pl-repeat-btn" data-track="repeat" class="pl-mode-btn" onclick="plCycleRepeat()" title="Repeat">&#128257;</button>
-          <button id="pl-sleep-btn" data-track="sleep-timer" class="pl-mode-btn" onclick="plCycleSleep()" title="Sleep timer">&#9790;</button>
-          <button id="pl-bookmark-btn" class="pl-mode-btn" onclick="plAddBookmark()" title="Bookmark this position">&#128278;</button>
+          <button id="pl-shuffle-btn" class="pl-mode-btn" onclick="plToggleShuffle()" title="Shuffle" aria-label="Shuffle">{{icon "shuffle"}}</button>
+          <button class="pl-nav-btn" onclick="plPrev()" title="Previous" aria-label="Previous">{{icon "skip-back"}}</button>
+          <button id="pl-play-btn" onclick="plTogglePlay()" title="Play / Pause" aria-label="Play / Pause">{{icon "play"}}</button>
+          <button class="pl-nav-btn" onclick="plNext()" title="Next" aria-label="Next">{{icon "skip-forward"}}</button>
+          <button id="pl-repeat-btn" data-track="repeat" class="pl-mode-btn" onclick="plCycleRepeat()" title="Repeat" aria-label="Repeat">{{icon "repeat"}}</button>
+          <button id="pl-sleep-btn" data-track="sleep-timer" class="pl-mode-btn" onclick="plCycleSleep()" title="Sleep timer" aria-label="Sleep timer">{{icon "moon"}}</button>
+          <button id="pl-bookmark-btn" class="pl-mode-btn" onclick="plAddBookmark()" title="Bookmark this position" aria-label="Bookmark this position">{{icon "bookmark"}}</button>
         </div>`
 
 const plSharedJS = `
@@ -78,7 +78,7 @@ function plModeBtns() {
   var r = document.getElementById('pl-repeat-btn');
   if (r) {
     r.classList.toggle('active', plRepeat !== 'off');
-    r.innerHTML = plRepeat === 'one' ? '&#128258;' : '&#128257;';
+    r.innerHTML = ic(plRepeat === 'one' ? 'repeat-1' : 'repeat');
     r.title = 'Repeat: ' + plRepeat;
   }
 }
@@ -136,7 +136,7 @@ function _plSleepUpdate() {
       plLog('sleep timer expired — paused');
     }
     btn.classList.remove('active');
-    btn.innerHTML = '&#9790;';
+    btn.innerHTML = ic('moon');
     btn.title = 'Sleep timer';
     try {
       if (localStorage.getItem('fb_sleep_until')) {
@@ -148,7 +148,7 @@ function _plSleepUpdate() {
   }
   _plSleepArmed = true;
   btn.classList.add('active');
-  btn.textContent = Math.ceil(rem / 60000) + 'm';
+  btn.innerHTML = ic('moon') + '<span class="sleep-min">' + Math.ceil(rem / 60000) + 'm</span>';
   btn.title = 'Sleep timer: pause in ' + Math.ceil(rem / 60000) + ' min (tap to change)';
   // Fade out over the final 10 seconds.
   if (a && !a.paused && rem < 10000) {
@@ -929,7 +929,9 @@ function _plUpdateAudioUI() {
   var cur = document.getElementById('pl-time-cur');
   var dur = document.getElementById('pl-time-dur');
   var vol = document.getElementById('pl-vol');
-  if (btn) btn.innerHTML = a.paused ? '&#9654;' : '&#9646;&#9646;';
+  // Swap the icon only on a state change (this runs on every timeupdate).
+  var playState = a.paused ? 'play' : 'pause';
+  if (btn && btn.dataset.state !== playState) { btn.dataset.state = playState; btn.innerHTML = ic(playState); }
   var tp = plTrackPos();
   var curT = tp ? tp.pos : (a.currentTime || 0);
   var durT = tp ? tp.dur : ((a.duration && isFinite(a.duration)) ? a.duration : 0);
