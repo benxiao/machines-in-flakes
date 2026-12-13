@@ -127,6 +127,17 @@ for (const [tag, opts] of profiles) {
     });
     check(tag, '(h) selection bar above tab bar', r.tab !== null && r.sel <= r.tab + 1, JSON.stringify(r));
 
+    // (m) the sort/view menu is fully usable (not clipped by its container)
+    await p.goto(B + `/browse?dir=${enc(M + '/Photos/2026 Trip')}`); await p.waitForTimeout(300);
+    await p.evaluate(() => setView('grid'));
+    await p.click('#view-menu-btn'); await p.waitForTimeout(200);
+    const hit = await p.evaluate(() => {
+      const g = document.getElementById('btn-grid'), r = g.getBoundingClientRect();
+      const el = document.elementFromPoint(r.left + r.width / 2, r.bottom - 3);
+      return !!el && g.contains(el);
+    });
+    check(tag, '(m) sort/view menu not clipped', hit);
+
     // (i) search works on the phone
     await p.goto(B + PAGES.browse); await p.waitForTimeout(400);
     const toggle = p.locator('#search-toggle');

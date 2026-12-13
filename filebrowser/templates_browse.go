@@ -28,19 +28,23 @@ const browseTmpl = `{{define "content"}}
         {{else}}<a href="{{browseURL $b.Path}}">{{$b.Name}}</a>{{end}}
         {{end}}
       </div>
-      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-        {{if and .IsAdmin (not .InArchive)}}<label class="btn btn-primary btn-sm" id="upload-btn" style="cursor:pointer;margin:0" title="Upload files to this folder">&#8679; Upload<input type="file" id="upload-input" multiple style="display:none" onchange="uploadFiles(this.files)"></label><span id="upload-status" style="display:none;color:var(--fg-muted);font-size:13px;white-space:nowrap"></span>{{end}}
-        {{if and .IsAdmin (not .InArchive)}}<button id="btn-new-folder" class="btn btn-primary btn-sm" onclick="createFolder()" title="Create a new subdirectory in this folder">+ New Folder</button>{{end}}
-        <button id="btn-play-all" class="btn btn-primary btn-sm" onclick="playFolderAll()" style="display:none" title="Play all media in this folder in a loop">&#9654; Loop</button>
-        {{if or .Files .Subdirs}}<button id="btn-select" class="btn btn-edit btn-sm" onclick="toggleExtMenu(event)" title="Show only folders and files with certain extensions">Filter &#9662;</button>{{end}}
-        <div class="view-toggle">
-          <button class="btn-view {{if eq .SortBy "opened"}}active{{end}}" onclick="setSort('opened')" title="Sort by last opened">&#128337; Opened</button>
-          <button class="btn-view {{if eq .SortBy "date"}}active{{end}}" onclick="setSort('date')" title="Sort by date">&#128197; Date</button>
-          <button class="btn-view {{if eq .SortBy "name"}}active{{end}}" onclick="setSort('name')" title="Sort by name">A&#8250;Z Name</button>
-        </div>
-        <div class="view-toggle">
-          <button id="btn-list" class="btn-view" onclick="setView('list')" title="List view">&#9776; List</button>
-          <button id="btn-grid" class="btn-view" onclick="setView('grid')" title="Grid view">&#8859; Grid</button>
+      <div class="toolbar">
+        {{if and .IsAdmin (not .InArchive)}}<label class="btn btn-primary btn-sm" id="upload-btn" style="cursor:pointer;margin:0" title="Upload files to this folder" aria-label="Upload">{{icon "upload"}}<span class="tb-label">Upload</span><input type="file" id="upload-input" multiple style="display:none" onchange="uploadFiles(this.files)"></label><span id="upload-status" style="display:none;color:var(--fg-muted);font-size:13px;white-space:nowrap"></span>{{end}}
+        {{if and .IsAdmin (not .InArchive)}}<button id="btn-new-folder" class="btn btn-primary btn-sm" onclick="createFolder()" title="Create a new subdirectory in this folder" aria-label="New folder">{{icon "folder-plus"}}<span class="tb-label">New folder</span></button>{{end}}
+        <button id="btn-play-all" class="btn btn-primary btn-sm" onclick="playFolderAll()" style="display:none" title="Play all media in this folder in a loop" aria-label="Loop">{{icon "play"}}<span class="tb-label">Loop</span></button>
+        {{if or .Files .Subdirs}}<button id="btn-select" class="btn btn-edit btn-sm" onclick="toggleExtMenu(event)" title="Show only folders and files with certain extensions" aria-label="Filter">{{icon "filter"}}<span class="tb-label">Filter</span></button>{{end}}
+        <div class="vm-wrap">
+          <button id="view-menu-btn" class="btn btn-edit btn-sm" onclick="toggleViewMenu(event)" title="Sort and view" aria-label="Sort and view" aria-haspopup="true">{{icon "sort"}}<span class="tb-label">{{if eq .SortBy "date"}}Date{{else if eq .SortBy "name"}}Name{{else}}Opened{{end}}</span>{{icon "chevron-down"}}</button>
+          <div id="view-menu" class="more-menu" onclick="event.stopPropagation()">
+            <div class="menu-head">Sort by</div>
+        <button data-track="sort-opened" onclick="setSort('opened')" {{if eq .SortBy "opened"}}class="checked"{{end}}>{{icon "clock"}}Last opened<span class="mk">{{icon "check"}}</span></button>
+        <button data-track="sort-date" onclick="setSort('date')" {{if eq .SortBy "date"}}class="checked"{{end}}>{{icon "calendar"}}Date<span class="mk">{{icon "check"}}</span></button>
+        <button data-track="sort-name" onclick="setSort('name')" {{if eq .SortBy "name"}}class="checked"{{end}}>{{icon "sort"}}Name<span class="mk">{{icon "check"}}</span></button>
+            <hr class="more-sep">
+            <div class="menu-head">View</div>
+        <button id="btn-list" data-track="view-list" onclick="setView('list')">{{icon "list"}}List<span class="mk">{{icon "check"}}</span></button>
+        <button id="btn-grid" data-track="view-grid" onclick="setView('grid')">{{icon "grid"}}Grid<span class="mk">{{icon "check"}}</span></button>
+          </div>
         </div>
       </div>
     </div>
@@ -293,11 +297,11 @@ function applyExtFilter() {
   var btn = document.getElementById('btn-select');
   if (btn) {
     if (extFilter === null) {
-      btn.textContent = 'Filter ▾';
+      btn.innerHTML = ic('filter') + '<span class="tb-label">Filter</span>';
       btn.classList.remove('filter-on');
     } else {
       var exts = Array.from(extFilter).map(function(e) { return e === 'dir' ? 'folders' : (e || '(no ext)'); });
-      btn.textContent = 'Filter: ' + (exts.length <= 2 ? exts.join(' ') : exts.length + ' types') + ' ▾';
+      btn.innerHTML = ic('filter') + '<span class="tb-label">Filter: ' + escHtml(exts.length <= 2 ? exts.join(' ') : exts.length + ' types') + '</span>';
       btn.classList.add('filter-on');
     }
   }
@@ -465,6 +469,13 @@ function setView(v) {
   try { localStorage.setItem('fb_view', v); } catch(e) {}
   hideExtMenu();
   updateSelBar();
+  var vm = document.getElementById('view-menu');
+  if (vm) vm.classList.remove('open');
+}
+function toggleViewMenu(e) {
+  e.stopPropagation();
+  hideExtMenu();
+  document.getElementById('view-menu').classList.toggle('open');
 }
 function gridClick(event, el) {
   var chk = el.querySelector('.grid-chk');
@@ -753,7 +764,7 @@ function playFolderAll() {
   }
   _folderLoop = true;
   var btn = document.getElementById('btn-play-all');
-  if (btn) { btn.textContent = '⟳ Looping'; btn.classList.add('btn-edit'); btn.classList.remove('btn-primary'); }
+  if (btn) { btn.innerHTML = ic('repeat') + '<span class="tb-label">Looping</span>'; btn.classList.add('btn-edit'); btn.classList.remove('btn-primary'); }
   openPreview({dataset: window.dirMediaFiles[0]}, true);
 }
 (function() {
