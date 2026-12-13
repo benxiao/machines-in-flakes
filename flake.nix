@@ -647,6 +647,26 @@
             };
           });
 
+          # Caps NVIDIA board power (the limit resets on every boot): quieter
+          # fans and less heat, at a small cost in peak throughput.
+          makeGpuPowerLimitModule = { watts }: ({ config, pkgs, ... }:
+            let smi = "${config.hardware.nvidia.package.bin}/bin/nvidia-smi"; in {
+              systemd.services.nvidia-power-limit = {
+                description = "Cap NVIDIA GPU power at ${toString watts} W";
+                wants = [ "nvidia-persistenced.service" ];
+                after = [ "nvidia-persistenced.service" ];
+                wantedBy = [ "multi-user.target" ];
+                serviceConfig = {
+                  Type = "oneshot";
+                  RemainAfterExit = true;
+                  ExecStart = "${smi} -pl ${toString watts}";
+                  ExecStop = pkgs.writeShellScript "nvidia-power-limit-reset" ''
+                    ${smi} -pl "$(${smi} --query-gpu=power.default_limit --format=csv,noheader,nounits)"
+                  '';
+                };
+              };
+            });
+
           makeRouterMonitorModule = { routerIp ? "192.168.30.1" }: ({ pkgs, ... }: {
             systemd.services.router-monitor = {
               description = "Router Monitor Service";
@@ -1229,6 +1249,8 @@
               (makePython3Module { })
               (makeServerModule { })
               nvidiaModule
+              # quieter fans, less heat; the 3090's default is 350 W
+              (makeGpuPowerLimitModule { watts = 280; })
               (makeStorageModule {
                 swapDevice = "/dev/nvme2n1p2";
                 bootDevice = "/dev/disk/by-uuid/DED6-AF46";
