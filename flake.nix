@@ -510,6 +510,7 @@
           });
 
           desktopAppsModule = ({ pkgs, ... }: {
+            programs.gnome-terminal.enable = true;
             environment.systemPackages = with pkgs; [
               chromium
               unstable.google-chrome
