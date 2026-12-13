@@ -27,6 +27,7 @@ func TestCleanUsageControl(t *testing.T) {
 		"  Play\n  next ":        "Play next",
 		"Delete 3 files":         "Delete # files",
 		strings.Repeat("a", 100): strings.Repeat("a", 60),
+		"Toggle light/dark theme": "Toggle light/dark theme",
 	}
 	for in, want := range ok {
 		got, good := cleanUsageControl(in)
@@ -40,7 +41,7 @@ func TestCleanUsageControl(t *testing.T) {
 			t.Errorf("%q: got %q,%v want %q", in, got, good, want)
 		}
 	}
-	for _, bad := range []string{"", "   ", "/home/rxiao/x.mp4", "a\x1b[31m/b", "link:"} {
+	for _, bad := range []string{"", "   ", "/home/rxiao/x.mp4", "a\x1b[31m/b/c.mp4", "link:", "music/song.mp3", "a/b/c", "~/x", "Clip.mkv"} {
 		if _, good := cleanUsageControl(bad); good {
 			t.Errorf("%q should be rejected", bad)
 		}

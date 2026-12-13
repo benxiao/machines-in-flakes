@@ -6,6 +6,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"regexp"
 	"sort"
 	"strings"
 	"unicode"
@@ -54,8 +55,8 @@ func usagePageKey(path string) string {
 
 // cleanUsageControl sanitises a control name: control characters removed,
 // whitespace collapsed, digit runs replaced by "#" (so "Delete 3 files" and
-// "Delete 4 files" are one control). Names containing "/" are rejected,
-// since they could carry a file path.
+// "Delete 4 files" are one control). Names that look like a file path or
+// file name are rejected (see looksLikePath).
 func cleanUsageControl(s string) (string, bool) {
 	// Links are named "link:<path>" by the client (path only, no query, so
 	// no file names); normalise the path like a page key.
@@ -65,7 +66,7 @@ func cleanUsageControl(s string) (string, bool) {
 		}
 		return truncRunes("link:"+usagePageKey(rest), usageMaxControl), true
 	}
-	if strings.ContainsRune(s, '/') {
+	if looksLikePath(s) {
 		return "", false
 	}
 	var b strings.Builder
@@ -87,6 +88,16 @@ func cleanUsageControl(s string) (string, bool) {
 	out := strings.Join(strings.Fields(b.String()), " ")
 	out = truncRunes(out, usageMaxControl)
 	return out, out != ""
+}
+
+var fileExtRe = regexp.MustCompile(`\.[A-Za-z0-9]{2,5}$`)
+
+// looksLikePath reports whether a control name could be a file path or a
+// file name rather than a label like "Toggle light/dark theme".
+func looksLikePath(s string) bool {
+	s = strings.TrimSpace(s)
+	return strings.HasPrefix(s, "/") || strings.HasPrefix(s, "~") ||
+		strings.Count(s, "/") >= 2 || fileExtRe.MatchString(s)
 }
 
 func truncRunes(s string, n int) string {

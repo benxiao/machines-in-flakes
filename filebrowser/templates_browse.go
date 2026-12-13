@@ -6,7 +6,7 @@ const browseTmpl = `{{define "content"}}
 <script>window.PLAYLISTS = {{.PlaylistsJSON}};</script>
 <div class="browse-layout">
   <div class="browse-sidebar" id="browse-sidebar">
-    <button class="sidebar-toggle" id="sidebar-toggle" onclick="toggleSidebar()" title="Collapse sidebar">&#8249;</button>
+    <button class="sidebar-toggle" id="sidebar-toggle" data-track="sidebar-toggle" onclick="toggleSidebar()" title="Collapse sidebar">&#8249;</button>
     <button class="sidebar-path-picker" id="sidebar-path-picker" onclick="togglePathMenu(event)" title="Choose a root folder">
       <span>{{if .CurrentRoot}}{{base .CurrentRoot}}{{else}}Choose folder{{end}}</span> &#9662;
     </button>

@@ -47,6 +47,11 @@ const usageJS = `<script>
   }
   window.fbControlName = function(target) {
     var el = target && target.closest ? target.closest(SEL) : null;
+    // Containers whose onclick only stops propagation are not controls:
+    // keep looking further up.
+    while (el && el.tagName !== 'A' && el.tagName !== 'BUTTON' && !el.matches('input, select, [role=button], [data-track]') && !onclickName(el)) {
+      el = el.parentElement ? el.parentElement.closest(SEL) : null;
+    }
     if (!el) return null;
     var t = el.getAttribute('data-track');
     if (t) return t;
@@ -61,7 +66,7 @@ const usageJS = `<script>
       return clean(el.getAttribute('aria-label')) || clean(el.getAttribute('title')) || text ||
              el.id || onclickName(el) || tag.toLowerCase();
     }
-    return onclickName(el) || el.id || null;
+    return onclickName(el);
   };
   function device() {
     return (window.matchMedia && matchMedia('(pointer: coarse)').matches) || innerWidth < 700 ? 'phone' : 'desktop';
