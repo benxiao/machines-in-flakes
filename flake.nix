@@ -193,11 +193,9 @@
       # RAM and drafts with DFlash2. ~310 tok/s on code, ~225 on prose, vs
       # ~50 for llama.cpp on the same card and quant (2026-12-07).
       # Licence BUSL-1.1: free for personal use.
-      #   nix run .#qwen4 -- serve   # web UI + OpenAI API on :8003, Anthropic API on :8095
+      #   nix run .#qwen4 -- serve   # web UI + OpenAI and Anthropic APIs on :8003
       #   nix run .#qwen4 -- bench   # any other argument goes to seppia itself
-      # seppia speaks only the OpenAI API, so `serve` also runs
-      # claude-code-router on :8095 to translate Anthropic /v1/messages for
-      # Claude Code (`qwen4-code`); it stops with the server.
+      # Claude Code (`qwen4-code`) uses seppia's native /v1/messages.
       # Runtime env: QWEN4_CTX, QWEN4_DIR, QWEN4_HOST. Uses ~20 GB pinned RAM.
       seppia =
         let
@@ -209,13 +207,18 @@
         in
         cudaPackages.backendStdenv.mkDerivation {
           pname = "seppia";
-          version = "0.5.0-unstable-2026-12-07";
+          version = "0.6.4-unstable-2026-12-12";
           src = pkgs.fetchFromGitHub {
             owner = "sfumato-ai";
             repo = "seppia";
-            rev = "8f0dd00c983467c09238437476479af0a0486c1f";
-            hash = "sha256-+aTTSbtlL7hAW/uuV3ALfDa6ADdk3FJhpCKrACc4VBY=";
+            rev = "72b99423909474a7a2a9bd6aa99e0c915cb575f7";
+            hash = "sha256-wX1ysSjdSOpwwgi2T6SponTDHeZYo5aMGecGV6Gm0Tg=";
           };
+          # /v1/messages reports input_tokens as the whole prompt and the cached
+          # part again as cache_read_input_tokens (OpenAI semantics); Anthropic's
+          # input_tokens excludes cached tokens, and Claude Code adds the two, so
+          # its context meter would read up to 2x and compact far too early.
+          patches = [ ./qwen4/seppia-anthropic-usage.patch ];
           nativeBuildInputs = [ pkgs.cmake pkgs.ninja cudaPackages.cuda_nvcc pkgs.autoAddDriverRunpath ];
           buildInputs = with cudaPackages; [ cuda_cudart cccl libcublas ];
           cmakeFlags = [
@@ -232,30 +235,6 @@
       qwen4 =
         let
           pkgs = nixpkgs-unstable.legacyPackages.x86_64-linux;
-          ccrConfig = pkgs.writeText "ccr-config.json" (builtins.toJSON {
-            HOST = "127.0.0.1";
-            PORT = 8095;
-            LOG = false;
-            NON_INTERACTIVE_MODE = true;
-            API_TIMEOUT_MS = 3600000;
-            Providers = [{
-              name = "seppia";
-              api_base_url = "http://127.0.0.1:8003/v1/chat/completions";
-              api_key = "local";
-              models = [ "qwen4" ];
-              # seppia returns the model's thinking as `reasoning_content`; without
-              # this transformer ccr drops it and Claude Code shows no thinking.
-              # Token usage: seppia sends it in a stream only when asked
-              # (`streamoptions`), as a last chunk after finish_reason, which
-              # ccr 2.0.0 never reads; and `reasoning` drops the finish_reason
-              # chunk (empty delta), losing the stop reason. `usagefold` merges
-              # the two and keeps the chunk. Without them every message has 0
-              # input tokens (context meter at 0%) and tool calls end as end_turn.
-              transformer.use = [ "reasoning" "streamoptions" "usagefold" ];
-            }];
-            transformers = [{ path = "${./qwen4/ccr-usagefold.js}"; }];
-            Router = nixpkgs.lib.genAttrs [ "default" "background" "think" "longContext" "webSearch" ] (_: "seppia,qwen4");
-          });
         in
         pkgs.writeShellApplication {
           name = "qwen4";
@@ -286,17 +265,8 @@
             fi
             shift
 
-            # claude-code-router keeps its config, pid and logs under $HOME.
-            ccrhome="''${XDG_STATE_HOME:-$HOME/.local/state}/qwen4-ccr"
-            mkdir -p "$ccrhome/.claude-code-router"
-            install -m644 ${ccrConfig} "$ccrhome/.claude-code-router/config.json"
-            rm -f "$ccrhome/.claude-code-router/.claude-code-router.pid"
-            HOME="$ccrhome" ${pkgs.claude-code-router}/bin/ccr start >"$ccrhome/ccr.log" 2>&1 &
-            ccr=$!
-            trap 'kill "$ccr" 2>/dev/null' EXIT
-
             # bf16 KV is lossless; 262144 is the model's native window.
-            ${seppia}/bin/seppia serve "$model" \
+            exec ${seppia}/bin/seppia serve "$model" \
               --drafter dflash2 --drafter-path "$dir/DFlash2" \
               --quant kv=bf16 --embed-host --ctx "''${QWEN4_CTX:-262144}" \
               --host "''${QWEN4_HOST:-127.0.0.1}" --port 8003 --model-id qwen4 "$@"
@@ -435,11 +405,11 @@
 
       bonsai-code = makeLocalCode { name = "bonsai"; port = 8090; };
       inkling-code = makeLocalCode { name = "inkling"; port = 8093; };
-      # Talks to claude-code-router (:8095); the context size comes from seppia.
+      # seppia's native Anthropic API on :8003; it reports the context size
+      # as max_model_len.
       qwen4-code = makeLocalCode {
         name = "qwen4";
-        port = 8095;
-        ctxPort = 8003;
+        port = 8003;
         ctxUrl = "/v1/models";
         ctxJq = ".data[0].max_model_len";
         ssh = true;

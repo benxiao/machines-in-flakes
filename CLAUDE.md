@@ -101,14 +101,13 @@ Notes:
 
 ### Qwen4 via seppia (local LLM, wotan)
 
-`qwen4` is Qwen4-35B-A3B (unsloth UD-Q4_K_XL, 2 shards, 34 GB + DFlash2 drafter, sha256-verified, auto-download to `$HOME/models/qwen4`) on `seppia` (sfumato-ai, BUSL-1.1, pinned rev, `cudaArch = 86`, CUDA 12.8). ~310 tok/s on code, ~225 on prose (llama.cpp: ~50).
+`qwen4` is Qwen4-35B-A3B (unsloth UD-Q4_K_XL, 2 shards, 34 GB + DFlash2 drafter, sha256-verified, auto-download to `$HOME/models/qwen4`) on `seppia` (sfumato-ai, BUSL-1.1, pinned rev, `cudaArch = 86`, CUDA 12.8). `qwen4 bench` with DFlash2 + bf16 KV (2026-12-13, seppia `72b9942`): ~570 tok/s on code (HumanEval), ~370 on short prompts, ~310 on agent sessions (llama.cpp: ~50).
 
-- `qwen4 serve`: built-in chat UI + OpenAI API on `localhost:8003`, ctx 262144, lossless bf16 KV, DFlash2 drafting; uses ~23.4 GB VRAM and ~20 GB pinned host RAM. Any other argument goes to seppia (`qwen4 bench`, `qwen4 doctor <model>`)
-- seppia only serves `/v1/chat/completions`, so `serve` also runs claude-code-router on `localhost:8095` (Anthropic `/v1/messages` → OpenAI), with `HOME=~/.local/state/qwen4-ccr`; it is killed when the server exits
-- The router's `reasoning` transformer turns seppia's `reasoning_content` into thinking blocks (without it, ccr drops the thinking and `qwen4-code` shows none). qwen4 thinks briefly by design: the template's default effort is already `high` (`xhigh`/`low`/`off` via `chat_template_kwargs.reasoning_effort`)
-- Token usage needs two more router transformers: `streamoptions` (seppia reports usage in a stream only when asked) and `usagefold` (`qwen4/ccr-usagefold.js`, local). ccr 2.0.0 never reads the usage chunk that comes after `finish_reason`, and `reasoning` drops the `finish_reason` chunk (empty delta). Without them the context meter stays at 0% and tool calls end as `end_turn`
+- `qwen4 serve`: built-in chat UI, OpenAI API (`/v1/chat/completions`) and native Anthropic API (`/v1/messages`, `/v1/messages/count_tokens`) on `localhost:8003`, ctx 262144, lossless bf16 KV, DFlash2 drafting; uses ~24 GB VRAM and ~20 GB pinned host RAM. Any other argument goes to seppia (`qwen4 bench`, `qwen4 doctor <model>`)
+- `qwen4/seppia-anthropic-usage.patch`: upstream `/v1/messages` reports `input_tokens` as the whole prompt plus the cached part again as `cache_read_input_tokens` (OpenAI semantics). Claude Code adds the two, so without the patch its context meter reads up to 2x and it compacts far too early. Check whether upstream fixed it before bumping the rev
+- qwen4 thinks briefly by design: the template's default effort is already `high` (`xhigh`/`low`/`off` via `chat_template_kwargs.reasoning_effort`). `/v1/messages` returns 400 for content blocks it doesn't know (e.g. `document`)
 - Runtime env: `QWEN4_CTX`, `QWEN4_DIR`, `QWEN4_HOST`
-- `.#qwen4-code` — `makeLocalCode` against the router on 8095, reading the context size from seppia's `/v1/models` (`max_model_len`). It sets `ssh = true` (`LOCAL_SANDBOX_SSH=1`): `~/.ssh/id_rsa`, `config` and `known_hosts` are mounted read-only so it can `git push` and `ssh athena`. That is the main key (full GitHub-account access), and a session on athena is not sandboxed. A wrapper runs `ssh -F ~/.ssh/config`, because in the sandbox's user namespace root-owned files look like they belong to nobody, and ssh then refuses `/etc/ssh/ssh_config.d`
+- `.#qwen4-code` — `makeLocalCode` against seppia's `/v1/messages` on 8003, reading the context size from seppia's `/v1/models` (`max_model_len`). It sets `ssh = true` (`LOCAL_SANDBOX_SSH=1`): `~/.ssh/id_rsa`, `config` and `known_hosts` are mounted read-only so it can `git push` and `ssh athena`. That is the main key (full GitHub-account access), and a session on athena is not sandboxed. A wrapper runs `ssh -F ~/.ssh/config`, because in the sandbox's user namespace root-owned files look like they belong to nobody, and ssh then refuses `/etc/ssh/ssh_config.d`
 
 ### Machines
 
@@ -124,7 +123,7 @@ All `hostId` values are the placeholder `"00000000"`, and the running hosts use 
 ## nixpkgs Inputs
 
 - `nixpkgs` → `nixos-26.05` (stable, default)
-- `nixpkgs-unstable` → `nixos-unstable-small` (Python env, `ffmpeg-full`, `markitdown`, `bubblewrap`, bonsai build, seppia + claude-code-router, opencode)
+- `nixpkgs-unstable` → `nixos-unstable-small` (Python env, `ffmpeg-full`, `markitdown`, `bubblewrap`, bonsai build, seppia, opencode)
 - `nixpkgs-master` → `master` (helix, claude-code)
 - `home-manager` → `release-26.05` (follows `nixpkgs`)
 - `nixos-hardware` → `master` (e.g. ThinkPad T490 module)
