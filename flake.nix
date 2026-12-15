@@ -1258,6 +1258,10 @@
               })
               ({ pkgs, ... }: {
                 networking.hostId = "00000000"; # replace: run `head -c 8 /etc/machine-id` on wotan
+                programs.steam = {
+                  enable = true;
+                  remotePlay.openFirewall = true;
+                };
                 # Flatpak for apps nixpkgs serves poorly, e.g. Bambu Studio: unfree, so
                 # never in the binary cache, and Flathub is Bambu's own Linux build.
                 services.flatpak.enable = true;
