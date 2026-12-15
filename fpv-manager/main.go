@@ -15,11 +15,12 @@ import (
 var appVersion = "dev"
 
 type App struct {
-	routes     []string // registered route patterns (for the usage report)
-	db         *pgxpool.Pool
-	videoDir   string
-	ffmpegPath string
-	nvencOK    atomic.Bool
+	routes       []string // registered route patterns (for the usage report)
+	db           *pgxpool.Pool
+	videoDir     string
+	telemetryDir string
+	ffmpegPath   string
+	nvencOK      atomic.Bool
 }
 
 // systemTimezone reads the IANA timezone name from /etc/localtime symlink.
@@ -63,8 +64,16 @@ func main() {
 		log.Fatalf("create video dir: %v", err)
 	}
 
+	telemetryDir := os.Getenv("FPV_TELEMETRY_DIR")
+	if telemetryDir == "" {
+		telemetryDir = "/var/lib/fpv-manager/telemetry"
+	}
+	if err := initTelemetryDir(telemetryDir); err != nil {
+		log.Fatalf("telemetry dir: %v", err)
+	}
+
 	ffmpegPath := os.Getenv("FPV_FFMPEG")
-	app := &App{db: pool, videoDir: videoDir, ffmpegPath: ffmpegPath}
+	app := &App{db: pool, videoDir: videoDir, telemetryDir: telemetryDir, ffmpegPath: ffmpegPath}
 	if err := app.initSchema(ctx); err != nil {
 		log.Fatalf("init schema: %v", err)
 	}

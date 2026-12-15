@@ -93,6 +93,14 @@ func (a *App) registerRoutes(mux *routeMux) {
 	mux.HandleFunc("/mcus/{id}/edit", a.handleMCUEdit)
 	mux.HandleFunc("POST /mcus/{id}/delete", a.handleMCUDelete)
 
+	mux.HandleFunc("/telemetry-loggers/new", a.handleTelemetryLoggerNew)
+	mux.HandleFunc("/telemetry-loggers/{id}/edit", a.handleTelemetryLoggerEdit)
+	mux.HandleFunc("POST /telemetry-loggers/{id}/delete", a.handleTelemetryLoggerDelete)
+
+	mux.HandleFunc("GET /api/v1/telemetry/health", a.telemetryAuth(a.handleTelemetryHealth))
+	mux.HandleFunc("POST /api/v1/telemetry/flights", a.telemetryAuth(a.handleTelemetryCreate))
+	mux.HandleFunc("PUT /api/v1/telemetry/flights/{id}/data", a.telemetryAuth(a.handleTelemetryData))
+
 	mux.HandleFunc("POST /log/{id}/checklist", a.handleSessionChecklistSave)
 
 	mux.HandleFunc("/checklist-items/new", a.handleChecklistItemNew)

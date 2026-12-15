@@ -160,6 +160,12 @@ func (a *App) handleSettings(w http.ResponseWriter, r *http.Request) {
 		}
 		clRows.Close()
 	}
+	loggers, err := a.telemetryLoggers(r)
+	if err != nil {
+		httpErr(w, err)
+		return
+	}
+	page.Loggers = loggers
 	render(w, "settings", page)
 }
 

@@ -112,6 +112,7 @@ func initTemplates() {
 	add("radio-protocol-form", radioProtocolFormTmpl)
 	add("mcu-form", mcuFormTmpl)
 	add("checklist-item-form", checklistItemFormTmpl)
+	add("telemetry-logger-form", telemetryLoggerFormTmpl)
 	add("weather", weatherTmpl)
 	add("stats", statsTmpl)
 }

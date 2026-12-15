@@ -155,6 +155,24 @@ document.getElementById('pref-show-quick').checked = localStorage.getItem('showQ
   </tbody></table></div>
   {{else}}<p class="muted">No MCUs yet. <a href="/mcus/new">Add one.</a></p>{{end}}
 </div>
+
+<div class="section">
+  <div class="section-header">
+    <h3>Telemetry Loggers</h3>
+    <a href="/telemetry-loggers/new" class="btn btn-sm btn-secondary">+ Add</a>
+  </div>
+  {{if .Loggers}}
+  <div class="table-wrap"><table>
+  <thead><tr><th>Name</th><th>Device</th><th>Firmware</th><th>Flights</th><th>Last seen</th></tr></thead>
+  <tbody>
+  {{range .Loggers}}<tr style="cursor:pointer" onclick="window.location='/telemetry-loggers/{{.ID}}/edit'">
+    <td><strong>{{.Name}}</strong></td>
+    <td>{{or .DeviceID "—"}}</td><td>{{or .Firmware "—"}}</td><td>{{.Flights}}</td>
+    <td>{{or .LastSeen "never"}}</td>
+  </tr>{{end}}
+  </tbody></table></div>
+  {{else}}<p class="muted">No telemetry loggers yet. <a href="/telemetry-loggers/new">Add one.</a></p>{{end}}
+</div>
 {{end}}`
 
 const brandFormTmpl = `{{define "content"}}

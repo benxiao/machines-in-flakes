@@ -1128,7 +1128,7 @@
                 })
               (makeGoService {
                 pname = "fpv-manager";
-                version = "0.13.2";
+                version = "0.14.0";
                 src = ./fpv-manager;
                 vendorHash = "sha256-Qs23BHgrlK0P5BREEzS5Y/2G7mL1pcSd1k3z8NUw/mM=";
                 description = "FPV Drone Inventory Manager";
@@ -1138,6 +1138,7 @@
                 dbName = "fpv_manager";
                 extraEnv = {
                   FPV_VIDEO_DIR = "/var/lib/fpv-manager/videos";
+                  FPV_TELEMETRY_DIR = "/var/lib/fpv-manager/telemetry";
                   FPV_FFMPEG = "${unstable.ffmpeg-full}/bin/ffmpeg";
                 };
               })

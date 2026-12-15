@@ -480,6 +480,7 @@ type SettingsPage struct {
 	Cells          []CellRow
 	RadioProtocols []RadioProtocolRow
 	MCUs           []MCURow
+	Loggers        []TelemetryLogger
 	Config         AppConfig
 	ChecklistItems []ChecklistItem
 }

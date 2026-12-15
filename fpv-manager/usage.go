@@ -41,8 +41,8 @@ func trackable(method, path string) bool {
 	if method != http.MethodGet && method != http.MethodPost {
 		return false
 	}
-	if path == "" || path == "/" {
-		return false
+	if path == "" || path == "/" || strings.HasPrefix(path, "/api/") {
+		return false // 404, the redirect, or a device rather than a person
 	}
 	if method == http.MethodGet && (strings.HasPrefix(path, "/photos/") || strings.HasPrefix(path, "/videos/")) {
 		return false // images and video streams/posters, not pages
