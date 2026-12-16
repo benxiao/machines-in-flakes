@@ -409,7 +409,6 @@
           '';
         };
 
-      bonsai-code = makeLocalCode { name = "bonsai"; port = 8090; };
       inkling-code = makeLocalCode { name = "inkling"; port = 8093; };
       # seppia's native Anthropic API on :8003; it reports the context size
       # as max_model_len.
@@ -463,7 +462,6 @@
       packages.x86_64-linux.bonsai = bonsai;
       packages.x86_64-linux.bonsai-wotan = bonsai-wotan;
       packages.x86_64-linux.local-sandbox = local-sandbox;
-      packages.x86_64-linux.bonsai-code = bonsai-code;
       packages.x86_64-linux.inkling = inkling;
       packages.x86_64-linux.inkling-code = inkling-code;
       packages.x86_64-linux.seppia = seppia;
@@ -1223,7 +1221,7 @@
               (makeRouterMonitorModule { })
               nvidiaModule
               (makeGpuClockLockModule { minClockMHz = 300; maxClockMHz = 900; })
-              { environment.systemPackages = [ bonsai bonsai-code ]; }
+              { environment.systemPackages = [ bonsai ]; }
               # ai-memory CLI for Claude Code hooks (the server runs in docker, ~/ai-memory)
               { environment.systemPackages = [ ai-memory.packages.x86_64-linux.default ]; }
               (makeStorageModule {
@@ -1279,7 +1277,7 @@
                   };
                 };
               })
-              { environment.systemPackages = [ bonsai-wotan bonsai-code inkling inkling-code qwen4 qwen4-code locmodel unstable.opencode ]; }
+              { environment.systemPackages = [ bonsai-wotan inkling inkling-code qwen4 qwen4-code locmodel unstable.opencode ]; }
               # wotan is a shared dev box (the user and Claude): let rxiao run
               # nixos-rebuild without a password so Claude can switch after
               # flake edits. Effectively root for rxiao, who is already

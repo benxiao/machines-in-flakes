@@ -82,7 +82,7 @@ Notes:
 - Model auto-downloads (6 GB, sha256-verified) to `$HOME/models/bonsai`. Runtime env: `BONSAI_CTX`, `BONSAI_DIR`, `BONSAI_HOST`, `BONSAI_VRAM_MARGIN`; extra arguments go to llama.cpp (e.g. `bonsai serve -np 2`)
 - `bonsai serve` runs one slot (`-np 1`) at `reasoning_effort` `medium`, set by the server; llama-server ignores the effort Claude Code sends, so `/effort` has no effect
 - Going past the 262144 training context needs YaRN (`--rope-scaling yarn --rope-scale N --yarn-orig-ctx 262144`); a larger `-c` alone is capped by the server
-- `.#bonsai-code` — runs `claude` against the local model server (`localhost:8090`), with a separate `CLAUDE_CONFIG_DIR=$HOME/.claude-local` (requires `bonsai serve` running). It:
+- `*-code` wrappers (`.#inkling-code`, `.#qwen4-code`, built by `makeLocalCode { name, port }`) run `claude` against a local model server (the matching `serve` must be running), with a separate `CLAUDE_CONFIG_DIR=$HOME/.claude-local`. They:
   - reads the server's context size from `/props` and passes it as `CLAUDE_CODE_MAX_CONTEXT_TOKENS` (Claude Code otherwise assumes 1M for an unknown model)
   - sets the reply limit to 32768 on windows of 131072 or more, 8192 otherwise (`CLAUDE_CODE_MAX_OUTPUT_TOKENS` overrides)
   - starts in `bypassPermissions` mode, inside `local-sandbox` (bubblewrap, `.#local-sandbox`): the system is read-only, only the current directory, `~/.claude-local` and the caches (`~/.cache`, `~/go`, `~/.npm`) are writable; the docker socket, `/run/user/$UID` (session D-Bus, ssh/gpg agents) and credentials (`~/.ssh`, `~/.claude`, `~/.claude.json`, `~/.config/ai-memory`, …) are hidden; no_new_privs blocks sudo. It refuses to run from `$HOME` or `/`
@@ -97,7 +97,7 @@ Notes:
 - `inkling serve` also writes its log to `$INKLING_LOG` (default `~/inkling.log`, overwritten on each start) via llama.cpp's `--log-file`
 - Thinking effort comes from the chat template's `reasoning_effort` (default 0.9; `none`/`low`/`medium`/`high`); set with `--chat-template-kwargs '{"reasoning_effort":"medium"}'`
 - Never override `inkling2_loop.loop.count`: at 2 or 4 loop passes the model produces garbage (it is trained for 3)
-- `.#inkling-code` — same as `bonsai-code` (both come from `makeLocalCode { name, port }`), against `inkling serve`
+- `.#inkling-code` — `makeLocalCode` wrapper (see Bonsai section) against `inkling serve`
 
 ### Qwen4 via seppia (local LLM, wotan)
 
