@@ -122,7 +122,10 @@
           # part again as cache_read_input_tokens (OpenAI semantics); Anthropic's
           # input_tokens excludes cached tokens, and Claude Code adds the two, so
           # its context meter would read up to 2x and compact far too early.
-          patches = [ ./qwen4/seppia-anthropic-usage.patch ];
+          # kv-grow left only 256 MiB of VRAM free, so at long context an
+          # image request (the vision encoder allocates its scratch per image)
+          # or the desktop's own use of the GPU hit cudaErrorMemoryAllocation.
+          patches = [ ./qwen4/seppia-anthropic-usage.patch ./qwen4/seppia-kv-grow-headroom.patch ];
           nativeBuildInputs = [ pkgs.cmake pkgs.ninja cudaPackages.cuda_nvcc pkgs.autoAddDriverRunpath ];
           buildInputs = with cudaPackages; [ cuda_cudart cccl libcublas ];
           cmakeFlags = [
@@ -333,10 +336,10 @@
         let
           pkgs = nixpkgs.legacyPackages.x86_64-linux;
           pname = "locmodel";
-          version = "3.7.2";
+          version = "3.8.0";
           src = pkgs.fetchurl {
             url = "https://dl.locmodel.com/LocModel_${version}_amd64.AppImage";
-            hash = "sha256-hB4CDTuJnj7DuQYE0kV6TDtnt0c7s4k3ZeGLDW13e10=";
+            hash = "sha256-BNrG3oqSB60WtSx2IabWeeUNT9pRlPJyc/pY37wLQXw=";
           };
           contents = pkgs.appimageTools.extractType2 { inherit pname version src; };
           # The app launcher puts the bundle's usr/lib on LD_LIBRARY_PATH, and the
@@ -361,6 +364,77 @@
             cp -r ${contents}/usr/share/icons $out/share/icons
           '';
         };
+      # Comfy Desktop (Comfy-Org): Electron app that installs and runs ComfyUI,
+      # by default under ~/ComfyUI-Installs. Run as an AppImage for the same
+      # reason as LocModel: the Python environments it downloads need a normal
+      # /usr/lib. Version and build id come from
+      # https://download.todesktop.com/241130tqe9q3y/latest-linux.yml.
+      comfy-desktop =
+        let
+          pkgs = nixpkgs.legacyPackages.x86_64-linux;
+          pname = "comfy-desktop";
+          version = "1.2.5";
+          build = "2612089j3jd34zh";
+          src = pkgs.fetchurl {
+            url = "https://download.todesktop.com/241130tqe9q3y/comfyui-desktop-2-${version}-build-${build}-x86_64.AppImage";
+            hash = "sha256-Zqc4zz7kH/DIrjlgAoOGO9Abb9/X/5/QChw6PlKKZVQ=";
+          };
+          contents = pkgs.appimageTools.extractType2 { inherit pname version src; };
+        in
+        pkgs.appimageTools.wrapAppImage {
+          inherit pname version;
+          src = contents;
+          extraPkgs = p: [ p.git ];
+          # --no-sandbox: what upstream's desktop entry and README pass.
+          extraInstallCommands = ''
+            source ${pkgs.makeWrapper}/nix-support/setup-hook
+            wrapProgram $out/bin/comfy-desktop --add-flags --no-sandbox
+            install -Dm444 ${contents}/comfyui-desktop-2.desktop $out/share/applications/comfy-desktop.desktop
+            substituteInPlace $out/share/applications/comfy-desktop.desktop --replace-fail 'Exec=AppRun --no-sandbox' 'Exec=comfy-desktop'
+            cp -r ${contents}/usr/share/icons $out/share/icons
+          '';
+        };
+      # Bambu Studio: nixpkgs' package is unfree, so it is never cached and
+      # compiles from source. This is Bambu's own AppImage (the Ubuntu 24.04
+      # build), with webkit2gtk and GStreamer from the FHS env.
+      bambu-studio =
+        let
+          pkgs = nixpkgs.legacyPackages.x86_64-linux;
+          pname = "bambu-studio";
+          version = "02.09.02.65";
+          src = pkgs.fetchurl {
+            url = "https://github.com/bambulab/BambuStudio/releases/download/v${version}/BambuStudio_ubuntu24.04-v${version}-20261208142859.AppImage";
+            hash = "sha256-epT+1ehRFX3W7BiHenZX3W1kByhMWSc20xRFVe1bwEw=";
+          };
+          contents = pkgs.appimageTools.extractType2 { inherit pname version src; };
+        in
+        pkgs.appimageTools.wrapAppImage {
+          inherit pname version;
+          src = contents;
+          extraPkgs = p: [ p.webkitgtk_4_1 p.glib-networking ]
+            ++ (with p.gst_all_1; [ gstreamer gst-plugins-base gst-plugins-good gst-plugins-bad gst-libav ]);
+          # WebKitGTK's DMA-BUF renderer draws blank web views on NVIDIA.
+          profile = ''
+            export WEBKIT_DISABLE_DMABUF_RENDERER=1
+            # NVIDIA's GLX fails with BadAlloc when the 3D view is created (crash,
+            # or a blank view), so draw with Mesa's OpenGL on Vulkan (Zink).
+            export __GLX_VENDOR_LIBRARY_NAME=mesa
+            export __EGL_VENDOR_LIBRARY_FILENAMES=/run/opengl-driver/share/glvnd/egl_vendor.d/50_mesa.json
+            export MESA_LOADER_DRIVER_OVERRIDE=zink
+            export GALLIUM_DRIVER=zink
+            # Without this it asks at start whether to use the system CA bundle.
+            export SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt
+            # "English" switches to en_GB, which the host's locale archive lacks.
+            # NixOS sets the _2_27 name, which takes precedence over LOCALE_ARCHIVE.
+            export LOCALE_ARCHIVE_2_27=${pkgs.glibcLocales}/lib/locale/locale-archive
+            export GIO_EXTRA_MODULES=/usr/lib/gio/modules
+          '';
+          extraInstallCommands = ''
+            install -Dm444 ${contents}/BambuStudio.desktop $out/share/applications/BambuStudio.desktop
+            substituteInPlace $out/share/applications/BambuStudio.desktop --replace-fail 'Exec=AppRun' 'Exec=bambu-studio'
+            install -Dm444 ${contents}/BambuStudio.png $out/share/icons/hicolor/256x256/apps/BambuStudio.png
+          '';
+        };
     in
     {
       packages.x86_64-linux.local-sandbox = local-sandbox;
@@ -370,6 +444,8 @@
       packages.x86_64-linux.qwen4 = qwen4;
       packages.x86_64-linux.qwen4-code = qwen4-code;
       packages.x86_64-linux.locmodel = locmodel;
+      packages.x86_64-linux.comfy-desktop = comfy-desktop;
+      packages.x86_64-linux.bambu-studio = bambu-studio;
 
       nixosConfigurations =
         let
@@ -1158,8 +1234,7 @@
                   enable = true;
                   remotePlay.openFirewall = true;
                 };
-                # Flatpak for apps nixpkgs serves poorly, e.g. Bambu Studio: unfree, so
-                # never in the binary cache, and Flathub is Bambu's own Linux build.
+                # Flatpak for apps nixpkgs serves poorly.
                 services.flatpak.enable = true;
                 systemd.services.flatpak-repo = {
                   description = "Add the Flathub remote";
@@ -1172,13 +1247,16 @@
                     flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
                   '';
                 };
-                home-manager.users.rxiao = { ... }: {
+                home-manager.users.rxiao = { lib, ... }: {
                   programs.bash.shellAliases = {
                     mendeley = "mendeley-reference-manager --no-sandbox";
                   };
+                  # Bambu Studio is unresponsive for more than GNOME's default
+                  # 5 s on every start, which brought up "not responding".
+                  dconf.settings."org/gnome/mutter".check-alive-timeout = lib.hm.gvariant.mkUint32 20000;
                 };
               })
-              { environment.systemPackages = [ inkling inkling-code qwen4 qwen4-code locmodel unstable.opencode ]; }
+              { environment.systemPackages = [ inkling inkling-code qwen4 qwen4-code locmodel comfy-desktop bambu-studio unstable.opencode ]; }
               # wotan is a shared dev box (the user and Claude): let rxiao run
               # nixos-rebuild without a password so Claude can switch after
               # flake edits. Effectively root for rxiao, who is already

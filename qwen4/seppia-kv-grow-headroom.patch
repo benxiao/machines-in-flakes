@@ -1,0 +1,14 @@
+--- a/src/models/qwen4/qwen4.cpp
++++ b/src/models/qwen4/qwen4.cpp
+@@ -27,7 +27,10 @@
+ 
+ constexpr std::size_t k_align_bytes = model::k_align_bytes;
+ constexpr std::size_t k_max_ple_ring_bytes = std::size_t{24} << 20;
+-constexpr std::size_t k_kv_grow_headroom_bytes = std::size_t{256} << 20;
++// Was 256 MiB: too little for a vision encode (it allocates its scratch
++// per image) or for the desktop sharing the GPU, so an image at long context
++// failed with cudaErrorMemoryAllocation.
++constexpr std::size_t k_kv_grow_headroom_bytes = std::size_t{1024} << 20;
+ constexpr double k_mib_bytes = 1048576.0;
+ 
+ struct KvLayoutBytes {
