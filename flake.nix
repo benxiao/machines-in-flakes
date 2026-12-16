@@ -479,9 +479,6 @@
             inherit system;
             config = {
               allowUnfree = true;
-              # openclaw is flagged insecure upstream (LLM parses untrusted content
-              # with full host access); accepted risk — see CLAUDE.md
-              permittedInsecurePackages = [ "openclaw-2026.10.5" ];
             };
             overlays = [
               (final: prev: {
@@ -1285,7 +1282,7 @@
                   };
                 };
               })
-              { environment.systemPackages = [ bonsai-wotan bonsai-code inkling inkling-code qwen4 qwen4-code locmodel unstable.opencode unstable.openclaw ]; }
+              { environment.systemPackages = [ bonsai-wotan bonsai-code inkling inkling-code qwen4 qwen4-code locmodel unstable.opencode ]; }
               # wotan is a shared dev box (the user and Claude): let rxiao run
               # nixos-rebuild without a password so Claude can switch after
               # flake edits. Effectively root for rxiao, who is already
