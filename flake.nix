@@ -6,11 +6,12 @@
 
   inputs.nixos-hardware.url = "github:NixOS/nixos-hardware/master";
   inputs.vscode-server.url = "github:msteen/nixos-vscode-server";
+  inputs.ai-memory.url = "github:akitaonrails/ai-memory/v3.7.4";
   inputs.home-manager = {
     url = "github:nix-community/home-manager/release-26.05";
     inputs.nixpkgs.follows = "nixpkgs";
   };
-  outputs = { self, nixpkgs, nixpkgs-unstable, nixpkgs-master, nixos-hardware, vscode-server, home-manager }:
+  outputs = { self, nixpkgs, nixpkgs-unstable, nixpkgs-master, nixos-hardware, vscode-server, home-manager, ai-memory }:
     let
       # Qwen 3.8 27B as PrismML's ternary "Bonsai 2.5", on athena's RTX 2070
       # (8 GB) and wotan's RTX 3090 (24 GB). The PTQ1_0 weights need PrismML's llama.cpp fork; stock
@@ -1229,6 +1230,8 @@
               nvidiaModule
               (makeGpuClockLockModule { minClockMHz = 300; maxClockMHz = 900; })
               { environment.systemPackages = [ bonsai bonsai-code ]; }
+              # ai-memory CLI for Claude Code hooks (the server runs in docker, ~/ai-memory)
+              { environment.systemPackages = [ ai-memory.packages.x86_64-linux.default ]; }
               (makeStorageModule {
                 extraPools = [ "blue2t" "c7" "exos12" "exos16" "tm1t" ];
               })
