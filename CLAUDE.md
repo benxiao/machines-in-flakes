@@ -114,7 +114,7 @@ Notes:
 | Hostname | Hardware | Notes |
 |----------|----------|-------|
 | `apollo` | Lenovo ThinkPad T490 (Intel) | Laptop with desktop apps, printer, Python env |
-| `athena` | AMD Ryzen 7 3700X | Headless home server (no X/GNOME): Go web services + PostgreSQL + sanoid, NVIDIA (clock-locked), VSCode Server, bonsai, extra ZFS pools (blue2t, c7, exos12, exos16, tm1t), drive-monitor + smartd |
+| `athena` | AMD Ryzen 7 3700X | Headless home server (no X/GNOME): Go web services + PostgreSQL + sanoid, NVIDIA (clock-locked), bonsai, extra ZFS pools (blue2t, c7, exos12, exos16, tm1t), drive-monitor + smartd |
 | `wotan` | Intel i5-13500 | Desktop with NVIDIA, Flatpak/Flathub, bonsai-wotan, inkling, qwen4 (seppia), opencode; shared dev box: `rxiao` may run `sudo nixos-rebuild` without a password (so Claude can switch after flake edits) |
 | `dante` | AMD Ryzen 3950X | Desktop with NVIDIA, Steam, Temporal, PostgreSQL, extra pools (dante, tank) |
 
@@ -127,7 +127,6 @@ All `hostId` values are the placeholder `"00000000"`, and the running hosts use 
 - `nixpkgs-master` → `master` (helix, claude-code)
 - `home-manager` → `release-26.05` (follows `nixpkgs`)
 - `nixos-hardware` → `master` (e.g. ThinkPad T490 module)
-- `vscode-server` → `msteen/nixos-vscode-server`
 
 Note: the `unstable` import carries an overlay that disables the `pandas-stubs` check phase on python314 (its test suite fails on Python 3.14 in nixos-unstable-small).
 

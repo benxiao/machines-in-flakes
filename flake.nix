@@ -5,13 +5,12 @@
   inputs.nixpkgs-master.url = "github:nixos/nixpkgs/master";
 
   inputs.nixos-hardware.url = "github:NixOS/nixos-hardware/master";
-  inputs.vscode-server.url = "github:msteen/nixos-vscode-server";
   inputs.ai-memory.url = "github:akitaonrails/ai-memory/v3.7.4";
   inputs.home-manager = {
     url = "github:nix-community/home-manager/release-26.05";
     inputs.nixpkgs.follows = "nixpkgs";
   };
-  outputs = { self, nixpkgs, nixpkgs-unstable, nixpkgs-master, nixos-hardware, vscode-server, home-manager, ai-memory }:
+  outputs = { self, nixpkgs, nixpkgs-unstable, nixpkgs-master, nixos-hardware, home-manager, ai-memory }:
     let
       # Qwen 3.8 27B as PrismML's ternary "Bonsai 2.5", on athena's RTX 2070
       # (8 GB) and wotan's RTX 3090 (24 GB). The PTQ1_0 weights need PrismML's llama.cpp fork; stock
@@ -996,7 +995,6 @@
                 in
                 {
                   networking.hostId = "00000000"; # replace: run `head -c 8 /etc/machine-id` on athena
-                  services.vscode-server.enable = true;
 
                   # Periodic SMART health checks on all drives (logs to the
                   # journal — journalctl -u smartd — no notification method
@@ -1233,7 +1231,6 @@
               })
               (makeServerModule { })
               amdCpuModule
-              vscode-server.nixosModule
               (makePython3Module { })
               googleSDKPackageModule
             ];
