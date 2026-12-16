@@ -33,7 +33,7 @@ cd filebrowser && golangci-lint run # lint (golangci-lint, gopls, go-mockery are
 
 `flake.nix` has two top-level parts:
 
-1. **Flake packages** (`packages.x86_64-linux`) — the `bonsai` family (see below).
+1. **Flake packages** (`packages.x86_64-linux`) — local LLM servers and their wrappers (`inkling`, `qwen4`, …; see below).
 2. **`nixosConfigurations`** — four machines, each built from `makeSystemModule { hostName, extraModules }`.
 
 Reusable modules are local `let` bindings:
@@ -73,16 +73,6 @@ Notes:
 - The PostgreSQL server runs on athena only (dante just installs the `postgresql` package), with nightly dumps (`postgresqlBackup`) for `filebrowser`, `fpv_manager`, `kanban`, `stl_review`.
 - Sanoid takes ZFS snapshots on athena's data pools (`blue2t`, `c7`, `exos12`, `exos16`, `tm1t`); `c7/tv` uses the daily-only "media" template.
 
-### Bonsai (local LLM)
-
-`bonsai` is Qwen 3.8 27B ("Bonsai 2.5") running via PrismML's llama.cpp fork (stock llama.cpp/ollama can't load the PTQ1_0 weights). Built with `cudaPackages_12_8`, pinned fork rev `prism-b12232-f702476`.
-
-- `.#bonsai` — athena (RTX 2070 8 GB, `cudaArch = 75`); `nix run .#bonsai` chats in the terminal, `nix run .#bonsai -- serve` runs web UI + OpenAI API on `localhost:8090`
-- `.#bonsai-wotan` — wotan (RTX 3090 24 GB, `cudaArch = 86`, default ctx 262144)
-- Model auto-downloads (6 GB, sha256-verified) to `$HOME/models/bonsai`. Runtime env: `BONSAI_CTX`, `BONSAI_DIR`, `BONSAI_HOST`, `BONSAI_VRAM_MARGIN`; extra arguments go to llama.cpp (e.g. `bonsai serve -np 2`)
-- `bonsai serve` runs one slot (`-np 1`) at `reasoning_effort` `medium`, set by the server; llama-server ignores the effort Claude Code sends, so `/effort` has no effect
-- Going past the 262144 training context needs YaRN (`--rope-scaling yarn --rope-scale N --yarn-orig-ctx 262144`); a larger `-c` alone is capped by the server
-
 ### Inkling (local LLM, wotan)
 
 `inkling` is Thinking Machines' Inkling-2-Mini (unsloth `Mainline_Support` UD-Q4_K_XL GGUF, 17.6 GB, sha256-verified, auto-downloads to `$HOME/models/inkling2`) on upstream llama.cpp b13004 (`cudaArch = 86`). It was the strongest local model in the 2026-12 tests when given 32k+ tokens to think.
@@ -118,8 +108,8 @@ Notes:
 | Hostname | Hardware | Notes |
 |----------|----------|-------|
 | `apollo` | Lenovo ThinkPad T490 (Intel) | Laptop with desktop apps, printer, Python env |
-| `athena` | AMD Ryzen 7 3700X | Headless home server (no X/GNOME): Go web services + PostgreSQL + sanoid, NVIDIA (clock-locked), bonsai, extra ZFS pools (blue2t, c7, exos12, exos16, tm1t), drive-monitor + smartd |
-| `wotan` | Intel i5-13500 | Desktop with NVIDIA, Flatpak/Flathub, bonsai-wotan, inkling, qwen4 (seppia), opencode; shared dev box: `rxiao` may run `sudo nixos-rebuild` without a password (so Claude can switch after flake edits) |
+| `athena` | AMD Ryzen 7 3700X | Headless home server (no X/GNOME): Go web services + PostgreSQL + sanoid, NVIDIA (clock-locked), extra ZFS pools (blue2t, c7, exos12, exos16, tm1t), drive-monitor + smartd |
+| `wotan` | Intel i5-13500 | Desktop with NVIDIA, Flatpak/Flathub, inkling, qwen4 (seppia), opencode; shared dev box: `rxiao` may run `sudo nixos-rebuild` without a password (so Claude can switch after flake edits) |
 | `dante` | AMD Ryzen 3950X | Desktop with NVIDIA, Steam, Temporal, PostgreSQL, extra pools (dante, tank) |
 
 All `hostId` values are the placeholder `"00000000"`, and the running hosts use it. ZFS pools record the hostid, so leave it unless deliberately migrating a host's pools.
@@ -127,7 +117,7 @@ All `hostId` values are the placeholder `"00000000"`, and the running hosts use 
 ## nixpkgs Inputs
 
 - `nixpkgs` → `nixos-26.05` (stable, default)
-- `nixpkgs-unstable` → `nixos-unstable-small` (Python env, `ffmpeg-full`, `markitdown`, `bubblewrap`, bonsai build, seppia, opencode)
+- `nixpkgs-unstable` → `nixos-unstable-small` (Python env, `ffmpeg-full`, `markitdown`, `bubblewrap`, inkling build, seppia, opencode)
 - `nixpkgs-master` → `master` (helix, claude-code)
 - `home-manager` → `release-26.05` (follows `nixpkgs`)
 - `nixos-hardware` → `master` (e.g. ThinkPad T490 module)
@@ -152,5 +142,4 @@ Note: the `unstable` import carries an overlay that disables the `pandas-stubs` 
 - `python_templates/` — dev-shell templates for ad-hoc Python envs (not used by the machines)
 - `gdk/shell.nix` — shell with Google Cloud SDK + GKE auth plugin
 - `helix/` — helix config (config.toml, languages.toml)
-- `bonsai-chat-template.jinja` — chat template for the bonsai model (used by `bonsai serve`; accepts system messages after the first)
 - `.sops.yaml` — sops/age creation rule for wotan secrets (`secrets/wotan/*.yaml`); groundwork only: there is no `secrets/` directory and no sops-nix input yet

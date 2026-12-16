@@ -12,102 +12,6 @@
   };
   outputs = { self, nixpkgs, nixpkgs-unstable, nixpkgs-master, nixos-hardware, home-manager, ai-memory }:
     let
-      # Qwen 3.8 27B as PrismML's ternary "Bonsai 2.5", on athena's RTX 2070
-      # (8 GB) and wotan's RTX 3090 (24 GB). The PTQ1_0 weights need PrismML's llama.cpp fork; stock
-      # llama.cpp and ollama cannot load them.
-      #   nix run .#bonsai            # chat in the terminal
-      #   nix run .#bonsai -- serve   # web UI + OpenAI API on localhost:8090
-      # cudaArch: one GPU generation only, much faster build (75 = Turing,
-      # 86 = Ampere). `.#bonsai` is athena's; on wotan use the installed
-      # `bonsai` command or `.#bonsai-wotan`.
-      # ctx: default context size, overridden at run time by BONSAI_CTX.
-      makeBonsai = { cudaArch, ctx ? 32768 }:
-        let
-          pkgs = import nixpkgs-unstable {
-            system = "x86_64-linux";
-            config.allowUnfree = true;
-          };
-
-          llama-cpp-prism = (pkgs.llama-cpp.override {
-            cudaSupport = true;
-            # 13.3 builds of the fork are reported to segfault on Linux
-            cudaPackages = pkgs.cudaPackages_12_8;
-            # nodejs_latest (web UI build) is not in the cache and takes
-            # hours to compile
-            nodejs_latest = pkgs.nodejs_24;
-          }).overrideAttrs (old: rec {
-            pname = "llama-cpp-prism";
-            version = "b12232-f702476";
-            src = pkgs.fetchFromGitHub {
-              owner = "PrismML-Eng";
-              repo = "llama.cpp";
-              rev = "prism-${version}";
-              hash = "sha256-16G8aMoQ96nLrQ7AhSyjA83s3Q8/I3KcwAgcNN9YqVc=";
-            };
-            npmDepsHash = "sha256-XLtEZsSFdk+2SyfXzBp8HQ2e27PQPpDCn1YjePU1/9w=";
-            # The fork keeps the older upstream layout (web UI in tools/ui,
-            # no publint step); current nixpkgs expects ui/lib/ui.
-            npmRoot = "tools/ui";
-            preConfigure = ''
-              pushd tools/ui
-              LLAMA_BUILD_NUMBER=12232 npm run build
-              popd
-            '';
-            # later -D flags win over the ones inherited from nixpkgs
-            cmakeFlags = old.cmakeFlags ++ [
-              "-DCMAKE_CUDA_ARCHITECTURES=${cudaArch}"
-              "-DGGML_CUDA_FA_ALL_QUANTS=ON" # quantized KV cache + flash attention
-              "-DLLAMA_BUILD_NUMBER=12232"
-              "-DLLAMA_BUILD_COMMIT=f702476"
-            ];
-            doCheck = false;
-          });
-        in
-        pkgs.writeShellApplication {
-          name = "bonsai";
-          runtimeInputs = [ pkgs.curl pkgs.coreutils ];
-          text = ''
-            dir="''${BONSAI_DIR:-$HOME/models/bonsai}"
-            file=Ternary-Bonsai-2.5-27B-PTQ1_0.gguf
-            model="$dir/$file"
-
-            if [ ! -f "$model" ]; then
-              mkdir -p "$dir"
-              echo "Downloading $file (6.0 GB) to $dir" >&2
-              curl -fL --retry 5 -C - -o "$model.part" \
-                "https://huggingface.co/prism-ml/Ternary-Bonsai-2.5-27B-GGUF/resolve/main/$file"
-              echo "929560ec9d37cf3cadd4b00cc87b51c570082a628dd830b4692dc0b2ed18dbbe  $model.part" \
-                | sha256sum -c -
-              mv "$model.part" "$model"
-            fi
-
-            bin=llama-cli
-            extra=()
-            if [ "''${1:-}" = serve ]; then
-              shift
-              bin=llama-server
-              extra=(--host "''${BONSAI_HOST:-127.0.0.1}" --port 8090 -np 1
-                # the model's own template, except that it accepts system
-                # messages after the first one (Claude Code sends them)
-                --chat-template-file ${./bonsai-chat-template.jinja})
-            fi
-
-            # No -ngl: llama.cpp fits as many layers on the GPU as there is
-            # free VRAM (other users such as Frigate keep theirs) and runs
-            # the rest on the CPU. Extra arguments override these defaults.
-            exec "${llama-cpp-prism}/bin/$bin" -m "$model" \
-              -c "''${BONSAI_CTX:-${toString ctx}}" -fa on -ctk q8_0 -ctv q8_0 \
-              --fit-target "''${BONSAI_VRAM_MARGIN:-384}" \
-              --temp 1.0 --top-p 0.95 --top-k 20 --min-p 0 \
-              --chat-template-kwargs '{"reasoning_effort":"medium"}' \
-              "''${extra[@]}" "$@"
-          '';
-        };
-
-      bonsai = makeBonsai { cudaArch = "75"; };
-      # the model's full context; its q8 KV cache takes about 9 GB
-      bonsai-wotan = makeBonsai { cudaArch = "86"; ctx = 262144; };
-
       # Inkling-2-Mini (Thinking Machines; 24 layers, the middle 12 run three
       # times per token) on wotan's RTX 3090. Upstream llama.cpp; unsloth's
       # "Mainline_Support" GGUF is the one stock llama.cpp loads. Best of the
@@ -459,8 +363,6 @@
         };
     in
     {
-      packages.x86_64-linux.bonsai = bonsai;
-      packages.x86_64-linux.bonsai-wotan = bonsai-wotan;
       packages.x86_64-linux.local-sandbox = local-sandbox;
       packages.x86_64-linux.inkling = inkling;
       packages.x86_64-linux.inkling-code = inkling-code;
@@ -1221,7 +1123,6 @@
               (makeRouterMonitorModule { })
               nvidiaModule
               (makeGpuClockLockModule { minClockMHz = 300; maxClockMHz = 900; })
-              { environment.systemPackages = [ bonsai ]; }
               # ai-memory CLI for Claude Code hooks (the server runs in docker, ~/ai-memory)
               { environment.systemPackages = [ ai-memory.packages.x86_64-linux.default ]; }
               (makeStorageModule {
@@ -1277,7 +1178,7 @@
                   };
                 };
               })
-              { environment.systemPackages = [ bonsai-wotan inkling inkling-code qwen4 qwen4-code locmodel unstable.opencode ]; }
+              { environment.systemPackages = [ inkling inkling-code qwen4 qwen4-code locmodel unstable.opencode ]; }
               # wotan is a shared dev box (the user and Claude): let rxiao run
               # nixos-rebuild without a password so Claude can switch after
               # flake edits. Effectively root for rxiao, who is already
