@@ -139,7 +139,10 @@
           '';
         };
 
-      qwen4 =
+      # `quant`/`sha1` pick the unsloth GGUF (shard 2, the n-gram table, is the
+      # same file in every quant of this family; `sha2` is its hash). `ctx` is
+      # the default context; `serveFlags` are the per-GPU seppia flags.
+      makeQwen4 = { quant, sha1, sha2, ctx, serveFlags }:
         let
           pkgs = nixpkgs-unstable.legacyPackages.x86_64-linux;
         in
@@ -156,12 +159,12 @@
               echo "$3  $1.part" | sha256sum -c -
               mv "$1.part" "$1"
             }
-            hf=https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/resolve/main/UD-Q4_K_XL
-            model="$dir/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf"
-            fetch "$model" "$hf/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf" \
-              c70ce391c1a6bb464837e52c5c5648292cb48b7ab38fb01b2238ed0676b97cb8
-            fetch "$dir/Qwen4-35B-A3B-UD-Q4_K_XL-00002-of-00002.gguf" "$hf/Qwen4-35B-A3B-UD-Q4_K_XL-00002-of-00002.gguf" \
-              419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4
+            hf=https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/resolve/main/${quant}
+            model="$dir/Qwen4-35B-A3B-${quant}-00001-of-00002.gguf"
+            fetch "$model" "$hf/Qwen4-35B-A3B-${quant}-00001-of-00002.gguf" \
+              ${sha1}
+            fetch "$dir/Qwen4-35B-A3B-${quant}-00002-of-00002.gguf" "$hf/Qwen4-35B-A3B-${quant}-00002-of-00002.gguf" \
+              ${sha2}
             df=https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2/resolve/main
             fetch "$dir/DFlash2/model.safetensors" "$df/model.safetensors" \
               50dd263ecee4e8e8ec26c1a7c3d3b9630450305483c35cad2f4b60cb7ad3dc9d
@@ -175,16 +178,37 @@
             fi
             shift
 
-            # 524288 ctx (the model's native window is 1048576): bf16 KV would
-            # need 16 GB there, so use seal4 (4.4 bits, ~3 GB at 512K; best
-            # fidelity of seppia's SealKV formats, recalled a needle at 453K).
             exec ${seppia}/bin/seppia serve "$model" \
               --drafter dflash2 --drafter-path "$dir/DFlash2" \
               --vision "$dir/mmproj-BF16.gguf" \
-              --quant kv=seal4 --embed-host --ctx "''${QWEN4_CTX:-524288}" \
+              --embed-host ${nixpkgs.lib.escapeShellArgs serveFlags} \
+              --ctx "''${QWEN4_CTX:-${toString ctx}}" \
               --host "''${QWEN4_HOST:-127.0.0.1}" --port 8003 --model-id qwen4 "$@"
           '';
         };
+
+      qwen4Shard2Sha = "419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4";
+
+      # wotan (24 GB). 524288 ctx (the model's native window is 1048576): bf16
+      # KV would need 16 GB there, so use seal4 (4.4 bits, ~3 GB at 512K; best
+      # fidelity of seppia's SealKV formats, recalled a needle at 453K).
+      qwen4 = makeQwen4 {
+        quant = "UD-Q4_K_XL";
+        sha1 = "c70ce391c1a6bb464837e52c5c5648292cb48b7ab38fb01b2238ed0676b97cb8";
+        sha2 = qwen4Shard2Sha;
+        ctx = 524288;
+        serveFlags = [ "--quant" "kv=seal4" ];
+      };
+
+      # dante (3080 Ti, 12 GB, 48 GB RAM): the smaller IQ4_XS quant, and the
+      # experts that don't fit in VRAM stay in pinned host RAM.
+      qwen4-12g = makeQwen4 {
+        quant = "UD-IQ4_XS";
+        sha1 = "9ac1d6d207656af457571f7acd06896f0af1a71c40cd14ea1c99d2c1d2bd1832";
+        sha2 = qwen4Shard2Sha;
+        ctx = 262144;
+        serveFlags = [ "--quant" "kv=seal2" "--vram-budget" "auto" ];
+      };
 
       # `local-sandbox CMD...`: run CMD in a bubblewrap sandbox for agents driven
       # by local models (they run with bypassPermissions, as rxiao). Inside:
@@ -442,6 +466,7 @@
       packages.x86_64-linux.inkling-code = inkling-code;
       packages.x86_64-linux.seppia = seppia;
       packages.x86_64-linux.qwen4 = qwen4;
+      packages.x86_64-linux.qwen4-12g = qwen4-12g;
       packages.x86_64-linux.qwen4-code = qwen4-code;
       packages.x86_64-linux.locmodel = locmodel;
       packages.x86_64-linux.comfy-desktop = comfy-desktop;
@@ -1310,6 +1335,7 @@
               (makePython3Module { })
               desktopAppsModule
               googleSDKPackageModule
+              { environment.systemPackages = [ qwen4-12g qwen4-code ]; }
             ];
           });
         };

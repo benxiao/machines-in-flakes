@@ -33,7 +33,7 @@ cd filebrowser && golangci-lint run # lint (golangci-lint, gopls, go-mockery are
 
 `flake.nix` has two top-level parts:
 
-1. **Flake packages** (`packages.x86_64-linux`) — local LLM servers and their wrappers (`inkling`, `qwen4`, …; see below).
+1. **Flake packages** (`packages.x86_64-linux`) — local LLM servers and their wrappers (`inkling`, `qwen4`, `qwen4-12g`, …; see below).
 2. **`nixosConfigurations`** — four machines, each built from `makeSystemModule { hostName, extraModules }`.
 
 Reusable modules are local `let` bindings:
@@ -84,14 +84,15 @@ Notes:
 - Never override `inkling2_loop.loop.count`: at 2 or 4 loop passes the model produces garbage (it is trained for 3)
 - `.#inkling-code` — `makeLocalCode` wrapper (see below) against `inkling serve`
 
-### Qwen4 via seppia (local LLM, wotan)
+### Qwen4 via seppia (local LLM, wotan and dante)
 
-`qwen4` is Qwen4-35B-A3B (unsloth UD-Q4_K_XL, 2 shards, 34 GB + DFlash2 drafter, sha256-verified, auto-download to `$HOME/models/qwen4`) on `seppia` (sfumato-ai, BUSL-1.1, pinned rev, `cudaArch = 86`, CUDA 12.8). `qwen4 bench` A/B (2026-12-13, seppia `72b9942`, DFlash2): current config (seal4 KV, 512K, vision) ~540 tok/s on code (HumanEval), ~360 on short prompts, ~260 on agent sessions; the previous bf16 KV / 262K / no-vision config was 10-16% faster (~620 / ~400 / ~310), but cannot fit 512K (llama.cpp: ~50).
+On wotan, `qwen4` is Qwen4-35B-A3B (unsloth UD-Q4_K_XL, 2 shards, 34 GB + DFlash2 drafter, sha256-verified, auto-download to `$HOME/models/qwen4`) on `seppia` (sfumato-ai, BUSL-1.1, pinned rev, `cudaArch = 86`, CUDA 12.8). `qwen4 bench` A/B (2026-12-13, seppia `72b9942`, DFlash2): current config (seal4 KV, 512K, vision) ~540 tok/s on code (HumanEval), ~360 on short prompts, ~260 on agent sessions; the previous bf16 KV / 262K / no-vision config was 10-16% faster (~620 / ~400 / ~310), but cannot fit 512K (llama.cpp: ~50).
 
 - `qwen4 serve`: built-in chat UI, OpenAI API (`/v1/chat/completions`) and native Anthropic API (`/v1/messages`, `/v1/messages/count_tokens`) on `localhost:8003`, ctx 524288 (the model's native window is 1048576, no YaRN needed), `seal4` KV (4.4-bit SealKV, ~3 GB at 512K; bf16 would need ~16 GB), DFlash2 drafting, vision tower (`mmproj-BF16.gguf` sidecar, loaded as int8, ~0.6 GB; images work over `/v1/messages` incl. inside `tool_result`); uses ~24 GB VRAM and ~20 GB pinned host RAM. Prefill ~4K tok/s at 450-520K (a 512K prompt takes ~2 min). Revert to the faster config with `qwen4 serve --no-vision --quant kv=bf16` and `QWEN4_CTX=262144`. Any other argument goes to seppia (`qwen4 bench`, `qwen4 doctor <model>`)
 - `qwen4/seppia-anthropic-usage.patch`: upstream `/v1/messages` reports `input_tokens` as the whole prompt plus the cached part again as `cache_read_input_tokens` (OpenAI semantics). Claude Code adds the two, so without the patch its context meter reads up to 2x and it compacts far too early. Check whether upstream fixed it before bumping the rev
 - qwen4 thinks briefly by design: the template's default effort is already `high` (`xhigh`/`low`/`off` via `chat_template_kwargs.reasoning_effort`). `/v1/messages` returns 400 for content blocks it doesn't know (e.g. `document`)
 - Runtime env: `QWEN4_CTX`, `QWEN4_DIR`, `QWEN4_HOST`
+- dante (3080 Ti 12 GB, 48 GB RAM) installs `.#qwen4-12g`, the same `qwen4` command and `.#qwen4-code`: UD-IQ4_XS, 256K, `seal2` KV, `--vram-budget auto` (~110 of 256 experts per layer on the GPU, ~17 GB pinned host RAM for the rest), DFlash2 and vision. Measured 2026-12-16: decode ~130-155 tok/s on short code/prose prompts, ~2 min to prefill 242K (~1850 tok/s). The 11 GB n-gram table is pinned in RAM when it fits (`PLE io=ram` in the log); when RAM is short seppia reads it from SSD instead (with 32 GB: ~85 tok/s, 6 min prefill)
 - `.#qwen4-code` — `makeLocalCode` against seppia's `/v1/messages` on 8003, reading the context size from seppia's `/v1/models` (`max_model_len`). It sets `ssh = true` (`LOCAL_SANDBOX_SSH=1`): `~/.ssh/id_rsa`, `config` and `known_hosts` are mounted read-only so it can `git push` and `ssh athena`. That is the main key (full GitHub-account access), and a session on athena is not sandboxed. A wrapper runs `ssh -F ~/.ssh/config`, because in the sandbox's user namespace root-owned files look like they belong to nobody, and ssh then refuses `/etc/ssh/ssh_config.d`
 
 ### Local Claude Code wrappers (`makeLocalCode`)
@@ -110,7 +111,7 @@ Notes:
 | `apollo` | Lenovo ThinkPad T490 (Intel) | Laptop with desktop apps, printer, Python env |
 | `athena` | AMD Ryzen 7 3700X | Headless home server (no X/GNOME): Go web services + PostgreSQL + sanoid, NVIDIA (clock-locked), extra ZFS pools (blue2t, c7, exos12, exos16, tm1t), drive-monitor + smartd |
 | `wotan` | Intel i5-13500 | Desktop with NVIDIA, Flatpak/Flathub, inkling, qwen4 (seppia), opencode; shared dev box: `rxiao` may run `sudo nixos-rebuild` without a password (so Claude can switch after flake edits) |
-| `dante` | AMD Ryzen 3950X | Desktop with NVIDIA, Steam, Temporal, PostgreSQL, extra pools (dante, tank) |
+| `dante` | AMD Ryzen 3950X | Desktop with NVIDIA (3080 Ti), qwen4, Steam, Temporal, PostgreSQL, extra pools (dante, tank) |
 
 All `hostId` values are the placeholder `"00000000"`, and the running hosts use it. ZFS pools record the hostid, so leave it unless deliberately migrating a host's pools.
 
