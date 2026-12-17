@@ -390,7 +390,10 @@ type SessionDetailPage struct {
 	Type              string
 	Date              string
 	Duration          int
-	DurationFromVideo bool // Duration is the total video length, not typed in
+	DurationFromVideo bool   // Duration is the total video length, not typed in
+	DateLabel         string // "Sat 5 Dec", with the year if it isn't this one
+	IsToday           bool
+	Missing           string // what could still be filled in: "place and notes"
 	Location          string
 	Notes             string
 	DroneBatteries    []SessionDroneBatteryRow

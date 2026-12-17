@@ -44,6 +44,7 @@ var palette = []colourRole{
 	{"accent-fill", "#cc785c", "#cc785c"},
 	{"rain", "#4d86a8", "#6fa8c9"},
 	{"shadow", "#14141326", "#00000066"},
+	{"letterbox", "#000000", "#000000"}, // behind video, in both themes
 	{"photo-scrim", "#141413cc", "#141413cc"},
 	{"on-photo", "#ff9d97", "#ff9d97"},
 }

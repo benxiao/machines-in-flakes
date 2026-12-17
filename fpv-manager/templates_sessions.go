@@ -201,157 +201,149 @@ const sessionFormTmpl = `{{define "content"}}
 </div>
 {{end}}`
 
-const sessionDetailTmpl = `{{define "content"}}
+const sessionDetailTmpl = `{{define "note"}}<div class="note">
+  <button class="note-view{{if not .Notes}} empty{{end}}" type="button" onclick="noteOpen(this)" title="Edit note">{{if .Notes}}{{.Notes}}{{else}}Add a note{{end}}</button>
+  <form class="note-form" method="POST" onsubmit="return noteSave(this)" hidden>
+    <textarea name="notes" rows="2" aria-label="Note">{{.Notes}}</textarea>
+    <div><button class="btn btn-sm btn-primary" type="submit">Save</button> <button class="btn btn-sm btn-cancel" type="button" onclick="noteClose(this.form)">Cancel</button></div>
+  </form>
+</div>{{end}}
+{{define "checklist"}}<details class="checklist" id="checklist"{{if .IsToday}} open{{end}}>
+  <summary>Preflight checklist <span id="cl-count" class="muted"></span><span id="cl-all-clear" class="wind-ok" hidden>✓ All clear</span></summary>
+  <div class="battery-checks" id="preflight-checks">
+    {{range .Checklist}}<label class="battery-check"><input type="checkbox" data-label="{{.Label}}" {{if .Checked}}checked{{end}} onchange="saveChecklistItem(this)"> {{.Label}}</label>{{end}}
+  </div>
+</details>{{end}}
+{{define "content"}}
+<style>
+.ses-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 16px; }
+.ses-head h2 { text-wrap: balance; }
+.ses { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 32px; align-items: start; }
+.ses-today { margin-bottom: 16px; }
+.clip { margin: 0 0 28px; }
+.clip video { display: block; width: 100%; aspect-ratio: 16/9; max-height: 72vh; object-fit: contain; background: var(--letterbox); border-radius: 12px; }
+.clip-bar { display: flex; align-items: flex-start; gap: 10px; padding-top: 6px; }
+.clip-drone { font-weight: 500; color: var(--ink); padding-top: 7px; white-space: nowrap; }
+.clip-drone:empty { display: none; }
+.note { flex: 1; min-width: 0; }
+.note-view { display: block; width: 100%; min-height: 36px; padding: 7px 0; border: 0; background: none; color: var(--body); font-size: 14px; line-height: 1.5; text-align: left; white-space: pre-wrap; overflow-wrap: anywhere; cursor: text; }
+.note-view.empty { color: var(--muted); }
+.note-view:hover { color: var(--ink); }
+.note-form textarea { min-height: 60px; margin-bottom: 8px; }
+.menu { position: relative; flex: 0 0 auto; }
+.menu > summary { list-style: none; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 8px; color: var(--muted); cursor: pointer; }
+.menu > summary::-webkit-details-marker { display: none; }
+.menu > summary:hover, .menu[open] > summary { background: var(--surface-2); color: var(--ink); }
+.menu-panel { position: absolute; right: 0; top: calc(100% + 4px); z-index: 40; width: 250px; padding: 14px; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 8px 24px var(--shadow); display: grid; gap: 12px; }
+.menu.up .menu-panel { top: auto; bottom: calc(100% + 4px); }
+.menu-panel .btn { width: 100%; text-align: center; }
+.menu-panel form { margin: 0; }
+.menu-file { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 20px 16px; margin-bottom: 24px; }
+.shots img { display: block; width: 100%; aspect-ratio: 4/3; object-fit: cover; border-radius: 12px; cursor: zoom-in; }
+.ses-empty { padding: 36px 20px; text-align: center; border: 1px dashed var(--line-input); border-radius: 12px; color: var(--muted); }
+.ses-empty p { margin: 0 0 14px; }
+.ses-side { position: sticky; top: 72px; }
+.ses-side dl { margin: 0; }
+.ses-side dt { font-size: 12px; color: var(--muted); }
+.ses-side dd { margin: 2px 0 14px; color: var(--ink); overflow-wrap: anywhere; }
+.ses-side .pre { white-space: pre-wrap; }
+.ses-side .packchips { margin-top: 4px; }
+.ses-side .packchip { font-size: 12px; padding: 3px 10px; }
+.checklist > summary { color: var(--ink); font-weight: 500; padding: 6px 0; }
+.checklist .battery-checks { margin-top: 8px; }
+.battery-check:has(input:checked) { border-color: var(--ok); }
+.wind-ok { color: var(--ok); }
+@media (max-width: 900px) {
+  .ses { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .ses-side { position: static; border-top: 1px solid var(--line); padding-top: 20px; }
+}
+@media (max-width: 640px) {
+  .ses-head { margin-bottom: 12px; }
+  .clip { margin-bottom: 22px; }
+  .clip video { width: calc(100% + 24px); margin: 0 -12px; border-radius: 0; }
+}
+@media (pointer: coarse) { .menu > summary { width: 44px; height: 44px; } .note-view { min-height: 44px; padding: 11px 0; } .clip-drone { padding-top: 11px; } .checklist > summary { padding: 11px 0; } .battery-check { padding: 11px 14px; } }
+</style>
 <a class="crumb" href="/log">← Log</a>
-<div class="page-header">
-  <div class="page-header-left">
-    <h2>{{if .Title}}{{.Title}}{{else}}Session #{{.ID}}{{end}}</h2>
-    <div class="summary">{{.DroneNames}} &mdash; {{.Date}}</div>
-  </div>
+<div class="ses-head">
   <div>
-    <a href="/log/{{.ID}}/edit" class="btn btn-secondary"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:5px"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>Edit</a>
+    <h2>{{if .Title}}{{.Title}}{{else if .DroneNames}}{{.DroneNames}}{{else}}Session #{{.ID}}{{end}}</h2>
+    <div class="summary">{{if ne .Type "flight"}}<span class="badge {{badgeClass .Type}}">{{.Type}}</span> {{end}}{{.DateLabel}}{{if and .Title .DroneNames}} · {{.DroneNames}}{{end}}{{if gt .Duration 0}} · <span{{if .DurationFromVideo}} title="Total length of the videos"{{end}}>{{.Duration}} min</span>{{end}}</div>
   </div>
+  <a href="/log/{{.ID}}/edit" class="btn btn-secondary">Edit</a>
 </div>
-<table style="max-width:500px;margin-bottom:24px">
-<tr><td class="muted" style="padding:6px 12px 6px 0;width:120px">Drones</td><td>{{.DroneNames}}</td></tr>
-<tr><td class="muted" style="padding:6px 12px 6px 0">Type</td><td><span class="badge {{badgeClass .Type}}">{{.Type}}</span></td></tr>
-<tr><td class="muted" style="padding:6px 12px 6px 0">Date</td><td>{{.Date}}</td></tr>
-<tr><td class="muted" style="padding:6px 12px 6px 0">Duration</td><td>{{if gt .Duration 0}}{{.Duration}} min{{if .DurationFromVideo}} <span class="muted" style="font-size:12px">(from videos)</span>{{end}}{{else}}<a class="add-link" href="/log/{{.ID}}/edit">+ add duration</a>{{end}}</td></tr>
-<tr><td class="muted" style="padding:6px 12px 6px 0">Location</td><td>{{if .Location}}{{.Location}}{{else}}<a class="add-link" href="/log/{{.ID}}/edit">+ add location</a>{{end}}</td></tr>
-<tr><td class="muted" style="padding:6px 12px 6px 0;vertical-align:top">Notes</td><td style="white-space:pre-wrap">{{if .Notes}}{{.Notes}}{{else}}<a class="add-link" href="/log/{{.ID}}/edit">+ add notes</a>{{end}}</td></tr>
-</table>
 
-{{if .Checklist}}
-<details class="section checklist" id="checklist" style="margin-bottom:24px">
-  <summary><h3 style="display:inline">Preflight Checklist</h3> <span id="cl-count" class="muted" style="font-size:13px;margin-left:6px"></span>
-    <span id="cl-all-clear" style="display:none;color:var(--ok);font-size:13px;font-weight:600;margin-left:6px">✓ All clear</span></summary>
-  <div class="battery-checks" id="preflight-checks" style="margin-top:10px">
-    {{range .Checklist}}
-    <label class="battery-check" style="{{if .Checked}}border-color:var(--ok);{{end}}">
-      <input type="checkbox" data-label="{{.Label}}" {{if .Checked}}checked{{end}} onchange="saveChecklistItem(this)">
-      {{.Label}}
-    </label>
+{{if and .IsToday .Checklist}}<div class="ses-today">{{template "checklist" .}}</div>{{end}}
+
+<div class="ses">
+<div>
+  {{range .Videos}}{{$vid := .}}
+  <figure class="clip" id="video-{{.ID}}">
+    <video controls playsinline preload="none" poster="/videos/{{.ID}}/poster.jpg" data-mobile="/videos/{{.ID}}/mobile.m3u8" data-original="/videos/{{.ID}}"></video>
+    <figcaption class="clip-bar" data-note="/videos/{{.ID}}/note">
+      {{if gt (len $.Drones) 1}}<span class="clip-drone">{{.DroneName}}</span>{{end}}
+      {{template "note" .}}
+      <details class="menu">
+        <summary aria-label="Video options" title="Video options"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></summary>
+        <div class="menu-panel">
+          {{if $.Drones}}<label style="margin:0">Drone
+            <select onchange="saveDrone(this,{{.ID}})" style="margin-top:4px">
+              <option value="">— not set —</option>
+              {{range $.Drones}}<option value="{{.ID}}" {{if eq .ID $vid.DroneID}}selected{{end}}>{{.Label}}</option>{{end}}
+            </select></label>{{end}}
+          <button type="button" class="btn btn-sm btn-secondary" onclick="toggleOriginal(this)">Play original quality</button>
+          <div class="menu-file">{{.OriginalName}}</div>
+          <form method="POST" action="/videos/{{.ID}}/delete"><button class="btn btn-sm btn-danger" type="submit">Delete video</button></form>
+        </div>
+      </details>
+    </figcaption>
+  </figure>
+  {{end}}
+
+  {{if .Photos}}
+  {{if .Videos}}<h3>Photos</h3>{{end}}
+  <div class="shots">
+    {{range .Photos}}
+    <figure style="margin:0">
+      <img src="/photos/{{.ID}}" alt="{{.Notes}}" loading="lazy" onclick="openLightbox(this.src)">
+      <figcaption class="clip-bar" data-note="/photos/{{.ID}}/note">
+        {{template "note" .}}
+        <details class="menu">
+          <summary aria-label="Photo options" title="Photo options"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></summary>
+          <div class="menu-panel"><div class="menu-file">{{.OriginalName}}</div>
+          <form method="POST" action="/photos/{{.ID}}/delete"><button class="btn btn-sm btn-danger" type="submit">Delete photo</button></form></div>
+        </details>
+      </figcaption>
+    </figure>
     {{end}}
   </div>
-</details>
-<script>
-function updateAllClear() {
-  var boxes = document.querySelectorAll('#preflight-checks input[type=checkbox]');
-  var done = Array.from(boxes).filter(function(b){return b.checked;}).length;
-  var allDone = boxes.length > 0 && done === boxes.length;
-  document.getElementById('cl-all-clear').style.display = allDone ? '' : 'none';
-  document.getElementById('cl-count').textContent = allDone ? '' : done + '/' + boxes.length;
-}
-(function(){ // expand on the day of the session
-  var n=new Date(); n.setMinutes(n.getMinutes()-n.getTimezoneOffset());
-  if (n.toISOString().slice(0,10) === '{{.Date}}') document.getElementById('checklist').open = true;
-})();
-function saveChecklistItem(cb) {
-  var label = cb.getAttribute('data-label');
-  cb.closest('label').style.borderColor = cb.checked ? 'var(--ok)' : '';
-  updateAllClear();
-  fetch('/log/{{.ID}}/checklist', {
-    method: 'POST',
-    body: new URLSearchParams({label: label, checked: cb.checked ? '1' : '0'})
-  }).catch(function(e) { console.error('checklist save failed', e); });
-}
-updateAllClear();
-</script>
-{{end}}
+  {{end}}
 
-{{if .Packs}}
-<h3>Packs flown</h3>
-<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:20px">{{range .Packs}}<a class="packchip {{.State}}" style="font-size:12px;padding:3px 10px" href="/packs/{{.PackID}}">{{.Label}}{{if .Drone}} <span style="font-weight:400;opacity:.7">· {{.Drone}}</span>{{end}}</a>{{end}}</div>
-{{end}}
-{{if .DroneBatteries}}
-<h3>Batteries Used</h3>
-<div class="table-wrap" style="max-width:600px;margin-bottom:24px">
-<table>
-<thead><tr><th>Drone</th><th>Brand</th><th>Name</th><th>Cell</th><th>mAh</th><th>Qty</th></tr></thead>
-<tbody>
-{{range .DroneBatteries}}
-<tr>
-  <td>{{.DroneName}}</td>
-  <td class="muted">{{dash .Brand}}</td>
-  <td>{{.Name}}</td>
-  <td class="muted">{{dash .CellLabel}}</td>
-  <td class="muted">{{.CapacityMAh}}</td>
-  <td><strong>{{.Count}}</strong></td>
-</tr>
-{{end}}
-</tbody>
-</table>
-</div>
-{{end}}
-
-<label class="btn btn-secondary" style="margin-bottom:8px">Upload Media<input type="file" id="media-upload-input" accept="video/*,image/*" style="display:none" onchange="handleMediaUpload(this,{{.ID}})"></label>
-<h3>Videos</h3>
-<div id="upload-progress" style="display:none;margin-bottom:16px;max-width:860px">
-  <div style="background:var(--surface-3);border-radius:4px;height:8px;overflow:hidden">
-    <div id="upload-bar" style="background:var(--accent);height:100%;width:0%;transition:width .15s"></div>
-  </div>
-  <div id="upload-label" style="font-size:12px;color:var(--muted);margin-top:4px">Uploading…</div>
-</div>
-{{if .Videos}}
-<div style="display:flex;flex-direction:column;gap:20px;max-width:860px;margin-bottom:16px">
-{{range .Videos}}
-<div style="background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:12px">
-  <div class="media-card-header" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-    <span class="muted" style="font-size:13px;word-break:break-all">{{.OriginalName}}</span>
-    <div style="display:flex;gap:6px;align-items:center">
-      <button type="button" class="btn btn-sm" onclick="toggleOriginal(this,{{.ID}})">Original</button>
-      <form class="inline" method="POST" action="/videos/{{.ID}}/delete">
-        <button class="btn btn-sm btn-danger" type="submit">Delete</button>
-      </form>
+  <div{{if not (or .Videos .Photos)}} class="ses-empty"{{end}} style="margin-bottom:24px">
+    {{if not (or .Videos .Photos)}}<p>No videos or photos from this session yet.</p>{{end}}
+    <label class="btn btn-secondary" style="margin:0">+ Add video or photo<input type="file" id="media-upload-input" accept="video/*,image/*" style="display:none" onchange="handleMediaUpload(this,{{.ID}})"></label>
+    <div id="upload-progress" style="display:none;margin-top:14px">
+      <div style="background:var(--surface-3);border-radius:4px;height:8px;overflow:hidden">
+        <div id="upload-bar" style="background:var(--accent-fill);height:100%;width:0%;transition:width .15s"></div>
+      </div>
+      <div id="upload-label" style="font-size:12px;color:var(--muted);margin-top:4px">Uploading…</div>
     </div>
   </div>
-  <video controls preload="none" poster="/videos/{{.ID}}/poster.jpg" style="width:100%;border-radius:4px;max-height:480px;background:#000;aspect-ratio:16/9;object-fit:contain" data-mobile="/videos/{{.ID}}/mobile.m3u8" data-original="/videos/{{.ID}}">
-  </video>
-  {{if $.Drones}}
-  <div style="margin-top:8px">
-    {{$vid := .}}
-    <select name="drone_id" style="font-size:13px;max-width:260px" onchange="saveDrone({{.ID}},this.value)">
-      <option value="">— no drone —</option>
-      {{range $.Drones}}<option value="{{.ID}}" {{if eq .ID $vid.DroneID}}selected{{end}}>{{.Label}}</option>{{end}}
-    </select>
-  </div>
-  {{end}}
-  <div style="margin-top:10px;display:flex;gap:8px;align-items:flex-start">
-    <div class="vnote-view" style="flex:1;font-size:13px;color:var(--muted);min-height:1.4em;white-space:pre-wrap;word-break:break-word">{{if .Notes}}{{.Notes}}{{else}}<span style="opacity:.5">No note</span>{{end}}</div>
-    <form class="vnote-form" method="POST" action="/videos/{{.ID}}/note" style="display:none;flex:1;gap:6px;align-items:flex-start">
-      <textarea name="notes" rows="2" style="flex:1;resize:vertical;width:100%">{{.Notes}}</textarea>
-    </form>
-    <button class="btn btn-sm btn-edit vnote-btn" onclick="vnoteEdit(this)">Edit</button>
-  </div>
 </div>
-{{end}}
-</div>
-{{else}}
-<p class="muted" style="margin-bottom:8px">No videos yet.</p>
-{{end}}
 
-<h3>Photos</h3>
-{{if .Photos}}
-<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px;max-width:860px;margin-bottom:16px">
-{{range .Photos}}
-<div style="background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:10px">
-  <img src="/photos/{{.ID}}" style="width:100%;border-radius:4px;display:block;max-height:300px;object-fit:cover;cursor:zoom-in" onclick="openLightbox('/photos/{{.ID}}')">
-  <div style="margin-top:8px;display:flex;gap:8px;align-items:flex-start">
-    <div class="vnote-view" style="flex:1;font-size:13px;color:var(--muted);min-height:1.4em;white-space:pre-wrap;word-break:break-word">{{if .Notes}}{{.Notes}}{{else}}<span style="opacity:.5">No note</span>{{end}}</div>
-    <form class="vnote-form" method="POST" action="/photos/{{.ID}}/note" style="display:none;flex:1;gap:6px;align-items:flex-start">
-      <textarea name="notes" rows="2" style="flex:1;resize:vertical;width:100%">{{.Notes}}</textarea>
-    </form>
-    <button class="btn btn-sm btn-edit vnote-btn" onclick="vnoteEdit(this)">Edit</button>
-  </div>
-  <form method="POST" action="/photos/{{.ID}}/delete" style="margin-top:6px">
-    <button class="btn btn-sm btn-danger" type="submit">Delete</button>
-  </form>
+<aside class="ses-side">
+  <h3>Details</h3>
+  <dl>
+    {{if .Notes}}<dt>Notes</dt><dd class="pre">{{.Notes}}</dd>{{end}}
+    {{if .Location}}<dt>Place</dt><dd>{{.Location}}</dd>{{end}}
+    {{if .Packs}}<dt>Packs flown</dt><dd class="packchips">{{range .Packs}}<a class="packchip {{.State}}" href="/packs/{{.PackID}}">{{.Label}}{{if .Drone}} <span style="font-weight:400">· {{.Drone}}</span>{{end}}</a>{{end}}</dd>{{end}}
+    {{if .DroneBatteries}}<dt>Batteries</dt><dd>{{range .DroneBatteries}}<div>{{if .Brand}}{{.Brand}} {{end}}{{.Name}}{{if .CellLabel}} {{.CellLabel}}{{end}} × {{.Count}}{{if gt (len $.Drones) 1}} <span class="muted">{{.DroneName}}</span>{{end}}</div>{{end}}</dd>{{end}}
+  </dl>
+  {{if .Missing}}<p style="margin:0 0 14px"><a class="add-link" href="/log/{{.ID}}/edit">+ Add {{.Missing}}</a></p>{{end}}
+  {{if and .Checklist (not .IsToday)}}{{template "checklist" .}}{{end}}
+</aside>
 </div>
-{{end}}
-</div>
-{{else}}
-<p class="muted" style="margin-bottom:8px">No photos yet.</p>
-{{end}}
 
 <script src="https://cdn.jsdelivr.net/npm/hls.js@1.4"></script>
 <script>
@@ -371,11 +363,13 @@ function attachVideo(video, src) {
     video.load();
   }
 }
-function toggleOriginal(btn, id) {
-  var video = btn.closest('.media-card-header').nextElementSibling;
-  var showOriginal = btn.textContent === 'Original';
-  attachVideo(video, showOriginal ? video.dataset.original : video.dataset.mobile);
-  btn.textContent = showOriginal ? 'Mobile' : 'Original';
+function toggleOriginal(btn) {
+  var video = btn.closest('.clip').querySelector('video');
+  var toOriginal = btn.dataset.original !== '1';
+  attachVideo(video, toOriginal ? video.dataset.original : video.dataset.mobile);
+  btn.dataset.original = toOriginal ? '1' : '';
+  btn.textContent = toOriginal ? 'Play mobile quality' : 'Play original quality';
+  btn.closest('.menu').open = false;
   video.play().catch(function(){});
 }
 document.querySelectorAll('video[data-mobile]').forEach(function(v){ attachVideo(v, v.dataset.mobile); });
@@ -416,33 +410,65 @@ function handleMediaUpload(input, sessionId) {
   xhr.send(fd);
   input.value = '';
 }
-function vnoteEdit(btn) {
-  var wrap = btn.parentElement;
-  var view = wrap.querySelector('.vnote-view');
-  var form = wrap.querySelector('.vnote-form');
-  if (btn.textContent === 'Edit') {
-    view.style.display = 'none';
-    form.style.display = 'flex';
-    form.querySelector('textarea').focus();
-    btn.textContent = 'Save';
-    btn.onclick = function() {
-      var body = new URLSearchParams(new FormData(form));
-      fetch(form.action, {method:'POST', body:body}).then(function() {
-        var ta = form.querySelector('textarea');
-        var newText = ta ? ta.value : '';
-        view.innerHTML = newText ? newText : '<span style="opacity:.5">No note</span>';
-        view.style.display = '';
-        form.style.display = 'none';
-        btn.textContent = 'Edit';
-        btn.onclick = null;
-      });
-    };
-  }
+function noteOpen(view) {
+  var form = view.nextElementSibling;
+  view.hidden = true; form.hidden = false; form.notes.focus();
 }
-function saveDrone(videoID, droneID) {
-  var body = new URLSearchParams();
-  body.append('drone_id', droneID);
-  fetch('/videos/'+videoID+'/drone', {method:'POST', body:body});
+function noteClose(form) {
+  form.notes.value = form.notes.defaultValue;
+  form.hidden = true; form.previousElementSibling.hidden = false;
 }
+function noteSave(form) {
+  var text = form.notes.value.trim(), view = form.previousElementSibling;
+  post(form.closest('[data-note]').dataset.note, {notes: text}).then(function(){
+    form.notes.defaultValue = text;
+    view.textContent = text || 'Add a note';
+    view.classList.toggle('empty', !text);
+    noteClose(form);
+  }).catch(function(){ alert('The note was not saved. Try again.'); });
+  return false;
+}
+function saveDrone(sel, videoID) {
+  post('/videos/' + videoID + '/drone', {drone_id: sel.value}).then(function(){
+    var name = sel.closest('.clip').querySelector('.clip-drone');
+    if (name) name.textContent = sel.value ? sel.selectedOptions[0].textContent : '';
+  }).catch(function(){ alert('The drone was not saved. Try again.'); });
+}
+// These endpoints answer with a redirect back to this page; don't follow it.
+function post(url, data) {
+  return fetch(url, {method: 'POST', body: new URLSearchParams(data), redirect: 'manual'}).then(function(r){
+    if (r.type !== 'opaqueredirect' && !r.ok) throw new Error(r.status);
+  });
+}
+function updateAllClear() {
+  var boxes = Array.from(document.querySelectorAll('#preflight-checks input'));
+  if (!boxes.length) return;
+  var done = boxes.filter(function(b){ return b.checked; }).length, all = done === boxes.length;
+  document.getElementById('cl-all-clear').hidden = !all;
+  document.getElementById('cl-count').textContent = all ? '' : done + '/' + boxes.length;
+}
+function saveChecklistItem(cb) {
+  updateAllClear();
+  post('/log/{{.ID}}/checklist', {label: cb.dataset.label, checked: cb.checked ? '1' : '0'}).catch(function(){
+    cb.checked = !cb.checked; updateAllClear();
+    alert('The checklist was not saved. Try again.');
+  });
+}
+updateAllClear();
+// Option menus open upwards when there is no room below (the phone's bottom bar
+// covers the last 70px), and close on an outside click or Escape.
+document.querySelectorAll('.menu').forEach(function(m){
+  m.addEventListener('toggle', function(){
+    m.classList.remove('up');
+    if (m.open && m.querySelector('.menu-panel').getBoundingClientRect().bottom > innerHeight - 70) m.classList.add('up');
+  });
+});
+function closeMenus(except) { document.querySelectorAll('.menu[open]').forEach(function(m){ if (m !== except) m.open = false; }); }
+document.addEventListener('click', function(e){ closeMenus(e.target.closest('.menu')); });
+document.addEventListener('keydown', function(e){
+  if (e.key !== 'Escape') return;
+  var m = document.querySelector('.menu[open]');
+  if (m) { m.open = false; m.querySelector('summary').focus(); }
+});
 </script>
 {{end}}`

@@ -76,8 +76,8 @@ func TestTemplatesUseOnlyPaletteColours(t *testing.T) {
 					t.Errorf("%s:%d: unknown role --%s", f, i+1, m[1])
 				}
 			}
-			if strings.Contains(line, `id="lightbox`) || strings.Contains(line, "<video ") {
-				continue // photo and video viewers are black in both themes
+			if strings.Contains(line, `id="lightbox`) {
+				continue // the photo viewer is black in both themes
 			}
 			for _, m := range colour.FindAllStringSubmatch(line, -1) {
 				t.Errorf("%s:%d: hardcoded colour %s%s, use a palette role", f, i+1, m[1], m[2])

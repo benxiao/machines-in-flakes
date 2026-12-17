@@ -280,6 +280,7 @@ func (a *App) handleSessionDetail(w http.ResponseWriter, r *http.Request) {
 		httpErr(w, err)
 		return
 	}
+	page.DateLabel, page.IsToday = sessionDateLabel(page.Date, time.Now())
 	if prow, err := a.db.Query(ctx, `
         SELECT p.id, COALESCE(d.name,''), COALESCE(br.name||' ','')||b.name||' '||p.label, p.state
         FROM session_packs sp JOIN battery_packs p ON p.id=sp.pack_id
@@ -400,6 +401,7 @@ func (a *App) handleSessionDetail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	page.ActiveTab = "log"
+	page.Missing = page.missingDetails()
 	render(w, "session-detail", page)
 }
 
@@ -538,4 +540,36 @@ func (a *App) handleSessionChecklistSave(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// sessionDateLabel formats a stored date ("2026-12-05") for people and reports
+// whether it is today.
+func sessionDateLabel(date string, now time.Time) (string, bool) {
+	t, err := time.Parse("2006-01-02", date)
+	if err != nil {
+		return date, false
+	}
+	layout := "Mon 2 Jan"
+	if t.Year() != now.Year() {
+		layout += " 2006"
+	}
+	return t.Format(layout), date == now.Format("2006-01-02")
+}
+
+// missingDetails names the empty optional fields, for one "+ Add …" link.
+func (p *SessionDetailPage) missingDetails() string {
+	var m []string
+	if p.Location == "" {
+		m = append(m, "place")
+	}
+	if len(p.Packs) == 0 && len(p.DroneBatteries) == 0 {
+		m = append(m, "batteries")
+	}
+	if p.Notes == "" {
+		m = append(m, "notes")
+	}
+	if n := len(m); n > 1 {
+		return strings.Join(m[:n-1], ", ") + " and " + m[n-1]
+	}
+	return strings.Join(m, "")
 }
