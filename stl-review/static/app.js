@@ -106,7 +106,7 @@ new ResizeObserver(resize).observe(stage);
 
 function themeColors() {
   const cs = getComputedStyle(document.documentElement);
-  scene.background = new Color(cs.getPropertyValue('--stage').trim() || '#1c2026');
+  scene.background = new Color(cs.getPropertyValue('--stage').trim() || '#22201d');
   requestRender();
 }
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { themeColors(); rebuildGrid(); });
@@ -355,7 +355,7 @@ function rebuildGrid() {
   const size = bbox.getSize(new Vector3());
   const span = Math.ceil((Math.max(size.x, size.y) * 1.6) / 10) * 10 || 50;
   const dark = matchMedia('(prefers-color-scheme: dark)').matches;
-  grid = new GridHelper(span, span / 5, dark ? 0x4a525c : 0xb4bac2, dark ? 0x30363d : 0xd2d6db);
+  grid = new GridHelper(span, span / 5, dark ? 0x4a4640 : 0xc9beaf, dark ? 0x302d29 : 0xe0d7c8); // warm, like the page
   grid.rotation.x = Math.PI / 2;
   const c = bbox.getCenter(new Vector3());
   grid.position.set(Math.round(c.x / 5) * 5, Math.round(c.y / 5) * 5, bbox.min.z - 0.01);

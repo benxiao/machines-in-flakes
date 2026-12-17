@@ -1200,7 +1200,7 @@
               })
               (makeGoService {
                 pname = "stl-review";
-                version = "0.7.1";
+                version = "0.8.0";
                 src = ./stl-review;
                 # same pgx deps as kanban/fpv-manager
                 vendorHash = "sha256-Qs23BHgrlK0P5BREEzS5Y/2G7mL1pcSd1k3z8NUw/mM=";

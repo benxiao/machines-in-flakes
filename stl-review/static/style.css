@@ -1,30 +1,41 @@
+/* Same warm palette as fpv-manager and filebrowser (see their theme.go);
+   follows the device. The 3D overlay colours in app.js (brush orange, resolved
+   green, diff red/blue, section-cap yellow) carry meaning and stay as they are. */
+@font-face { font-family: "Inter"; src: url("/static/fonts/inter.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
 :root {
-  --bg: #f4f5f7;
-  --stage: #e9ebef;
-  --panel: #ffffff;
-  --text: #1d2228;
-  --muted: #6a737d;
-  --border: #d5d9de;
-  --accent: #e8711a;
+  --bg: #faf9f5;
+  --stage: #efeae2;
+  --panel: #faf9f5;
+  --surface-2: #ebe4d8;
+  --ink: #141413;
+  --text: #3d3d3a;
+  --muted: #625f58;
+  --border: #ddd4c8;
+  --line-soft: #e9e3d9;
+  --accent: #b4583d;
   --accent-text: #ffffff;
-  --ok: #2f9e55;
-  --chip: rgba(255, 255, 255, 0.92);
-  --claude: #f6efe6;
+  --ok: #2c6e3f;
+  --bad: #b02a30;
+  --chip: color-mix(in srgb, var(--panel) 92%, transparent);
+  --claude: #f3ece2;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #15181c;
-    --stage: #1c2026;
-    --panel: #20252b;
-    --text: #e3e6ea;
-    --muted: #8b949e;
-    --border: #353c44;
-    --accent: #f08a3c;
-    --accent-text: #15181c;
-    --ok: #4cc074;
-    --chip: rgba(32, 37, 43, 0.92);
-    --claude: #2c2620;
+    --bg: #181715;
+    --stage: #22201d;
+    --panel: #181715;
+    --surface-2: #2e2b27;
+    --ink: #faf9f5;
+    --text: #d9d5cb;
+    --muted: #a09d96;
+    --border: #3d3933;
+    --line-soft: #2e2b27;
+    --accent: #cc785c;
+    --accent-text: #181715;
+    --ok: #7cc98d;
+    --bad: #f08a85;
+    --claude: #2b2621;
     color-scheme: dark;
   }
 }
@@ -34,14 +45,17 @@ html, body { margin: 0; height: 100%; }
 body {
   background: var(--bg);
   color: var(--text);
-  font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+  font: 14px/1.45 Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-feature-settings: "cv11";
+  -webkit-font-smoothing: antialiased;
+  accent-color: var(--accent);
   display: grid;
   grid-template-rows: auto 1fr auto auto;
   grid-template-columns: minmax(0, 1fr);
   height: 100dvh;
   overflow: hidden;
 }
-.mono { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 12px; }
+.mono { font-size: 12px; font-variant-numeric: tabular-nums; }
 
 button, select, .btn {
   font: inherit;
@@ -57,6 +71,8 @@ button, select, .btn {
   align-items: center;
   white-space: nowrap;
 }
+button:hover:not(:disabled):not(.on):not(.primary), .btn:hover, select:hover { background: var(--surface-2); }
+button:focus-visible, select:focus-visible, .btn:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 select { max-width: 230px; }
 button.on, .seg button.on { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
 button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
@@ -99,22 +115,23 @@ main { display: grid; grid-template-columns: 1fr 340px; min-height: 0; }
 }
 .panel-head { display: flex; justify-content: space-between; gap: 8px; }
 #info { color: var(--muted); font-size: 12px; }
-#info b { color: var(--text); font-weight: 600; }
+#info b { color: var(--ink); font-weight: 600; font-size: 14px; overflow-wrap: anywhere; }
 .pins-head { display: flex; justify-content: space-between; align-items: center; }
-.pins-head h2 { font-size: 15px; margin: 0; }
+.pins-head h2 { font-size: 15px; font-weight: 600; color: var(--ink); margin: 0; }
 .check { color: var(--muted); font-size: 12px; display: flex; gap: 4px; align-items: center; }
 #pins { display: flex; flex-direction: column; gap: 8px; }
 .empty { color: var(--muted); font-size: 13px; }
 .pin {
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 10px;
   padding: 8px 10px;
   cursor: pointer;
 }
+.pin:hover { background: color-mix(in srgb, var(--surface-2) 45%, transparent); }
 .pin.sel { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .pin.done { opacity: 0.6; }
 .pin-top { display: flex; gap: 6px; align-items: center; font-size: 12px; color: var(--muted); }
-.pin-top .num { font-weight: 700; color: var(--text); }
+.pin-top .num { font-weight: 700; color: var(--ink); }
 .badge { border-radius: 10px; padding: 0 7px; font-size: 11px; border: 1px solid var(--border); }
 .badge.open { border-color: var(--accent); color: var(--accent); }
 .badge.resolved, .badge.wontfix { border-color: var(--ok); color: var(--ok); }
@@ -167,9 +184,10 @@ footer.ver { margin-top: auto; color: var(--muted); font-size: 11px; }
 .floating { right: 12px; top: 12px; cursor: pointer; font-weight: 600; }
 [hidden] { display: none !important; }
 
-#sheet, #uploadsheet, #projectsheet { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.35); display: flex; align-items: flex-end; justify-content: center; z-index: 10; }
+#sheet, #uploadsheet, #projectsheet { position: fixed; inset: 0; background: color-mix(in srgb, #000 40%, transparent); display: flex; align-items: flex-end; justify-content: center; z-index: 10; }
 .sheet-card {
   background: var(--panel);
+  box-shadow: 0 -8px 32px color-mix(in srgb, #000 25%, transparent);
   width: min(520px, 100%);
   border-radius: 12px 12px 0 0;
   padding: 14px 16px max(14px, env(safe-area-inset-bottom));
@@ -189,7 +207,7 @@ footer.ver { margin-top: auto; color: var(--muted); font-size: 11px; }
 #sheettitle, #uploadtitle, .sheet-head { color: var(--muted); overflow-wrap: anywhere; }
 .field { display: flex; flex-direction: column; gap: 4px; color: var(--muted); font-size: 12px; }
 .field select, .field input { width: 100%; max-width: none; min-height: 36px; font: inherit; font-size: 16px; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px; }
-#uploaderror, #projecterror { color: #d9423a; overflow-wrap: anywhere; }
+#uploaderror, #projecterror { color: var(--bad); overflow-wrap: anywhere; }
 
 /* An empty project, or none: the stage shows what to do next and the mesh tools rest. */
 #placeholder {
@@ -277,14 +295,14 @@ body.no-mesh .subbar { display: none; }
   font: inherit; font-size: 13px; width: 78px; padding: 4px 6px; min-height: 30px;
   color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 6px; text-align: right;
 }
-.pinput input.bad { border-color: #d33; }
+.pinput input.bad { border-color: var(--bad); }
 .pinput input[type=checkbox] { width: 18px; height: 18px; margin: 6px 0; }
 .pinput select { font-size: 13px; min-height: 30px; padding: 3px 6px; }
 .unit { color: var(--muted); font-size: 11px; min-width: 22px; }
 .phint { grid-column: 1 / -1; color: var(--muted); font-size: 11px; }
 #paramerror {
   margin: 0; padding: 8px; font-size: 11px; white-space: pre-wrap; word-break: break-word; max-height: 220px; overflow: auto;
-  color: #d33; background: color-mix(in srgb, #d33 8%, transparent); border-radius: 6px;
+  color: var(--bad); background: color-mix(in srgb, var(--bad) 8%, transparent); border-radius: 6px;
 }
 #paramtoggle { border: 0; background: none; padding: 0; min-height: 0; gap: 6px; }
 #paramtoggle h2::before { content: '▾ '; color: var(--muted); font-size: 12px; }
