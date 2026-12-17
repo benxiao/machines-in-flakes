@@ -180,6 +180,8 @@ DO $$ BEGIN
   ALTER TABLE users ADD COLUMN IF NOT EXISTS audio_resume_min_sec DOUBLE PRECISION;
   -- per-track playback speed; NULL = normal (1x)
   ALTER TABLE video_positions ADD COLUMN IF NOT EXISTS speed DOUBLE PRECISION;
+  -- length of the file as the player last reported it; NULL = not known yet
+  ALTER TABLE video_positions ADD COLUMN IF NOT EXISTS duration_sec DOUBLE PRECISION;
 END $$;
 `
 

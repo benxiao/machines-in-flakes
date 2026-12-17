@@ -42,6 +42,20 @@ use is on one), and for watching and listening, so dark mode matters most.
   keeps the grid.
 - Each kind of folder remembers its own view (`fb_view_audio`, `fb_view`).
 - On phones Upload and New folder live in the sort menu, not the toolbar.
+- A folder that is mostly video uses the media grid: 16:9 tiles with names
+  on two lines; on phones, rows with the thumbnail beside a three-line name.
+  Recently added uses the same grid.
+- Video and audio names drop their extension wherever they're shown.
+
+## Recent, playlists, torrents
+
+- Continue watching is a list: thumbnail with a progress bar, full name, time
+  left. The player reports a file's length with each position save
+  (`video_positions.duration_sec`); before that is known it says "12 min in".
+- The playlist list is one link per playlist. Deleting a playlist is on its
+  own page and asks first. Removing a track is a quiet x that turns red.
+- Tabs (Search / Plugins) are a segmented control, not two buttons.
+- Form controls (checkboxes, sliders) take the accent via `accent-color`.
 
 ## Player
 

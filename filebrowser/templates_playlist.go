@@ -20,29 +20,9 @@ function hideNewPl() { document.getElementById('new-pl-form').style.display='non
 </script>
 {{if .Error}}<div class="error-box">{{.Error}}</div>{{end}}
 {{if .Playlists}}
-<div class="section">
-<div class="table-wrap">
-<table>
-<thead><tr>
-  <th>Name</th>
-  <th>Items</th>
-  <th></th>
-</tr></thead>
-<tbody>
-{{range .Playlists}}
-<tr>
-  <td><a href="/playlists/{{.ID}}">{{.Name}}</a></td>
-  <td class="muted">{{.ItemCount}}</td>
-  <td class="actions-cell">
-    <form class="inline" action="/playlists/{{.ID}}/delete" method="post">
-      <button class="btn btn-danger btn-sm" type="submit">Delete</button>
-    </form>
-  </td>
-</tr>
+<div class="plist">
+{{range .Playlists}}<a class="plist-row" href="/playlists/{{.ID}}"><span class="plist-ico">{{icon "music"}}</span><span class="plist-name">{{.Name}}</span><span class="plist-n">{{.ItemCount}} item{{if ne .ItemCount 1}}s{{end}}</span><span class="trk-go">{{icon "chevron-right"}}</span></a>
 {{end}}
-</tbody>
-</table>
-</div>
 </div>
 {{end}}
 {{end}}`
@@ -57,8 +37,11 @@ var PLAYLIST_STATE = {{toJSON .State}};
   <div class="page-header-left">
     <h2>{{.Name}}</h2>
   </div>
-  <div>
+  <div style="display:flex;gap:8px;align-items:center">
     <a href="/playlists" class="btn btn-edit btn-sm">&#8592; Playlists</a>
+    <form class="inline" action="/playlists/{{.ID}}/delete" method="post" onsubmit="return confirm('Delete the playlist “{{.Name}}”? The files stay where they are.')">
+      <button class="btn btn-danger btn-sm" type="submit">Delete</button>
+    </form>
   </div>
 </div>
 {{if not .Items}}
@@ -101,8 +84,8 @@ var PLAYLIST_STATE = {{toJSON .State}};
     <div class="pl-item{{if eq $i $.State.CurrentIndex}} active{{end}}" draggable="true" data-idx="{{$i}}" onclick="startPlaylistItem({{$i}}, 0, true)">
       <span class="pl-drag" onclick="event.stopPropagation()">&#8942;&#8942;</span>
       <span class="pl-item-name">{{stem $it.Name}}</span>
-      <span class="badge badge-{{$it.FileType}}" style="flex-shrink:0">{{upper $it.FileType}}</span>
-      <button class="btn btn-danger btn-sm" style="flex-shrink:0;padding:2px 7px" onclick="event.stopPropagation();removePlaylistItem({{$it.ID}})" title="Remove from playlist" aria-label="Remove from playlist">{{icon "x"}}</button>
+      {{if eq $it.FileType "audio"}}<span class="pl-kind" title="Audio">{{icon "music"}}</span>{{end}}
+      <button class="pl-x" onclick="event.stopPropagation();removePlaylistItem({{$it.ID}})" title="Remove from playlist" aria-label="Remove from playlist">{{icon "x"}}</button>
     </div>
     {{end}}
     </div>
@@ -161,8 +144,8 @@ function renderPlSidebar() {
     return '<div class="pl-item' + (i === plCurrentIdx ? ' active' : '') + '" draggable="true" data-idx="' + i + '" onclick="startPlaylistItem(' + i + ',0,true)">' +
       '<span class="pl-drag" onclick="event.stopPropagation()">&#8942;&#8942;</span>' +
       '<span class="pl-item-name">' + escHtml(trackName(item.Name)) + '</span>' +
-      '<span class="badge badge-' + item.FileType + '" style="flex-shrink:0">' + item.FileType.toUpperCase() + '</span>' +
-      '<button class="btn btn-danger btn-sm" style="flex-shrink:0;padding:2px 7px" onclick="event.stopPropagation();removePlaylistItem(' + item.ID + ')" title="Remove from playlist" aria-label="Remove from playlist">' + ic('x') + '</button>' +
+      (item.FileType === 'audio' ? '<span class="pl-kind" title="Audio">' + ic('music') + '</span>' : '') +
+      '<button class="pl-x" onclick="event.stopPropagation();removePlaylistItem(' + item.ID + ')" title="Remove from playlist" aria-label="Remove from playlist">' + ic('x') + '</button>' +
       '</div>';
   }).join('');
   bindPlDrag();

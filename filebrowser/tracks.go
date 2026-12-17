@@ -125,3 +125,18 @@ func isFolderIndex(subdirs []SubdirRow, files []FileRow) bool {
 	}
 	return covers*2 < len(subdirs)
 }
+
+// isVideoFolder reports whether most of a folder's media files are videos.
+func isVideoFolder(files []FileRow) bool {
+	video, media := 0, 0
+	for _, f := range files {
+		switch f.FileType {
+		case "video":
+			video++
+			media++
+		case "audio", "photo":
+			media++
+		}
+	}
+	return video > 0 && video*2 > media
+}

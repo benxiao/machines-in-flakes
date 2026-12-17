@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"context"
 	"net/http"
 	"path/filepath"
@@ -26,7 +27,7 @@ func (a *App) handleRecent(w http.ResponseWriter, r *http.Request) {
 	// point (position_sec > 30 skips barely-started noise), newest played first.
 	continuing, err := func() ([]RecentItem, error) {
 		rows, err := a.db.Query(r.Context(), `
-			SELECT path, watch_count, updated_at, position_sec
+			SELECT path, watch_count, updated_at, position_sec, COALESCE(duration_sec, 0)
 			FROM video_positions
 			WHERE user_id = $1 AND position_sec > 30
 			  AND EXISTS (
@@ -47,8 +48,8 @@ func (a *App) handleRecent(w http.ResponseWriter, r *http.Request) {
 			var path string
 			var wc int64
 			var t time.Time
-			var pos float64
-			if rows.Scan(&path, &wc, &t, &pos) != nil {
+			var pos, dur float64
+			if rows.Scan(&path, &wc, &t, &pos, &dur) != nil {
 				continue
 			}
 			ft := classifyExt(filepath.Ext(path))
@@ -77,6 +78,10 @@ func (a *App) handleRecent(w http.ResponseWriter, r *http.Request) {
 				UpdatedAt:   t.Local().Format("2006-01-02 15:04"),
 				PositionSec: pos,
 				AlbumArt:    albumArt(ft, dir),
+				ProgressPct: progressPct(pos, dur),
+				ResumeLabel: resumeLabel(pos, dur),
+				Title:       stem(filepath.Base(path)),
+				Folder:      filepath.Base(dir),
 			})
 			if nVideo >= 10 && nAudio >= 10 {
 				break
@@ -176,4 +181,37 @@ func (a *App) enrichRecentContext(ctx context.Context, userID int64, items []Rec
 			items[i].ContextStart = fi
 		}
 	}
+}
+
+// progressPct is how far through a file the saved position is, 1-99, or 0
+// when the length isn't known.
+func progressPct(pos, dur float64) int {
+	if dur <= 0 || pos <= 0 {
+		return 0
+	}
+	p := int(pos / dur * 100)
+	return min(max(p, 1), 99)
+}
+
+// resumeLabel says how much is left, or how far in when the length isn't known.
+func resumeLabel(pos, dur float64) string {
+	if dur > pos && dur > 0 {
+		return fmtMinLeft(dur-pos) + " left"
+	}
+	return fmtMinLeft(pos) + " in"
+}
+
+// fmtMinLeft rounds to minutes: "1 h 5 min", "12 min", "1 min".
+func fmtMinLeft(sec float64) string {
+	m := int(sec/60 + 0.5)
+	if m < 1 {
+		m = 1
+	}
+	if m < 60 {
+		return fmt.Sprintf("%d min", m)
+	}
+	if m%60 == 0 {
+		return fmt.Sprintf("%d h", m/60)
+	}
+	return fmt.Sprintf("%d h %d min", m/60, m%60)
 }

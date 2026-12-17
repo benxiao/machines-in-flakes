@@ -138,7 +138,7 @@ const browseTmpl = `{{define "content"}}
     </table>
     </div>
     </div>
-    <div id="view-grid" class="view-grid" style="display:none">
+    <div id="view-grid" class="view-grid{{if .VideoFolder}} media-grid{{end}}" style="display:none">
     {{range .Entries}}
     {{with .Dir}}
     <div class="grid-card" data-dir="{{.AbsPath}}" onclick="gridDirClick(event,this)">
@@ -184,7 +184,7 @@ const browseTmpl = `{{define "content"}}
           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" style="color:var(--kind-video)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="2"/><line x1="7" y1="2" x2="7" y2="22"/><line x1="17" y1="2" x2="17" y2="22"/><line x1="2" y1="12" x2="22" y2="12"/><line x1="2" y1="7" x2="7" y2="7"/><line x1="17" y1="7" x2="22" y2="7"/><line x1="17" y1="17" x2="22" y2="17"/><line x1="2" y1="17" x2="7" y2="17"/></svg>
         </div>
       </div>
-      <div class="grid-name">{{.Filename}}</div>
+      <div class="grid-name" title="{{.Filename}}">{{stem .Filename}}</div>
     </div>
     {{else if eq .FileType "audio"}}
     <div class="grid-card" data-path="{{.AbsPath}}" data-name="{{.Filename}}" data-type="audio" onclick="gridClick(event,this)">
@@ -201,7 +201,7 @@ const browseTmpl = `{{define "content"}}
       {{else}}
       <div class="grid-icon"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" style="color:var(--kind-audio)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></div>
       {{end}}
-      <div class="grid-name"><span class="fav-star" title="In favorites"{{if not .Favorite}} hidden{{end}}>{{icon "star"}}</span>{{.Filename}}</div>
+      <div class="grid-name"><span class="fav-star" title="In favorites"{{if not .Favorite}} hidden{{end}}>{{icon "star"}}</span>{{stem .Filename}}</div>
     </div>
     {{else if eq .FileType "pdf"}}
     <div class="grid-card" data-path="{{.AbsPath}}" data-name="{{.Filename}}" data-type="pdf" onclick="gridClick(event,this)">

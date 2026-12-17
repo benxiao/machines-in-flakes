@@ -378,12 +378,13 @@ func (a *App) handleSaveVideoPosition(w http.ResponseWriter, r *http.Request) {
 		`, uid(r), absPath)
 	} else {
 		_, err = a.db.Exec(r.Context(), `
-			INSERT INTO video_positions (user_id, path, position_sec, updated_at)
-			VALUES ($1, $2, $3, now())
+			INSERT INTO video_positions (user_id, path, position_sec, duration_sec, updated_at)
+			VALUES ($1, $2, $3, NULLIF($4::double precision, 0), now())
 			ON CONFLICT (user_id, path) DO UPDATE
 			  SET position_sec = EXCLUDED.position_sec,
+			      duration_sec = COALESCE(EXCLUDED.duration_sec, video_positions.duration_sec),
 			      updated_at   = now()
-		`, uid(r), absPath, req.Position)
+		`, uid(r), absPath, req.Position, req.Duration)
 	}
 	if err != nil {
 		httpErr(w, err, 500)

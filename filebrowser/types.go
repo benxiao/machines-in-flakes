@@ -24,6 +24,7 @@ type BrowsePage struct {
 	Tracks        []TrackRow // audio files in track order, when AudioFolder
 	AudioFolder   bool       // mostly music: opens as a track list
 	FolderIndex   bool       // only folders, mostly without covers: opens as a folder list
+	VideoFolder   bool       // mostly video: 16:9 tiles, rows on phones
 	SortBy        string
 	InArchive     bool // browsing inside an archive (zip/rar): read-only, no upload/mutations
 }
@@ -159,6 +160,10 @@ type RecentItem struct {
 	Context      string // "playlist", "favorites", or "" (plain folder)
 	ContextID    int64
 	ContextStart int
+	ProgressPct  int    // 0 when the length isn't known
+	ResumeLabel  string // "12 min left", or "12 min in" when the length isn't known
+	Title        string // file name without extension
+	Folder       string // name of the folder it's in
 }
 
 type RecentPage struct {

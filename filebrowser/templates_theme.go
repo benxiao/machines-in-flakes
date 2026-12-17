@@ -16,6 +16,7 @@ var css = themeVars + `
 body {
   margin: 0;
   font-family: var(--sans);
+  accent-color: var(--accent);
   font-size: 14px;
   -webkit-font-smoothing: antialiased;
   background: var(--bg);
@@ -58,6 +59,50 @@ nav.tabs a.active { color:var(--ink); border-bottom-color:var(--primary); }
 }
 @media (min-width: 641px) and (max-width: 760px) {
   .logo span { display:none; }
+}
+/* Playlists: one link per playlist; deleting is on the playlist itself. */
+.plist { max-width:760px; border-top:1px solid var(--line-soft); }
+.plist-row { display:flex; align-items:center; gap:12px; min-height:56px; padding:8px 6px; border-bottom:1px solid var(--line-soft); color:var(--body); border-radius:6px; }
+.plist-row:hover { background:var(--surface); text-decoration:none; }
+.plist-ico { flex:0 0 36px; height:36px; border-radius:8px; display:flex; align-items:center; justify-content:center; background:color-mix(in srgb, var(--kind-audio) 14%, transparent); color:var(--kind-audio); }
+.plist-name { flex:1; min-width:0; font-size:15px; color:var(--ink); overflow-wrap:anywhere; }
+.plist-n { color:var(--muted); font-size:13px; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.pl-kind { flex-shrink:0; color:var(--kind-audio); display:inline-flex; }
+.pl-x { flex-shrink:0; width:36px; height:36px; margin:-6px -6px -6px 0; display:inline-flex; align-items:center; justify-content:center; background:none; border:0; border-radius:8px; color:var(--muted); cursor:pointer; font-size:15px; }
+.pl-x:hover, .pl-x:focus-visible { color:var(--bad); background:color-mix(in srgb, var(--bad) 10%, transparent); }
+/* Media grid: folders of video, and Recently added. 16:9 tiles with
+   readable names; on phones, rows with the thumbnail beside the name. */
+.view-grid.media-grid { grid-template-columns:repeat(auto-fill, minmax(210px, 1fr)); gap:14px; }
+.media-grid .grid-card { position:relative; align-items:stretch; text-align:left; padding:6px; }
+.media-grid .grid-thumb, .media-grid .grid-icon { width:100%; height:auto; aspect-ratio:16/9; border-radius:8px; background:var(--surface-2); margin-bottom:8px; }
+.media-grid .grid-name { max-width:none; font-size:14px; line-height:1.35; color:var(--ink); }
+@media (max-width: 640px) {
+  .view-grid.media-grid { grid-template-columns:1fr; gap:2px; }
+  .media-grid .grid-card { flex-direction:row; align-items:center; gap:12px; padding:6px 0; }
+  .media-grid .grid-thumb, .media-grid .grid-icon { width:136px; margin:0; }
+  .media-grid .grid-name { flex:1; -webkit-line-clamp:3; }
+}
+/* Recent: what you were in the middle of, as rows with progress. */
+.cont { margin-bottom:32px; max-width:860px; }
+.cont-h { font-size:15px; font-weight:600; color:var(--ink); margin:0 0 10px; }
+.cont-list { display:flex; flex-direction:column; gap:4px; }
+.cont-row { display:flex; align-items:center; gap:14px; padding:8px; border-radius:10px; cursor:pointer; color:var(--body); }
+.cont-row:hover { background:var(--surface); }
+.cont-row:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
+.cont-thumb { position:relative; flex:0 0 auto; width:144px; aspect-ratio:16/9; border-radius:8px; overflow:hidden; background:var(--surface-2); color:var(--kind-video); display:flex; align-items:center; justify-content:center; }
+.cont-thumb.audio { width:81px; aspect-ratio:1; color:var(--kind-audio); margin:0 31px 0 32px; }
+.cont-thumb img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+.cont-bar { position:absolute; left:0; right:0; bottom:0; height:4px; background:color-mix(in srgb, var(--scrim) 45%, transparent); }
+.cont-bar i { display:block; height:100%; background:var(--accent); }
+.cont-text { flex:1; min-width:0; }
+.cont-title { font-size:15px; line-height:1.35; color:var(--ink); overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow-wrap:anywhere; }
+.cont-sub { margin-top:3px; font-size:13px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-variant-numeric:tabular-nums; }
+.cont-play { flex:0 0 auto; width:40px; height:40px; border-radius:50%; display:flex; align-items:center; justify-content:center; color:var(--accent); background:color-mix(in srgb, var(--accent) 12%, transparent); }
+@media (max-width: 640px) {
+  .cont-row { gap:12px; padding:6px 0; }
+  .cont-thumb { width:120px; }
+  .cont-thumb.audio { width:68px; margin:0 26px; }
+  .cont-play { display:none; }
 }
 /* Track list: the default view of a music folder. */
 .trk { max-width: 760px; }

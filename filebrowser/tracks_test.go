@@ -70,3 +70,32 @@ func TestStem(t *testing.T) {
 		}
 	}
 }
+
+func TestResumeProgress(t *testing.T) {
+	if p := progressPct(300, 600); p != 50 {
+		t.Errorf("progressPct(300, 600) = %d, want 50", p)
+	}
+	if p := progressPct(5, 0); p != 0 {
+		t.Errorf("unknown length: got %d, want 0", p)
+	}
+	if p := progressPct(599.9, 600); p != 99 {
+		t.Errorf("near the end: got %d, want 99", p)
+	}
+	for _, c := range []struct {
+		pos, dur float64
+		want     string
+	}{{300, 1080, "13 min left"}, {720, 0, "12 min in"}, {10, 0, "1 min in"}, {0, 4500, "1 h 15 min left"}, {100, 3700, "1 h left"}} {
+		if got := resumeLabel(c.pos, c.dur); got != c.want {
+			t.Errorf("resumeLabel(%v, %v) = %q, want %q", c.pos, c.dur, got, c.want)
+		}
+	}
+}
+
+func TestIsVideoFolder(t *testing.T) {
+	if !isVideoFolder([]FileRow{{FileType: "video"}, {FileType: "video"}, {FileType: "photo"}, {FileType: "text"}}) {
+		t.Error("2 videos of 3 media files is a video folder")
+	}
+	if isVideoFolder([]FileRow{{FileType: "video"}, {FileType: "photo"}}) {
+		t.Error("half video is not a video folder")
+	}
+}

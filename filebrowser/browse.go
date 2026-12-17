@@ -383,6 +383,7 @@ func (a *App) handleBrowse(w http.ResponseWriter, r *http.Request) {
 		Tracks:        tracks,
 		AudioFolder:   audioFolder,
 		FolderIndex:   isFolderIndex(subdirs, files),
+		VideoFolder:   isVideoFolder(files),
 		SortBy:        sortBy,
 		InArchive:     inArchive,
 	})

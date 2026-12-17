@@ -5,8 +5,8 @@ package main
 // categories/source/version in the plugin table).
 const torrentsTmpl = `{{define "content"}}
 <style>
-.ts-form { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:12px; }
-.ts-form input[type=text] { flex:1 1 260px; width:auto; min-width:0; margin:0; padding:8px 10px; background:var(--surface); border:1px solid var(--line); border-radius:6px; color:var(--body); font-size:14px; }
+.ts-form { display:grid; grid-template-columns:minmax(0,1fr) auto auto; gap:8px; align-items:center; margin-bottom:12px; }
+.ts-form input[type=text] { width:100%; min-width:0; margin:0; padding:8px 10px; background:var(--surface); border:1px solid var(--line); border-radius:6px; color:var(--body); font-size:14px; }
 .ts-form select { flex:0 0 auto; width:auto; margin:0; padding:8px; background:var(--surface); border:1px solid var(--line); border-radius:6px; color:var(--body); }
 .ts-form .btn { flex:0 0 auto; width:auto; margin:0; }
 .ts-rank { display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:13px; color:var(--muted); margin-bottom:10px; }
@@ -30,7 +30,9 @@ td.num, th.num { text-align:right; white-space:nowrap; font-variant-numeric:tabu
 .ts-src { width:100%; height:320px; font-family:monospace; font-size:12px; background:var(--bg); color:var(--body); border:1px solid var(--line); border-radius:6px; padding:8px; white-space:pre; overflow:auto; box-sizing:border-box; }
 .ts-warn { background:color-mix(in srgb, var(--warn) 12%, transparent); border:1px solid color-mix(in srgb, var(--warn) 40%, transparent); border-radius:6px; padding:8px 10px; font-size:13px; margin:8px 0; }
 .ts-off td { opacity:0.5; }
-.ts-tabs { display:flex; gap:6px; margin-bottom:14px; }
+.ts-tabs { display:inline-flex; gap:2px; padding:3px; background:var(--surface-2); border-radius:10px; margin-bottom:14px; }
+.ts-tabs .btn { border:0; border-radius:8px; color:var(--muted); background:transparent; min-height:34px; }
+.ts-tabs .btn.active { background:var(--bg); color:var(--ink); box-shadow:0 1px 2px var(--shadow); }
 .ts-copy svg { width:14px; height:14px; vertical-align:-2px; }
 @media (max-width: 640px) {
   .ts-rank input[type=range] { width:100%; max-width:none; }
@@ -202,7 +204,7 @@ function render() {
       '<td class="muted" style="font-size:12px">'+esc(r.engines.map(function(e){ return engineNames[e] || e; }).join(', '))+'</td>' +
       '<td class="num muted">'+(r._score >= 1 ? r._score.toFixed(2) : r._score.toPrecision(2))+'</td>' +
       '<td class="num">'+fmtSize(r.size)+'</td>' +
-      '<td class="ts-actions">'+copy+'<button class="btn btn-sm btn-primary" data-track="torrent-send" data-send="'+esc(key)+'">'+(r._sent ? ic('check') + ' Sent' : 'Send')+'</button>'+(r._err ? '<div class="ts-err">'+esc(r._err)+'</div>' : '')+'</td>' +
+      '<td class="ts-actions">'+copy+'<button class="btn btn-sm btn-edit" data-track="torrent-send" data-send="'+esc(key)+'">'+(r._sent ? ic('check') + ' Sent' : 'Send')+'</button>'+(r._err ? '<div class="ts-err">'+esc(r._err)+'</div>' : '')+'</td>' +
       '</tr>';
   }).join('');
   document.getElementById('ts-body').innerHTML = html;
@@ -315,7 +317,7 @@ function showTab(t) {
   document.getElementById('pane-plugins').style.display = t === 'plugins' ? '' : 'none';
   ['search', 'plugins'].forEach(function(n){
     var el = document.getElementById('tab-' + n);
-    el.classList.toggle('btn-primary', n === t);
+    el.classList.toggle('active', n === t);
     el.classList.toggle('btn-edit', n !== t);
   });
   lsSet('ts_tab', t);

@@ -6,38 +6,30 @@ const recentTmpl = `{{define "content"}}
   <div class="summary">Pick up where you left off, and what's new in your library</div>
 </div>
 {{if .Continuing}}
-<h3 style="margin:0 0 8px">Continue watching &amp; listening</h3>
-<div class="view-grid" style="margin-bottom:24px">
+<section class="cont">
+<h3 class="cont-h">Continue watching &amp; listening</h3>
+<div class="cont-list">
 {{range .Continuing}}
-<div class="grid-card" data-path="{{.Path}}" data-name="{{.Filename}}" data-type="{{.FileType}}" data-context="{{.Context}}" data-context-id="{{.ContextID}}" data-context-start="{{.ContextStart}}" onclick="openRecentItem(this)">
-  {{if eq .FileType "video"}}
-  <div class="grid-thumb">
-    <img src="{{thumbURL .Path}}" loading="lazy" alt="" style="width:100%;height:100%;object-fit:cover;display:block"
-         onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
-    <div style="display:none;width:100%;height:100%;align-items:center;justify-content:center">
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" style="color:var(--kind-video)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="2"/><line x1="7" y1="2" x2="7" y2="22"/><line x1="17" y1="2" x2="17" y2="22"/><line x1="2" y1="12" x2="22" y2="12"/><line x1="2" y1="7" x2="7" y2="7"/><line x1="17" y1="7" x2="22" y2="7"/><line x1="17" y1="17" x2="22" y2="17"/><line x1="2" y1="17" x2="7" y2="17"/></svg>
-    </div>
+<div class="cont-row" role="button" tabindex="0" data-path="{{.Path}}" data-name="{{.Filename}}" data-type="{{.FileType}}" data-context="{{.Context}}" data-context-id="{{.ContextID}}" data-context-start="{{.ContextStart}}" onclick="openRecentItem(this)" onkeydown="if(event.key==='Enter')this.click()">
+  <div class="cont-thumb{{if eq .FileType "audio"}} audio{{end}}">
+    {{if eq .FileType "video"}}<img src="{{thumbURL .Path}}" loading="lazy" alt="" onerror="this.remove()">
+    {{else if .AlbumArt}}<img src="{{thumbURL .AlbumArt}}" loading="lazy" alt="" onerror="this.remove()">{{end}}
+    <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{{if eq .FileType "video"}}<rect x="2" y="5" width="15" height="14" rx="2"/><path d="M17 10l5-3v10l-5-3"/>{{else}}<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>{{end}}</svg>
+    {{if .ProgressPct}}<span class="cont-bar"><i style="width:{{.ProgressPct}}%"></i></span>{{end}}
   </div>
-  {{else if .AlbumArt}}
-  <div class="grid-thumb">
-    <img src="{{thumbURL .AlbumArt}}" loading="lazy" alt="" style="width:100%;height:100%;object-fit:cover;display:block"
-         onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
-    <div style="display:none;width:100%;height:100%;align-items:center;justify-content:center">
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" style="color:var(--kind-audio)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
-    </div>
+  <div class="cont-text">
+    <div class="cont-title">{{.Title}}</div>
+    <div class="cont-sub">{{.ResumeLabel}}<span class="cont-folder"> · {{.Folder}}</span></div>
   </div>
-  {{else}}
-  <div class="grid-icon"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" style="color:var(--kind-audio)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></div>
-  {{end}}
-  <div class="grid-name">{{.Filename}}</div>
-  <div class="continue-resume">{{icon "play"}} {{fmtPos .PositionSec}}</div>
+  <span class="cont-play">{{icon "play"}}</span>
 </div>
 {{end}}
 </div>
+</section>
 {{end}}
 {{if .Added}}
-<h3 style="margin:0 0 8px">Recently added</h3>
-<div class="view-grid" style="margin-bottom:24px">
+<h3 class="cont-h">Recently added</h3>
+<div class="view-grid media-grid" style="margin-bottom:24px">
 {{range .Added}}
 <div class="grid-card" data-path="{{.Path}}" data-name="{{.Filename}}" data-type="{{.FileType}}" data-context="{{.Context}}" data-context-id="{{.ContextID}}" data-context-start="{{.ContextStart}}" onclick="openRecentItem(this)">
   {{if eq .FileType "video"}}
@@ -64,7 +56,7 @@ const recentTmpl = `{{define "content"}}
   {{else}}
   <div class="grid-icon"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" style="color:var(--kind-audio)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></div>
   {{end}}
-  <div class="grid-name">{{.Filename}}</div>
+  <div class="grid-name" title="{{.Filename}}">{{stem .Filename}}</div>
   <div class="continue-resume">Added {{.AddedAt}}</div>
 </div>
 {{end}}
