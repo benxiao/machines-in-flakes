@@ -74,8 +74,9 @@ type DroneListPage struct {
 }
 
 type DroneGroup struct {
-	Title  string
-	Drones []DroneRow
+	Title   string
+	Compact bool // small tiles; only recently flown drones get full cards
+	Drones  []DroneRow
 }
 
 type DroneRow struct {

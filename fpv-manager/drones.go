@@ -115,26 +115,48 @@ func (a *App) handleDrones(w http.ResponseWriter, r *http.Request) {
 		httpErr(w, err)
 		return
 	}
-	// Group by status: flying, then on the bench (build/repairing), then retired.
-	// Within a group the query order (most recently flown first) is kept.
-	groups := []DroneGroup{{Title: "Flying"}, {Title: "On the bench"}, {Title: "Shelved"}, {Title: "Retired"}}
-	var stale []DroneRow
+	groups, stale := groupDrones(drones)
+	render(w, "drone-list", DroneListPage{ActiveTab: "drones", Drones: drones, Groups: groups, Stale: stale})
+}
+
+// recentDays: drones flown within this many days lead the list as full cards.
+const recentDays = 60
+
+// groupDrones sorts date-ordered drones (most recently flown first) into
+// recently flown, then the rest of the flying fleet, the bench, shelved and
+// retired. It also returns the flying drones not flown in staleDays.
+func groupDrones(drones []DroneRow) (groups []DroneGroup, stale []DroneRow) {
+	groups = []DroneGroup{
+		{Title: "Recently flown"},
+		{Title: "Not flown lately", Compact: true},
+		{Title: "On the bench", Compact: true},
+		{Title: "Shelved", Compact: true},
+		{Title: "Retired", Compact: true},
+	}
 	for _, d := range drones {
 		switch d.Status {
 		case "flying":
-			groups[0].Drones = append(groups[0].Drones, d)
+			if d.DaysSinceFlown >= 0 && d.DaysSinceFlown <= recentDays {
+				groups[0].Drones = append(groups[0].Drones, d)
+			} else {
+				groups[1].Drones = append(groups[1].Drones, d)
+			}
 			if d.DaysSinceFlown > staleDays || (d.DaysSinceFlown < 0 && d.DaysInStatus > staleDays) {
 				stale = append(stale, d)
 			}
 		case "shelved":
-			groups[2].Drones = append(groups[2].Drones, d)
-		case "retired":
 			groups[3].Drones = append(groups[3].Drones, d)
+		case "retired":
+			groups[4].Drones = append(groups[4].Drones, d)
 		default:
-			groups[1].Drones = append(groups[1].Drones, d)
+			groups[2].Drones = append(groups[2].Drones, d)
 		}
 	}
-	render(w, "drone-list", DroneListPage{ActiveTab: "drones", Drones: drones, Groups: groups, Stale: stale})
+	// With nothing flown lately, the flying fleet keeps full cards.
+	if len(groups[0].Drones) == 0 {
+		groups[1].Title, groups[1].Compact = "Flying", false
+	}
+	return groups, stale
 }
 
 // staleDays: a drone marked flying that hasn't flown for this long is offered for shelving.

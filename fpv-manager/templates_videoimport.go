@@ -4,11 +4,6 @@ const videoImportTmpl = `{{define "content"}}
 <style>
 .imp { max-width: 640px; }
 .imp h3 { margin: 22px 0 8px; font-size: 13px; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); }
-.chipset { display: flex; flex-wrap: wrap; gap: 8px; }
-.tchip { position: relative; }
-.tchip input { position: absolute; opacity: 0; pointer-events: none; }
-.tchip span { display: inline-block; padding: 9px 14px; border: 1px solid var(--line); border-radius: 20px; background: var(--surface); cursor: pointer; font-size: 14px; user-select: none; }
-.tchip input:checked + span { background: color-mix(in srgb, var(--accent) 15%, transparent); border-color: var(--accent); color: var(--ink); }
 .drop { border: 2px dashed var(--line); border-radius: 10px; padding: 28px; text-align: center; color: var(--muted); cursor: pointer; }
 .drop.over { border-color: var(--accent); color: var(--body); }
 .qrow { display: flex; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line-soft); font-size: 13px; }

@@ -191,6 +191,13 @@ table, .summary, .badge, .drone-card-meta, .muted { font-variant-numeric: tabula
 .page-header-left h2 { margin-bottom: 4px; }
 .summary { color: var(--muted); font-size: 13px; }
 .crumb { display: inline-block; color: var(--muted); font-size: 13px; margin-bottom: 6px; }
+/* Tap chips: checkboxes that look like pills (drone pickers). */
+.chipset { display: flex; flex-wrap: wrap; gap: 8px; }
+.tchip { position: relative; margin: 0; }
+.tchip input { position: absolute; opacity: 0; pointer-events: none; }
+.tchip span { display: inline-block; padding: 9px 14px; border: 1px solid var(--line); border-radius: 20px; background: var(--surface); color: var(--body); cursor: pointer; font-size: 14px; user-select: none; }
+.tchip input:checked + span { background: color-mix(in srgb, var(--accent) 15%, transparent); border-color: var(--accent); color: var(--ink); }
+.tchip input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
 .add-link { color: var(--muted); font-size: 13px; border-bottom: 1px dashed var(--line); }
 .add-link:hover { color: var(--accent); border-bottom-color: var(--accent); text-decoration: none; }
 details.checklist > summary { cursor: pointer; list-style: none; }

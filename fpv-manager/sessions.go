@@ -17,8 +17,11 @@ func (a *App) droneChecks(r *http.Request, sessionID int) ([]DroneCheck, error) 
 	ctx := r.Context()
 	rows, err := a.db.Query(ctx, `
         SELECT d.id, d.name,
-               EXISTS(SELECT 1 FROM session_drones sd WHERE sd.session_id=$1 AND sd.drone_id=d.id)
-        FROM drones d ORDER BY d.name`, sessionID)
+               EXISTS(SELECT 1 FROM session_drones sd WHERE sd.session_id=$1 AND sd.drone_id=d.id) AS checked
+        FROM drones d
+        WHERE d.status <> 'retired'
+           OR EXISTS(SELECT 1 FROM session_drones sd WHERE sd.session_id=$1 AND sd.drone_id=d.id)
+        ORDER BY d.name`, sessionID)
 	if err != nil {
 		return nil, err
 	}

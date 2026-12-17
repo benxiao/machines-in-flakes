@@ -6,7 +6,7 @@ const weatherTmpl = `{{define "content"}}
 .wind-caution { color: var(--warn); }
 .wind-bad     { color: var(--bad); }
 .wx-chart-section { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line-soft); display: flex; flex-direction: column; gap: 6px; }
-.wx-chart-title { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; margin-bottom: 2px; }
+.wx-chart-title { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; margin-bottom: 2px; }
 .wx-chart-wrap { display: flex; gap: 4px; }
 .wx-yaxis { width: 22px; position: relative; height: 48px; flex-shrink: 0; }
 .wx-yaxis-max, .wx-yaxis-min { position: absolute; right: 0; font-size: 8px; color: var(--muted); line-height: 1; }
@@ -38,7 +38,7 @@ const weatherTmpl = `{{define "content"}}
 .wx-chev { color: var(--muted); transition: transform .15s; }
 .wx-day[open] .wx-chev { transform: rotate(90deg); }
 .wx-ribbon { display: flex; gap: 2px; }
-.wx-hr { flex: 1; min-width: 0; text-align: center; font-size: 10px; color: var(--muted); }
+.wx-hr { flex: 1; min-width: 0; text-align: center; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .wx-hr i { display: block; height: 16px; border-radius: 3px; margin-bottom: 2px; }
 .wx-hr.good i { background: var(--ok-fill); }
 .wx-hr.caution i { background: var(--warn-fill); }
@@ -47,7 +47,7 @@ const weatherTmpl = `{{define "content"}}
 .wx-detail { padding: 4px 16px 16px; background: var(--surface); }
 .wx-detail .wx-chart-section { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 28px; margin-top: 0; }
 .wx-detail .wx-yaxis, .wx-detail .wx-bars-wrap { height: 80px; }
-.wx-detail .wx-chart-title, .wx-detail .wx-hour-cell, .wx-detail .wx-yaxis span { font-size: 10px; }
+.wx-detail .wx-chart-title, .wx-detail .wx-hour-cell, .wx-detail .wx-yaxis span { font-size: 11px; }
 .wx-rules { margin: 14px 0 32px; font-size: 13px; color: var(--muted); }
 .wx-rules summary { cursor: pointer; }
 .wx-rules p { margin: 8px 0 0; }

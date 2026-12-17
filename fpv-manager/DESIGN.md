@@ -54,5 +54,11 @@ Fonts are served by the app from `static/fonts` (bump `fontVersion` if one chang
 - Tables that don't fit hide columns with `hide-mobile`, or are a list instead
   (the flight log: one list of links whose grid rearranges on phones). The page
   itself never scrolls sideways.
+- Picking several things (drones) uses tap chips (`.chipset` / `.tchip`, in the
+  base CSS), never a multi-select that needs Ctrl/Cmd.
+- Icon buttons are at least 40x40px. Destructive ones ask first and live away
+  from small thumbnails (a photo is deleted from the large view).
+- The drone list leads with drones flown in the last 60 days as full cards;
+  everything else is a compact tile.
 - Anything you open is a real link (`<a>`), never a row with `onclick`, so it
   works from the keyboard and opens in a new tab.

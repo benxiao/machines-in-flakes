@@ -4,11 +4,6 @@ const fieldTmpl = `{{define "content"}}
 <style>
 .field { max-width: 560px; }
 .field h3 { margin: 22px 0 8px; font-size: 13px; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); }
-.chipset { display: flex; flex-wrap: wrap; gap: 8px; }
-.tchip { position: relative; }
-.tchip input { position: absolute; opacity: 0; pointer-events: none; }
-.tchip span { display: inline-block; padding: 9px 14px; border: 1px solid var(--line); border-radius: 20px; background: var(--surface); color: var(--body); cursor: pointer; font-size: 14px; user-select: none; }
-.tchip input:checked + span { background: color-mix(in srgb, var(--accent) 15%, transparent); border-color: var(--accent); color: var(--ink); }
 .pack-group { margin-bottom: 10px; }
 .pack-group .who { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
 .model { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 6px; }

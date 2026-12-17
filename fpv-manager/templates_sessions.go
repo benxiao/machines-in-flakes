@@ -96,12 +96,10 @@ const sessionFormTmpl = `{{define "content"}}
     <input type="text" name="title" value="{{.Title}}" placeholder="e.g. Golden hour at the park">
   </div>
   <div class="form-group">
-    <label>Drones * <span class="muted" style="font-weight:normal;font-size:12px">(hold Ctrl/Cmd for multiple)</span></label>
-    <select name="drone_ids" multiple size="8" style="height:auto">
-      {{range .Drones}}
-      <option value="{{.ID}}" {{if .Checked}}selected{{end}}>{{.Label}}</option>
-      {{end}}
-    </select>
+    <label>Drones *</label>
+    <div class="chipset">
+      {{range .Drones}}<label class="tchip"><input type="checkbox" name="drone_ids" value="{{.ID}}" {{if .Checked}}checked{{end}}><span>{{.Label}}</span></label>{{end}}
+    </div>
   </div>
   <div class="form-row">
     <div class="form-group">
@@ -177,15 +175,16 @@ const sessionFormTmpl = `{{define "content"}}
     {{end}}
     <script>
     (function(){
-      var sel=document.querySelector('select[name="drone_ids"]');
+      var boxes=document.querySelectorAll('input[name="drone_ids"]');
       var sections=document.querySelectorAll('.drone-battery-section');
       function sync(){
-        var selected=Array.prototype.map.call(sel.selectedOptions,function(o){return o.value;});
+        var selected=[];
+        boxes.forEach(function(b){ if(b.checked) selected.push(b.value); });
         sections.forEach(function(sec){
           sec.style.display=selected.indexOf(sec.getAttribute('data-drone-id'))!==-1?'':'none';
         });
       }
-      sel.addEventListener('change',sync);
+      boxes.forEach(function(b){ b.addEventListener('change',sync); });
       sync();
     })();
     </script>

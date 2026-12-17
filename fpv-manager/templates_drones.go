@@ -4,74 +4,55 @@ package main
 
 const droneListTmpl = `{{define "content"}}
 <style>
-.drone-group { margin-bottom: 32px; }
+.drone-group { margin-bottom: 36px; }
 .drone-group-title { display: flex; align-items: baseline; gap: 8px; }
 .drone-group-title .count { color: var(--muted); font-weight: 400; font-size: 13px; }
-.drone-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
-  gap: 14px;
-}
-@media (max-width: 640px) {
-  .drone-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-}
-.drone-card {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  overflow: hidden;
-  cursor: pointer;
-  transition: border-color 0.15s, box-shadow 0.15s;
-  display: flex;
-  flex-direction: column;
-}
+.drone-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+.drone-card { position: relative; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; transition: border-color .15s, box-shadow .15s; }
 .drone-card:hover { border-color: var(--accent); box-shadow: 0 1px 3px var(--shadow); }
-.drone-card.retired { opacity: 0.55; }
-.drone-card-photo {
-  position: relative;
-  width: 100%;
-  aspect-ratio: 3/2;
-  background: var(--surface-2);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  flex-shrink: 0;
-}
-.drone-card-photo img { width:100%;height:100%;object-fit:cover;display:block; }
-.drone-card-photo-icon { color:var(--faint); }
-.drone-card-body { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
+.drone-card:focus-within { border-color: var(--accent); }
+.drone-card-link { color: inherit; }
+.drone-card-link:hover { text-decoration: none; }
+.drone-card-link::after { content: ""; position: absolute; inset: 0; z-index: 1; }
+.drone-card-link:focus-visible { outline: none; }
+.drone-card:has(.drone-card-link:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.drone-card-photo { width: 100%; aspect-ratio: 3/2; background: var(--surface-2); display: flex; align-items: center; justify-content: center; overflow: hidden; flex-shrink: 0; color: var(--faint); }
+.drone-card-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.drone-card-body { padding: 12px 14px 14px; display: flex; align-items: flex-end; gap: 12px; flex: 1; min-width: 0; }
+.drone-card-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .drone-card-top { display: flex; align-items: center; gap: 8px; }
-.drone-card-name {
-  font-family: var(--serif);
-  font-size: 20px;
-  line-height: 1.2;
-  letter-spacing: -0.01em;
-  font-variant-numeric: lining-nums;
-  color: var(--ink);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  flex: 1;
-  min-width: 0;
-}
-.drone-card-meta { font-size:12px;color:var(--muted);display:flex;flex-wrap:wrap;gap:2px 10px;align-items:center; }
-.drone-card-bottom { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: auto; }
-.last-flown { font-size: 12px; color: var(--muted); white-space: nowrap; }
-.drone-card .btn-sm { white-space: nowrap; }
+.drone-card-name { font-family: var(--serif); font-size: 22px; line-height: 1.2; letter-spacing: -0.01em; font-variant-numeric: lining-nums; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; min-width: 0; }
+.drone-card-meta { font-size: 13px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: center; }
+.drone-card-bottom { flex: 0 0 auto; }
+.last-flown { font-size: 13px; color: var(--muted); white-space: nowrap; }
 .last-flown.stale { color: var(--warn); }
-.drone-card .btn-sm { min-height: 0; padding: 2px 9px; }
+.quick-flight { position: relative; z-index: 2; }
+.quick-flight .btn-sm { white-space: nowrap; min-height: 36px; padding: 4px 12px; }
+.sub250 { color: var(--ok); }
+/* Compact tiles: everything not flown recently. */
+.drone-grid.compact { grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 10px; }
+.compact .drone-card { flex-direction: row; align-items: center; border-radius: 10px; }
+.compact .drone-card-photo { width: 84px; aspect-ratio: 4/3; border-radius: 6px; margin: 8px 0 8px 8px; }
+.compact .drone-card-photo svg { width: 28px; height: 28px; }
+.compact .drone-card-body { padding: 8px 10px 8px 12px; align-items: center; }
+.compact .drone-card-text { gap: 2px; }
+.compact .last-flown { order: -1; }
+.compact .meta-extra { display: none; }
+.compact .drone-card-name { font-size: 18px; }
+.compact .drone-card-meta { flex-wrap: nowrap; white-space: nowrap; overflow: hidden; font-size: 12px; }
+.compact .drone-card.retired { opacity: .6; }
 @media (max-width: 640px) {
-  .drone-card-body { padding: 8px 10px 10px; }
-  .drone-card-name { font-size: 18px; }
-  .drone-card .btn-sm { padding: 4px 10px; }
+  .drone-grid { grid-template-columns: 1fr; gap: 12px; }
+  .drone-grid.compact { grid-template-columns: 1fr; gap: 8px; }
+  .drone-card-photo { aspect-ratio: 16/9; }
+  .compact .drone-card-photo { width: 72px; aspect-ratio: 4/3; }
 }
 </style>
 <div class="page-header">
   <div class="page-header-left">
     <h2>Drones</h2>
   </div>
-  <a href="/drones/new" class="btn btn-primary">+ Add Drone</a>
+  <a href="/drones/new" class="btn btn-primary">+ Add drone</a>
 </div>
 {{if .Stale}}
 <details class="warn-banner" id="stale-banner">
@@ -93,48 +74,44 @@ try { if (+localStorage.getItem('staleSnoozeUntil') > Date.now()) document.getEl
 {{end}}
 {{if .Drones}}
 {{range .Groups}}{{if .Drones}}
-<div class="drone-group">
+<section class="drone-group">
 <h3 class="drone-group-title">{{.Title}} <span class="count">{{len .Drones}}</span></h3>
-<div class="drone-grid">
+<div class="drone-grid{{if .Compact}} compact{{end}}">
 {{range .Drones}}
-<div class="drone-card{{if eq .Status "retired"}} retired{{end}}" onclick="window.location='/drones/{{.ID}}'">
+<div class="drone-card{{if eq .Status "retired"}} retired{{end}}">
   <div class="drone-card-photo">
-    {{if .FirstPhotoID}}
-    <img src="/photos/{{.FirstPhotoID}}" alt="{{.Name}}" loading="lazy" onclick="event.stopPropagation();openLightbox('/photos/{{.FirstPhotoID}}')">
-    {{else}}
-    <svg class="drone-card-photo-icon" viewBox="0 0 32 32" width="44" height="44" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="16" y1="16" x2="7" y2="7"/><line x1="16" y1="16" x2="25" y2="7"/><line x1="16" y1="16" x2="7" y2="25"/><line x1="16" y1="16" x2="25" y2="25"/><circle cx="7" cy="7" r="3.5"/><circle cx="25" cy="7" r="3.5"/><circle cx="7" cy="25" r="3.5"/><circle cx="25" cy="25" r="3.5"/></svg>
-    {{end}}
+    {{if .FirstPhotoID}}<img src="/photos/{{.FirstPhotoID}}" alt="" loading="lazy">{{else}}<svg viewBox="0 0 32 32" width="44" height="44" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="16" y1="16" x2="7" y2="7"/><line x1="16" y1="16" x2="25" y2="7"/><line x1="16" y1="16" x2="7" y2="25"/><line x1="16" y1="16" x2="25" y2="25"/><circle cx="7" cy="7" r="3.5"/><circle cx="25" cy="7" r="3.5"/><circle cx="7" cy="25" r="3.5"/><circle cx="25" cy="25" r="3.5"/></svg>{{end}}
   </div>
   <div class="drone-card-body">
-    <div class="drone-card-top">
-      <div class="drone-card-name" title="{{.Name}}">{{.Name}}</div>
-      {{if or (eq .Status "build") (eq .Status "repairing")}}<span class="badge {{badgeClass .Status}}">{{.Status}}{{if eq .Status "repairing"}} {{.DaysInStatus}}d{{end}}</span>{{end}}
+    <div class="drone-card-text">
+      <div class="drone-card-top">
+        <a class="drone-card-link drone-card-name" href="/drones/{{.ID}}">{{.Name}}</a>
+        {{if or (eq .Status "build") (eq .Status "repairing")}}<span class="badge {{badgeClass .Status}}">{{.Status}}{{if eq .Status "repairing"}} {{.DaysInStatus}}d{{end}}</span>{{end}}
+      </div>
+      <div class="drone-card-meta">
+        {{if .SizeInch}}<span>{{.SizeInch}}"</span>{{end}}
+        {{if .CellLabel}}<span>{{.CellLabel}}</span>{{end}}
+        {{if gt .FlightCount 0}}<span class="meta-extra">{{.FlightCount}} flight{{if ne .FlightCount 1}}s{{end}}</span>{{end}}
+        {{if .Sub250g}}<span class="sub250 meta-extra">sub 250g</span>{{end}}
+        <span class="last-flown{{if and (eq .Status "flying") (gt .DaysSinceFlown 90)}} stale{{end}}">{{if lt .DaysSinceFlown 0}}never flown{{else if eq .DaysSinceFlown 0}}flown today{{else}}{{.DaysSinceFlown}}d ago{{end}}</span>
+      </div>
     </div>
-    <div class="drone-card-meta">
-      {{if .SizeInch}}<span>{{.SizeInch}}"</span>{{end}}
-      {{if .CellLabel}}<span>{{.CellLabel}}</span>{{end}}
-      {{if gt .FlightCount 0}}<span>{{.FlightCount}} flight{{if ne .FlightCount 1}}s{{end}}</span>{{end}}
-      {{if .Sub250g}}<span style="color:var(--ok)">sub 250g</span>{{end}}
-    </div>
-    <div class="drone-card-bottom">
-      <span class="last-flown{{if and (eq .Status "flying") (gt .DaysSinceFlown 90)}} stale{{end}}">{{if lt .DaysSinceFlown 0}}never flown{{else if eq .DaysSinceFlown 0}}flown today{{else}}<span class="hide-mobile">flown </span>{{.DaysSinceFlown}}d ago{{end}}</span>
-      {{if ne .Status "retired"}}
-      <span onclick="event.stopPropagation()">
+    {{if ne .Status "retired"}}
+    <div class="drone-card-bottom quick-flight">
       {{if .HasFlightToday}}
       <button class="btn btn-sm btn-secondary" disabled title="Already flown today">+ Flight</button>
       {{else}}
       <form class="inline" method="POST" action="/drones/{{.ID}}/quick-flight">
-        <button class="btn btn-sm btn-secondary" type="submit" title="Log quick flight" onclick="return confirm('Log a quick flight for {{.Name}}?')">+ Flight</button>
+        <button class="btn btn-sm btn-secondary" type="submit" title="Log a quick flight" onclick="return confirm('Log a quick flight for {{.Name}}?')">+ Flight</button>
       </form>
       {{end}}
-      </span>
-      {{end}}
     </div>
+    {{end}}
   </div>
 </div>
 {{end}}
 </div>
-</div>
+</section>
 {{end}}{{end}}
 {{else}}
 <p class="muted">No drones yet. <a href="/drones/new">Add your first drone.</a></p>
@@ -359,9 +336,9 @@ const droneTmpl = `{{define "content"}}
 .thumb { position: relative; width: 64px; height: 48px; border-radius: 6px; overflow: hidden; border: 1px solid var(--line); }
 .thumb img { width: 100%; height: 100%; object-fit: cover; cursor: pointer; display: block; }
 .thumb.active { border-color: var(--accent); }
-.thumb-del { position: absolute; top: 1px; right: 1px; margin: 0; display: none; }
-.thumb:hover .thumb-del { display: block; }
-.thumb-del button { background: var(--photo-scrim); border: none; color: var(--on-photo); font-size: 12px; line-height: 1; padding: 2px 4px; border-radius: 4px; cursor: pointer; }
+.hero-del { position: absolute; top: 8px; right: 8px; margin: 0; opacity: 0; transition: opacity .15s; }
+.hero-photo:hover .hero-del, .hero-del:focus-within { opacity: 1; }
+.hero-del button { width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; background: var(--photo-scrim); border: none; color: var(--on-photo); border-radius: 8px; cursor: pointer; }
 .thumb-add { width: 64px; height: 48px; border: 1px dashed var(--line); border-radius: 6px; display: flex; align-items: center; justify-content: center; color: var(--muted); cursor: pointer; font-size: 20px; margin: 0; }
 .thumb-add:hover { border-color: var(--accent); color: var(--accent); }
 .spec-card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 6px 16px; }
@@ -386,28 +363,28 @@ const droneTmpl = `{{define "content"}}
 .tl-main { flex: 1; min-width: 0; }
 .tl-main a.tl-title { color: var(--body); font-weight: 500; }
 .tl-body { white-space: pre-wrap; word-break: break-word; }
-.tl-edit-btn { background: none; border: none; color: var(--muted); cursor: pointer; padding: 2px 4px; border-radius: 4px; opacity: 0; }
+.tl-edit-btn { flex: 0 0 auto; width: 40px; height: 40px; margin: -9px -10px -9px 0; display: flex; align-items: center; justify-content: center; background: none; border: none; color: var(--muted); cursor: pointer; border-radius: 8px; opacity: 0; }
 .tl-item:hover .tl-edit-btn, .tl-edit-btn:focus { opacity: 1; }
 .tl-edit-btn:hover { color: var(--ink); background: var(--surface-2); }
 .timeline:not(.all) .older { display: none; }
 .drone-history { margin: 24px 0 0; }
 .dle-form { display: none; flex-direction: column; gap: 8px; }
 @media (max-width: 900px) { .drone-hero { grid-template-columns: 1fr; } }
-@media (pointer: coarse) { .tl-edit-btn { opacity: 1; } .thumb-del { display: block; } }
+@media (pointer: coarse) { .tl-edit-btn, .hero-del { opacity: 1; } }
 @media (max-width: 640px) { .tl-date { min-width: 0; } .tl-item { flex-wrap: wrap; } }
 </style>
 
 <div class="drone-hero">
   <div>
     <div class="hero-photo">
-      {{if .Photos}}{{with index .Photos 0}}<img id="hero-img" src="/photos/{{.ID}}" alt="" onclick="openLightbox(this.src)">{{end}}
+      {{if .Photos}}{{with index .Photos 0}}<img id="hero-img" src="/photos/{{.ID}}" alt="" onclick="openLightbox(this.src)">
+      <form class="hero-del" id="hero-del" method="POST" action="/photos/{{.ID}}/delete" onsubmit="return confirm('Delete this photo?')"><button type="submit" title="Delete this photo" aria-label="Delete this photo"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button></form>{{end}}
       {{else}}<svg viewBox="0 0 32 32" width="64" height="64" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="16" y1="16" x2="7" y2="7"/><line x1="16" y1="16" x2="25" y2="7"/><line x1="16" y1="16" x2="7" y2="25"/><line x1="16" y1="16" x2="25" y2="25"/><circle cx="7" cy="7" r="3.5"/><circle cx="25" cy="7" r="3.5"/><circle cx="7" cy="25" r="3.5"/><circle cx="25" cy="25" r="3.5"/></svg>{{end}}
     </div>
     <div class="thumbs">
       {{range $i, $p := .Photos}}
       <div class="thumb{{if eq $i 0}} active{{end}}">
-        <img src="/photos/{{$p.ID}}" alt="" loading="lazy" onclick="showHero(this)">
-        <form class="thumb-del" method="POST" action="/photos/{{$p.ID}}/delete"><button type="submit" title="Delete photo">✕</button></form>
+        <img src="/photos/{{$p.ID}}" alt="" loading="lazy" onclick="showHero(this)" data-del="/photos/{{$p.ID}}/delete">
       </div>
       {{end}}
       <form method="POST" action="/drones/{{.ID}}/photos" enctype="multipart/form-data" style="margin:0">
@@ -493,7 +470,7 @@ const droneTmpl = `{{define "content"}}
       </div>
     </form>
   </div>
-  <button class="tl-edit-btn" type="button" title="Edit entry" onclick="dleOpen(this)"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg></button>
+  <button class="tl-edit-btn" type="button" title="Edit entry" aria-label="Edit entry" onclick="dleOpen(this)"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg></button>
 </div>
 {{end}}
 {{end}}
@@ -507,7 +484,7 @@ const droneTmpl = `{{define "content"}}
 </div>
 <script>
 function toggleLogForm(){var f=document.getElementById('log-form');f.classList.toggle('open');if(f.classList.contains('open')){var el=document.getElementById('log_at');if(el&&!el.value){var n=new Date();n.setMinutes(n.getMinutes()-n.getTimezoneOffset());el.value=n.toISOString().slice(0,16);}document.getElementById('log_body').focus();}}
-function showHero(img){var h=document.getElementById('hero-img');if(h)h.src=img.src;document.querySelectorAll('.thumb').forEach(function(t){t.classList.toggle('active',t.contains(img));});}
+function showHero(img){var h=document.getElementById('hero-img');if(h)h.src=img.src;var d=document.getElementById('hero-del');if(d)d.action=img.dataset.del;document.querySelectorAll('.thumb').forEach(function(t){t.classList.toggle('active',t.contains(img));});}
 function dleOpen(btn){var it=btn.closest('.tl-item');it.querySelector('.tl-body').style.display='none';it.querySelector('.dle-form').style.display='flex';btn.style.display='none';}
 function dleClose(btn){var it=btn.closest('.tl-item');it.querySelector('.tl-body').style.display='';it.querySelector('.dle-form').style.display='none';it.querySelector('.tl-edit-btn').style.display='';}
 </script>
