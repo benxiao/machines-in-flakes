@@ -21,6 +21,9 @@ type BrowsePage struct {
 	Playlists     []PlaylistRow
 	PlaylistsJSON template.JS
 	DirAlbumArt   string
+	Tracks        []TrackRow // audio files in track order, when AudioFolder
+	AudioFolder   bool       // mostly music: opens as a track list
+	FolderIndex   bool       // only folders, mostly without covers: opens as a folder list
 	SortBy        string
 	InArchive     bool // browsing inside an archive (zip/rar): read-only, no upload/mutations
 }

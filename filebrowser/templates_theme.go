@@ -59,6 +59,38 @@ nav.tabs a.active { color:var(--ink); border-bottom-color:var(--primary); }
 @media (min-width: 641px) and (max-width: 760px) {
   .logo span { display:none; }
 }
+/* Track list: the default view of a music folder. */
+.trk { max-width: 760px; }
+.trk-head { display:flex; gap:18px; align-items:flex-end; margin:4px 0 20px; }
+.trk-art { position:relative; flex:0 0 auto; width:132px; aspect-ratio:1; border-radius:10px; overflow:hidden; background:var(--surface-2); color:var(--kind-audio); display:flex; align-items:center; justify-content:center; }
+.trk-art img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+.trk-meta { min-width:0; }
+.trk-title { font-family:var(--serif); font-weight:400; font-size:30px; line-height:1.1; letter-spacing:-.01em; color:var(--ink); margin:0 0 6px; overflow-wrap:anywhere; }
+.trk-sub { color:var(--muted); font-size:13px; margin-bottom:12px; }
+.btn.trk-play { display:inline-flex; align-items:center; gap:8px; min-height:44px; padding:0 22px 0 18px; font-size:15px; border-radius:22px; }
+.trk-list { border-top:1px solid var(--line-soft); margin-bottom:16px; }
+.trk-row { display:flex; align-items:center; gap:12px; min-height:52px; padding:8px 6px; border-bottom:1px solid var(--line-soft); color:var(--body); cursor:pointer; border-radius:6px; }
+.trk-row:hover { background:var(--surface); text-decoration:none; }
+.trk-row:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
+.trk-n { flex:0 0 28px; text-align:right; color:var(--muted); font-size:13px; font-variant-numeric:tabular-nums; }
+.trk-dir .trk-n { color:var(--kind-folder); font-size:16px; text-align:center; }
+.trk-name { flex:1; min-width:0; font-size:15px; line-height:1.35; color:var(--ink); }
+.trk-plays { flex:0 0 auto; color:var(--muted); font-size:12px; font-variant-numeric:tabular-nums; }
+.trk-go { color:var(--faint); }
+.trk-row .fav-star { margin:0; }
+.trk-more { margin:0 0 24px; }
+.trk-more .add-link { background:none; border:0; cursor:pointer; font:inherit; color:var(--muted); font-size:13px; text-decoration:underline dashed var(--line); text-underline-offset:4px; }
+body.view-tracks #btn-play-all { display:none !important; }
+.menu-phone { display:none; }
+@media (max-width: 640px) {
+  .menu-phone { display:block; }
+  #upload-btn, #btn-new-folder { display:none !important; }
+}
+@media (max-width: 640px) {
+  .trk-head { gap:14px; }
+  .trk-art { width:104px; }
+  .trk-title { font-size:25px; }
+}
 .toolbar { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
 .toolbar .btn { display:inline-flex; align-items:center; gap:6px; }
 .vm-wrap { position:relative; }
@@ -201,11 +233,15 @@ tr:hover td { background: var(--surface); }
   border-radius: 6px;
   font-size: 13px;
   font-weight: 500;
-  border: 1px solid;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--body);
+  font-family: inherit;
   cursor: pointer;
   text-decoration: none;
   line-height: 1.4;
 }
+.btn:hover { background: var(--surface-2); text-decoration: none; }
 .btn-primary { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
 .btn-primary:hover { background: var(--primary-hover); border-color: var(--primary-hover); text-decoration: none; color: var(--on-primary); }
 .btn-sm { padding: 3px 10px; font-size: 12px; }
@@ -475,7 +511,7 @@ input.pl-speed::-moz-range-thumb { width:11px; height:11px; border-radius:50%; b
      row (with 10+ roots, a tab row shows one full-width tab and hides the
      rest off-screen with no indication they exist). */
   .browse-layout { flex-direction:column; margin:-12px; min-height:0; }
-  .browse-sidebar { width:100% !important; border-right:none; border-bottom:1px solid var(--line); flex-direction:row; transition:none; }
+  .browse-sidebar { width:100% !important; max-width:none; border-right:none; border-bottom:1px solid var(--line); flex-direction:row; transition:none; }
   .sidebar-toggle { display:none; }
   .sidebar-path-picker { display:flex; align-items:center; justify-content:space-between; gap:6px; width:100%; padding:10px 14px; background:transparent; border:none; color:var(--body); font-size:14px; font-family:var(--sans); text-align:left; cursor:pointer; min-height:44px; }
   /* !important guards against .browse-sidebar.collapsed .sidebar-paths

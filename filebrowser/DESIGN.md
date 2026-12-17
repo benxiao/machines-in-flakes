@@ -33,3 +33,12 @@ use is on one), and for watching and listening, so dark mode matters most.
 - Inter (`--sans`) for everything, served from `static/fonts` (bump
   `fontVersion` if a font changes). EB Garamond (`--serif`) for page titles.
 - Paths and folder names use the sans font, not monospace.
+
+## Browse
+
+- A folder that is mostly music opens as a track list (`tracks.go`): cover,
+  name, one Play button, then subfolders and numbered tracks with full names.
+- A folder of folders without covers opens as a folder list; with covers it
+  keeps the grid.
+- Each kind of folder remembers its own view (`fb_view_audio`, `fb_view`).
+- On phones Upload and New folder live in the sort menu, not the toolbar.

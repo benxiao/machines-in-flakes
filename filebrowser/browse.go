@@ -364,6 +364,7 @@ func (a *App) handleBrowse(w http.ResponseWriter, r *http.Request) {
 		plRows.Close()
 	}
 	plJSON, _ := json.Marshal(pls)
+	tracks, audioFolder := buildTracks(files)
 
 	render(w, "browse", BrowsePage{
 		ActiveTab:     "browse",
@@ -379,6 +380,9 @@ func (a *App) handleBrowse(w http.ResponseWriter, r *http.Request) {
 		Playlists:     pls,
 		PlaylistsJSON: template.JS(plJSON),
 		DirAlbumArt:   albumArt,
+		Tracks:        tracks,
+		AudioFolder:   audioFolder,
+		FolderIndex:   isFolderIndex(subdirs, files),
 		SortBy:        sortBy,
 		InArchive:     inArchive,
 	})

@@ -36,12 +36,19 @@ const browseTmpl = `{{define "content"}}
         <div class="vm-wrap">
           <button id="view-menu-btn" class="btn btn-edit btn-sm" onclick="toggleViewMenu(event)" title="Sort and view" aria-label="Sort and view" aria-haspopup="true">{{icon "sort"}}<span class="tb-label">{{if eq .SortBy "date"}}Date{{else if eq .SortBy "name"}}Name{{else}}Opened{{end}}</span>{{icon "chevron-down"}}</button>
           <div id="view-menu" class="more-menu" onclick="event.stopPropagation()">
+            {{if and .IsAdmin (not .InArchive)}}<div class="menu-phone">
+            <div class="menu-head">This folder</div>
+            <button data-track="menu-upload" onclick="document.getElementById('upload-input').click()">{{icon "upload"}}Upload files</button>
+            <button data-track="menu-new-folder" onclick="createFolder()">{{icon "folder-plus"}}New folder</button>
+            <hr class="more-sep">
+            </div>{{end}}
             <div class="menu-head">Sort by</div>
         <button data-track="sort-opened" onclick="setSort('opened')" {{if eq .SortBy "opened"}}class="checked"{{end}}>{{icon "clock"}}Last opened<span class="mk">{{icon "check"}}</span></button>
         <button data-track="sort-date" onclick="setSort('date')" {{if eq .SortBy "date"}}class="checked"{{end}}>{{icon "calendar"}}Date<span class="mk">{{icon "check"}}</span></button>
         <button data-track="sort-name" onclick="setSort('name')" {{if eq .SortBy "name"}}class="checked"{{end}}>{{icon "sort"}}Name<span class="mk">{{icon "check"}}</span></button>
             <hr class="more-sep">
             <div class="menu-head">View</div>
+        {{if or .AudioFolder .FolderIndex}}<button id="btn-tracks" data-track="view-tracks" onclick="setView('tracks')">{{if .AudioFolder}}{{icon "music"}}Tracks{{else}}{{icon "folder"}}Folders{{end}}<span class="mk">{{icon "check"}}</span></button>{{end}}
         <button id="btn-list" data-track="view-list" onclick="setView('list')">{{icon "list"}}List<span class="mk">{{icon "check"}}</span></button>
         <button id="btn-grid" data-track="view-grid" onclick="setView('grid')">{{icon "grid"}}Grid<span class="mk">{{icon "check"}}</span></button>
           </div>
@@ -51,6 +58,24 @@ const browseTmpl = `{{define "content"}}
     {{if and (not .Subdirs) (not .Files)}}
     <p class="muted">This directory is empty.</p>
     {{else}}
+    {{if or .AudioFolder .FolderIndex}}
+    <div id="view-tracks" class="trk" style="display:none">
+      {{if .AudioFolder}}<div class="trk-head">
+        <div class="trk-art">{{if .DirAlbumArt}}<img src="{{thumbURL .DirAlbumArt}}" alt="" onerror="this.remove()">{{end}}<svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></div>
+        <div class="trk-meta">
+          <h2 class="trk-title">{{.DirName}}</h2>
+          <div class="trk-sub">{{len .Tracks}} track{{if ne (len .Tracks) 1}}s{{end}}{{if .Subdirs}} · {{len .Subdirs}} folder{{if ne (len .Subdirs) 1}}s{{end}}{{end}}</div>
+          <button class="btn btn-primary trk-play" onclick="playFolderAll()">{{icon "play"}}Play</button>
+        </div>
+      </div>{{end}}
+      {{if .Subdirs}}<div class="trk-list">{{range .Subdirs}}<a class="trk-row trk-dir" href="{{browseURL .AbsPath}}"><span class="trk-n">{{icon "folder"}}</span><span class="trk-name">{{.Name}}</span><span class="trk-go">{{icon "chevron-right"}}</span></a>{{end}}</div>{{end}}
+      <div class="trk-list">
+      {{range .Tracks}}<div class="trk-row" role="button" tabindex="0" data-path="{{.File.AbsPath}}" data-name="{{.File.Filename}}" data-type="audio" onclick="gridClick(event,this)" onkeydown="if(event.key==='Enter')gridClick(event,this)"><span class="trk-n">{{.N}}</span><span class="trk-name">{{.Title}}</span><span class="fav-star" title="In favorites"{{if not .File.Favorite}} hidden{{end}}>{{icon "star"}}</span>{{if gt .File.WatchCount 0}}<span class="trk-plays">{{.File.WatchCount}}×</span>{{end}}</div>
+      {{end}}
+      </div>
+      {{if and .AudioFolder (gt (len .Files) (len .Tracks))}}<p class="trk-more"><button class="add-link" onclick="setView('grid')">Show all {{len .Files}} files</button></p>{{end}}
+    </div>
+    {{end}}
     <div id="view-list">
     <div class="table-wrap">
     <table>
@@ -460,15 +485,23 @@ document.addEventListener('keydown', function(e) {
   if (window.fbTrack && ((ext && ext.style.display !== 'none') || (paths && paths.classList.contains('open')))) fbTrack('key:Escape close-menu');
   hideExtMenu(); hidePathMenu();
 });
+// Music folders open as a track list; the view picked in one remembers itself
+// separately from the view for other folders.
+var AUDIO_FOLDER = {{if or .AudioFolder .FolderIndex}}true{{else}}false{{end}};
 function setView(v) {
   var list = document.getElementById('view-list');
   var grid = document.getElementById('view-grid');
+  var tracks = document.getElementById('view-tracks');
   if (!list || !grid) return;
+  if (v === 'tracks' && !tracks) v = 'grid';
   list.style.display = v === 'list' ? '' : 'none';
   grid.style.display = v === 'grid' ? 'grid' : 'none';
+  if (tracks) tracks.style.display = v === 'tracks' ? '' : 'none';
+  document.body.classList.toggle('view-tracks', v === 'tracks');
   document.getElementById('btn-list').classList.toggle('active', v === 'list');
   document.getElementById('btn-grid').classList.toggle('active', v === 'grid');
-  try { localStorage.setItem('fb_view', v); } catch(e) {}
+  var bt = document.getElementById('btn-tracks'); if (bt) bt.classList.toggle('active', v === 'tracks');
+  try { localStorage.setItem(AUDIO_FOLDER ? 'fb_view_audio' : 'fb_view', v); } catch(e) {}
   hideExtMenu();
   updateSelBar();
   var vm = document.getElementById('view-menu');
@@ -536,7 +569,8 @@ function gridCheck(event, chk) {
   updateSelBar();
 }
 (function() {
-  var v = 'grid'; try { v = localStorage.getItem('fb_view') || 'grid'; } catch(e) {}
+  var v = AUDIO_FOLDER ? 'tracks' : 'grid';
+  try { v = localStorage.getItem(AUDIO_FOLDER ? 'fb_view_audio' : 'fb_view') || v; } catch(e) {}
   setView(v);
 })();
 function addSelectedToPlaylist() {

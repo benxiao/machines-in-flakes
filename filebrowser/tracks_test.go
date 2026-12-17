@@ -1,0 +1,56 @@
+package main
+
+import "testing"
+
+func TestBuildTracks(t *testing.T) {
+	files := []FileRow{
+		{Filename: "10 - Ten.flac", FileType: "audio"},
+		{Filename: "02 - Two.flac", FileType: "audio"},
+		{Filename: "cover.jpg", FileType: "photo"},
+		{Filename: "24 Preludes.mp3", FileType: "audio"},
+		{Filename: "notes.txt", FileType: "text"},
+	}
+	tracks, ok := buildTracks(files)
+	if !ok {
+		t.Fatal("3 audio files and 1 photo should be a music folder")
+	}
+	want := []string{"Two", "Ten", "24 Preludes"}
+	if len(tracks) != len(want) {
+		t.Fatalf("got %d tracks, want %d", len(tracks), len(want))
+	}
+	for i, w := range want {
+		if tracks[i].Title != w || tracks[i].N != i+1 {
+			t.Errorf("track %d = %d %q, want %d %q", i, tracks[i].N, tracks[i].Title, i+1, w)
+		}
+	}
+	if _, ok := buildTracks([]FileRow{{FileType: "audio"}, {FileType: "video"}, {FileType: "photo"}}); ok {
+		t.Error("1 audio of 3 media files is not a music folder")
+	}
+	if _, ok := buildTracks([]FileRow{{FileType: "text"}}); ok {
+		t.Error("no audio is not a music folder")
+	}
+}
+
+func TestNaturalLess(t *testing.T) {
+	for _, c := range [][2]string{{"2 x", "10 x"}, {"Op. 9 No. 2", "Op. 27 No. 1"}, {"a", "B"}, {"track", "track 1"}} {
+		if !naturalLess(c[0], c[1]) || naturalLess(c[1], c[0]) {
+			t.Errorf("want %q before %q", c[0], c[1])
+		}
+	}
+}
+
+func TestIsFolderIndex(t *testing.T) {
+	plain := []SubdirRow{{Name: "a"}, {Name: "b"}, {Name: "c", AlbumArt: "/x.jpg"}}
+	if !isFolderIndex(plain, []FileRow{{FileType: "text"}}) {
+		t.Error("folders without covers and no media should be a folder list")
+	}
+	if isFolderIndex(plain, []FileRow{{FileType: "video"}}) {
+		t.Error("a folder with a video is not a folder list")
+	}
+	if isFolderIndex([]SubdirRow{{AlbumArt: "/a.jpg"}, {AlbumArt: "/b.jpg"}}, nil) {
+		t.Error("folders with covers keep the grid")
+	}
+	if isFolderIndex(nil, nil) {
+		t.Error("an empty folder is not a folder list")
+	}
+}
