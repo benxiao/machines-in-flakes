@@ -321,6 +321,7 @@ func (a *App) handleFolderPlay(w http.ResponseWriter, r *http.Request) {
 	render(w, "folder-play", FolderPlayPage{
 		ActiveTab: "browse", IsAdmin: isAdmin(r),
 		Folder: filepath.Base(dir), Dir: dir, StartIdx: startIdx, Items: items,
+		Parent: filepath.Base(filepath.Dir(dir)), Cover: findAlbumArt(dir),
 	})
 }
 

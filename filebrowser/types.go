@@ -59,6 +59,8 @@ type FolderPlayPage struct {
 	IsAdmin   bool
 	Folder    string
 	Dir       string
+	Parent    string // name of the folder above, for the back link
+	Cover     string // album art in the folder, or ""
 	StartIdx  int
 	Items     []PlaylistItem
 }

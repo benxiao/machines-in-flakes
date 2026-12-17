@@ -19,7 +19,7 @@ const pathsTmpl = `{{define "content"}}
 <tbody>
 {{range .Paths}}
 <tr>
-  <td><a href="{{browseURL .Path}}">{{.Path}}</a></td>
+  <td><a class="path-link" href="{{browseURL .Path}}">{{.Path}}</a></td>
   <td class="actions-cell">
     <form class="inline" action="/paths/{{.ID}}/delete" method="post">
       <button class="btn btn-danger btn-sm" type="submit">Remove</button>
@@ -73,7 +73,7 @@ const settingsTmpl = `{{define "content"}}
       <input type="checkbox" class="path-enabled-check" data-id="{{.ID}}"
         {{if .Enabled}}checked{{end}} title="Enable or disable this path in Browse" style="cursor:pointer;width:16px;height:16px">
     </td>
-    <td><a href="{{browseURL .Path}}">{{.Path}}</a></td>
+    <td><a class="path-link" href="{{browseURL .Path}}">{{.Path}}</a></td>
     <td class="path-size-cell" data-path="{{.Path}}" style="text-align:right;color:var(--muted);font-size:13px">…</td>
     <td class="actions-cell">
       <form class="inline" action="/paths/{{.ID}}/delete" method="post">
@@ -111,7 +111,7 @@ const settingsTmpl = `{{define "content"}}
   <tbody>
   {{range .Paths}}
   <tr>
-    <td><a href="{{browseURL .Path}}">{{.Path}}</a></td>
+    <td><a class="path-link" href="{{browseURL .Path}}">{{.Path}}</a></td>
     <td class="path-size-cell" data-path="{{.Path}}" style="text-align:right;color:var(--muted);font-size:13px">…</td>
   </tr>
   {{end}}

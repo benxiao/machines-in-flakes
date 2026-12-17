@@ -226,10 +226,12 @@ var PLAYLIST_ITEMS = {{toJSON .Items}};
 var PLAYLIST_STATE = null;
 var START_IDX = {{.StartIdx}};
 </script>
-<div class="page-header">
-  <div class="page-header-left">
-    <h2 class="title-with-icon">{{icon "music"}} {{.Folder}}</h2>
-    <a class="btn btn-sm" href="/browse?path={{.Dir}}">Back to folder</a>
+<div class="fp-head">
+  {{if .Cover}}<img class="fp-cover" src="{{thumbURL .Cover}}" alt="" onerror="this.remove()">{{end}}
+  <div class="fp-head-text">
+    <a class="fp-back" href="/browse?dir={{.Dir}}">{{icon "chevron-left"}} Back to folder</a>
+    <h2>{{.Folder}}</h2>
+    <div class="fp-meta">{{len .Items}} track{{if ne (len .Items) 1}}s{{end}} · in {{.Parent}}</div>
   </div>
 </div>
 {{if not .Items}}

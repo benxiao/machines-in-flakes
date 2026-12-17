@@ -65,3 +65,17 @@ use is on one), and for watching and listening, so dark mode matters most.
 - What is playing is the largest text in the player and wraps to two lines.
 - Track names drop their extension (`stem` in Go, `trackName` in JS; keep the
   two in step). Page titles (`h2`) use the serif.
+
+## Search, viewer, folder player
+
+- Search results: folder name, then "24 matches · parent path"; matching files
+  underneath with a small kind icon (no type pills), media names without
+  extension. The filter chips stay pinned while the list scrolls; the active
+  chip is ink-filled. On desktop the panel is a fixed 560px, right-aligned to
+  the search box (long paths truncate instead of widening it).
+- The photo and video viewer sits on `letterbox` black in both themes, with
+  `on-scrim` text and ghost buttons; round 48px prev/next. Text, PDF and audio
+  previews keep the normal surface.
+- The folder player opens with "‹ Back to folder", the folder name as the page
+  title, "N tracks · in Parent", and the album cover when the folder has one.
+- Paths in Settings tables are body-coloured, turning accent on hover.

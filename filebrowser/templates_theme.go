@@ -60,6 +60,17 @@ nav.tabs a.active { color:var(--ink); border-bottom-color:var(--primary); }
 @media (min-width: 641px) and (max-width: 760px) {
   .logo span { display:none; }
 }
+/* Paths in tables: plain text that reads as a link on hover. */
+a.path-link { color:var(--body); overflow-wrap:anywhere; }
+a.path-link:hover { color:var(--accent); }
+/* Folder player: cover, the folder's name, and a way back to it. */
+.fp-head { display:flex; align-items:flex-end; gap:16px; margin:4px 0 18px; }
+.fp-cover { width:88px; height:88px; border-radius:10px; object-fit:cover; flex-shrink:0; box-shadow:0 2px 8px var(--shadow); }
+.fp-head-text { min-width:0; }
+.fp-head h2 { margin:2px 0 2px; overflow-wrap:anywhere; }
+.fp-back { display:inline-flex; align-items:center; gap:2px; min-height:32px; margin-left:-4px; color:var(--muted); font-size:13px; }
+.fp-back:hover { color:var(--ink); text-decoration:none; }
+.fp-meta { color:var(--muted); font-size:13px; }
 /* Playlists: one link per playlist; deleting is on the playlist itself. */
 .plist { max-width:760px; border-top:1px solid var(--line-soft); }
 .plist-row { display:flex; align-items:center; gap:12px; min-height:56px; padding:8px 6px; border-bottom:1px solid var(--line-soft); color:var(--body); border-radius:6px; }
@@ -199,25 +210,27 @@ tr:hover td { background: var(--surface); }
 .browse-main { flex:1; min-width:0; padding:16px 24px; overflow-x:clip; overflow-y:visible; }
 .header-search { position:relative; width:100%; max-width:260px; transition:max-width .2s; }
 .header-search:focus-within, .header-search:has(.search-panel:not([style*="none"])) { max-width:440px; }
-@media (min-width: 641px) { .search-panel { left:auto; min-width:min(560px, calc(100vw - 32px)); } }
+@media (min-width: 641px) { .header-search .search-panel { left:auto; width:min(560px, calc(100vw - 32px)); } }
 #search-q { width:100%; height:34px; padding:6px 14px 6px 34px; background:var(--bg); border:1px solid var(--line); border-radius:20px; color:var(--body); font-size:14px; font-family:inherit; }
 #search-q:focus { outline:none; border-color:var(--accent); }
-.search-panel { position:absolute; top:calc(100% + 6px); left:0; right:0; background:var(--surface); border:1px solid var(--line); border-radius:8px; z-index:500; max-height:70vh; overflow-y:auto; box-shadow:0 8px 24px var(--shadow); }
-.search-filters { display:flex; gap:6px; padding:10px 12px; border-bottom:1px solid var(--surface-2); flex-wrap:wrap; }
-.sf-chip { background:transparent; border:1px solid var(--line); color:var(--muted); border-radius:12px; padding:3px 10px; font-size:12px; cursor:pointer; }
-.sf-chip.active { background:var(--surface-3); border-color:var(--accent); color:var(--ink); }
-.search-result-group { border-bottom:1px solid var(--surface-2); }
+.search-panel { position:absolute; top:calc(100% + 6px); left:0; right:0; background:var(--surface); border:1px solid var(--line); border-radius:12px; z-index:500; max-height:70vh; overflow-y:auto; box-shadow:0 8px 24px var(--shadow); }
+.search-filters { display:flex; gap:6px; padding:10px 12px; border-bottom:1px solid var(--line-soft); flex-wrap:wrap; position:sticky; top:0; background:var(--surface); z-index:1; }
+.sf-chip { background:transparent; border:1px solid var(--line); color:var(--muted); border-radius:16px; padding:5px 12px; font-size:13px; cursor:pointer; }
+.sf-chip:hover { color:var(--body); }
+.sf-chip.active { background:var(--ink); border-color:var(--ink); color:var(--bg); }
+.search-result-group { border-bottom:1px solid var(--line-soft); padding:4px 0; }
 .search-result-group:last-child { border-bottom:none; }
-.search-result { display:flex; gap:10px; padding:10px 12px; cursor:pointer; align-items:center; }
-.search-result:hover { background:var(--surface-3); }
-.search-result-thumb { width:56px; height:42px; flex-shrink:0; border-radius:4px; overflow:hidden; background:var(--bg); display:flex; align-items:center; justify-content:center; }
+.search-result { display:flex; gap:12px; padding:8px 12px; cursor:pointer; align-items:center; }
+.search-result:hover, .sr-file:hover { background:var(--surface-2); }
+.search-result-thumb { width:56px; height:42px; flex-shrink:0; border-radius:8px; overflow:hidden; background:color-mix(in srgb, var(--kind-folder) 14%, transparent); color:var(--kind-folder); display:flex; align-items:center; justify-content:center; }
 .search-result-thumb img { width:100%; height:100%; object-fit:cover; display:block; }
-.search-result-name { font-size:13px; color:var(--body); margin-bottom:2px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.search-result-dir { font-size:11px; font-family:var(--sans); color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.search-result-name { font-size:14px; font-weight:500; color:var(--ink); margin-bottom:2px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.search-result-dir { font-size:12px; color:var(--muted); font-variant-numeric:tabular-nums; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .sr-expand { background:transparent; border:none; color:var(--muted); cursor:pointer; font-size:14px; padding:6px 8px; flex-shrink:0; border-radius:6px; }
 .sr-expand:hover { background:var(--surface-2); color:var(--body); }
-.sr-file { display:flex; gap:8px; align-items:center; padding:6px 12px 6px 32px; cursor:pointer; font-size:12px; color:var(--body); }
-.sr-file:hover { background:var(--surface-3); }
+.sr-file { display:flex; gap:10px; align-items:center; padding:6px 12px 6px 80px; cursor:pointer; font-size:13px; color:var(--body); min-height:36px; }
+.sr-kind { flex-shrink:0; display:inline-flex; }
+.sr-kind.video { color:var(--kind-video); } .sr-kind.audio { color:var(--kind-audio); } .sr-kind.photo { color:var(--kind-photo); } .sr-kind.text { color:var(--kind-text); } .sr-kind.archive { color:var(--kind-archive); }
 .sr-file-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
 .sr-more { padding:6px 12px 8px 32px; font-size:11px; color:var(--muted); cursor:pointer; }
 .sr-more:hover { color:var(--accent); }
@@ -383,10 +396,11 @@ input:focus, select:focus { outline: none; border-color: var(--accent); }
   border-bottom: 1px solid var(--line);
   flex-shrink: 0;
 }
-.modal-title { color: var(--body); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 70vw; }
-.modal-close { color: var(--muted); cursor: pointer; font-size: 20px; line-height: 1; padding: 0 4px; }
+.modal-title { color: var(--ink); font-size: 15px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 70vw; }
+.modal-close { color: var(--muted); cursor: pointer; font-size: 22px; line-height: 1; width: 40px; height: 40px; margin: -6px -10px -6px 8px; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; flex-shrink: 0; }
+.modal-close:hover { background: var(--surface-2); }
 .modal-close:hover { color: var(--ink); }
-.modal-nav-btn { position: absolute; top: 50%; transform: translateY(-50%); background: color-mix(in srgb, var(--scrim) 45%, transparent); color: var(--on-scrim); border: none; font-size: 36px; width: 44px; height: 72px; cursor: pointer; z-index: 10; border-radius: 6px; line-height: 1; padding: 0; user-select: none; }
+.modal-nav-btn { position: absolute; top: 50%; transform: translateY(-50%); background: color-mix(in srgb, var(--scrim) 45%, transparent); color: var(--on-scrim); border: 1px solid color-mix(in srgb, var(--on-scrim) 18%, transparent); font-size: 36px; width: 48px; height: 48px; cursor: pointer; z-index: 10; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; line-height: 1; padding: 0; user-select: none; }
 .modal-nav-btn:hover { background: color-mix(in srgb, var(--scrim) 75%, transparent); }
 .modal-nav-prev { left: 8px; }
 .modal-nav-next { right: 8px; }
@@ -395,6 +409,8 @@ input:focus, select:focus { outline: none; border-color: var(--accent); }
 .modal-body video { max-width: 90vw; max-height: 85vh; display: block; }
 .modal-box.modal-wide { width: 92vw; }
 .modal-box.modal-wide .modal-body video { width: 100%; max-height: calc(92vh - 90px); }
+.modal-bar { background: var(--bg); border-top: 1px solid var(--line); }
+.modal-hint { border-top-color: var(--line-soft); color: var(--muted); }
 #modal-iz-hint { padding: 4px 0; }
 .iz-hint-touch { display: none; }
 @media (pointer: coarse) { .iz-hint-mouse { display: none; } .iz-hint-touch { display: inline; } }
@@ -403,6 +419,17 @@ input:focus, select:focus { outline: none; border-color: var(--accent); }
 .modal-box.modal-photo .modal-header { padding: 4px 12px; }
 .modal-box.modal-photo #modal-iz-hint { padding: 2px 0; }
 .modal-box.modal-photo #modal-photo-controls { padding: 4px 10px; }
+/* Photos and video sit on black in either theme, with light controls. */
+.modal-box.modal-photo, .modal-box.modal-wide { background: var(--letterbox); border-color: transparent; }
+.modal-box.modal-photo .modal-header, .modal-box.modal-wide .modal-header { border-bottom: 0; }
+.modal-box.modal-photo .modal-title, .modal-box.modal-wide .modal-title { color: var(--on-scrim); }
+.modal-box.modal-photo .modal-close, .modal-box.modal-wide .modal-close { color: color-mix(in srgb, var(--on-scrim) 75%, transparent); }
+.modal-box.modal-photo .modal-close:hover, .modal-box.modal-wide .modal-close:hover { color: var(--on-scrim); background: color-mix(in srgb, var(--on-scrim) 12%, transparent); }
+.modal-box.modal-photo .modal-bar, .modal-box.modal-wide .modal-bar { background: transparent; border-top: 0; color: color-mix(in srgb, var(--on-scrim) 60%, transparent); }
+.modal-box.modal-photo .btn, .modal-box.modal-wide .btn { color: var(--on-scrim); border-color: color-mix(in srgb, var(--on-scrim) 22%, transparent); background: transparent; }
+.modal-box.modal-photo .btn:hover, .modal-box.modal-wide .btn:hover { background: color-mix(in srgb, var(--on-scrim) 12%, transparent); }
+.modal-box.modal-wide .btn-primary { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+.modal-box.modal-wide #modal-resume-badge, .modal-box.modal-wide .pl-speed-label, .modal-box.modal-wide .pl-speed-icon { color: color-mix(in srgb, var(--on-scrim) 65%, transparent); }
 .modal-body iframe { width: 82vw; height: 84vh; border: none; display: block; }
 .modal-body pre {
   padding: 16px;
@@ -549,9 +576,8 @@ input.pl-speed::-moz-range-thumb { width:11px; height:11px; border-radius:50%; b
   /* Search: full-width fixed panel on mobile */
   .search-panel { border-radius:0 0 8px 8px; }
   .search-result { padding:8px 10px; gap:8px; }
-  .search-result-thumb { width:44px; height:33px; }
-  .search-result-name { font-size:12px; }
-  .search-result-dir { font-size:10px; }
+  .search-result-thumb { width:48px; height:36px; }
+  .sr-file { padding-left:70px; }
   /* Browse: on mobile the sidebar is a single "current root" button that
      drops a scrollable panel of every root, instead of a horizontal tab
      row (with 10+ roots, a tab row shows one full-width tab and hides the
@@ -688,15 +714,15 @@ function trackName(n) { var m = /\.[A-Za-z0-9]*[A-Za-z][A-Za-z0-9]*$/.exec(n || 
       <iframe id="modal-pdf" src="" style="display:none"></iframe>
       <pre id="modal-text" style="display:none"></pre>
     </div>
-    <div id="modal-pdf-controls" style="display:none;justify-content:center;align-items:center;gap:12px;padding:10px;background:var(--bg);border-top:1px solid var(--line);flex-shrink:0">
+    <div id="modal-pdf-controls" class="modal-bar" style="display:none;justify-content:center;align-items:center;gap:12px;padding:10px;flex-shrink:0">
       <button id="modal-pdf-md-btn" class="btn btn-edit btn-sm" onclick="copyPDFMarkdown()">{{icon "copy"}} Copy as Markdown</button>
     </div>
-    <div id="modal-iz-hint" style="display:none;color:var(--muted);font-size:11px;text-align:center;flex-shrink:0;background:var(--bg);border-top:1px solid var(--surface-2)"><span class="iz-hint-mouse">Scroll to zoom &middot; drag to pan &middot; double-click to zoom&thinsp;/&thinsp;fit</span><span class="iz-hint-touch">Pinch to zoom &middot; swipe for next&thinsp;/&thinsp;prev &middot; double-tap to zoom&thinsp;/&thinsp;fit</span></div>
-    <div id="modal-photo-controls" style="display:none;justify-content:center;align-items:center;gap:12px;background:var(--bg);border-top:1px solid var(--line);flex-shrink:0">
+    <div id="modal-iz-hint" class="modal-bar modal-hint" style="display:none;font-size:11px;text-align:center;flex-shrink:0;"><span class="iz-hint-mouse">Scroll to zoom &middot; drag to pan &middot; double-click to zoom&thinsp;/&thinsp;fit</span><span class="iz-hint-touch">Pinch to zoom &middot; swipe for next&thinsp;/&thinsp;prev &middot; double-tap to zoom&thinsp;/&thinsp;fit</span></div>
+    <div id="modal-photo-controls" class="modal-bar" style="display:none;justify-content:center;align-items:center;gap:12px;flex-shrink:0">
       <button id="modal-slideshow-btn" class="btn btn-edit btn-sm" onclick="toggleSlideshow()">{{icon "slideshow"}} Slideshow</button>
       <button id="modal-exif-btn" class="btn btn-edit btn-sm" onclick="toggleExifPanel()">{{icon "info"}} Info</button>
     </div>
-    <div id="modal-media-controls" style="display:none;justify-content:center;align-items:center;gap:12px;padding:10px;background:var(--bg);border-top:1px solid var(--line);flex-shrink:0">
+    <div id="modal-media-controls" class="modal-bar" style="display:none;justify-content:center;align-items:center;gap:12px;padding:10px;flex-shrink:0">
       <button id="modal-seek-back" class="btn btn-edit btn-sm" onclick="seekActiveMedia(-15)" aria-label="Back 15 seconds">{{icon "skip-back"}} 15s</button>
       <button id="modal-seek-fwd" class="btn btn-edit btn-sm" onclick="seekActiveMedia(15)" aria-label="Forward 15 seconds">15s {{icon "skip-forward"}}</button>
       <div id="modal-speed-wrap" class="pl-speed-wrap" style="display:none">
@@ -1319,7 +1345,8 @@ function openPreview(el, autoplay) {
   var name = el.dataset.name;
   var type = el.dataset.type;
   var fileUrl = '/file?path=' + encodeURIComponent(path);
-  document.getElementById('modal-title').textContent = name;
+  document.getElementById('modal-title').textContent = (type === 'video' || type === 'audio') ? trackName(name) : name;
+  document.getElementById('modal-title').title = name;
   var wrap  = document.getElementById('modal-zoom-wrap');
   var img   = document.getElementById('modal-img');
   var video = document.getElementById('modal-video');
@@ -1550,7 +1577,7 @@ function runSearch(offset) {
         var thumb = (item.sample_type === 'video' || item.sample_type === 'photo')
           ? '<img src="/thumbnail?path=' + encodeURIComponent(item.sample_path) + '" loading="lazy" onerror="this.style.display=\'none\'">'
           : '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" style="color:var(--kind-folder)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>';
-        var matchLabel = item.match_count + ' file' + (item.match_count === 1 ? '' : 's');
+        var matchLabel = item.match_count + (item.match_count === 1 ? ' match' : ' matches');
         var inline = item.match_count <= 3 && item.files && item.files.length;
         // Files within a folder are already returned grouped by type (video,
         // audio, photo, pdf, archive) then filename — see fileTypeRankExpr —
@@ -1565,8 +1592,7 @@ function runSearch(offset) {
             '<div class="search-result-thumb">' + thumb + '</div>' +
             '<div style="min-width:0;flex:1">' +
               '<div class="search-result-name">' + escHtml(folderName) + '</div>' +
-              '<div class="search-result-dir">' + escHtml(item.dir_path) + '</div>' +
-              '<span class="badge badge-dir" style="font-size:10px">' + escHtml(matchLabel) + '</span>' +
+              '<div class="search-result-dir">' + escHtml(matchLabel) + ' · ' + escHtml('/' + parts.slice(0, -1).join('/')) + '</div>' +
             '</div>' + chevron +
           '</div>' +
           '<div class="sr-files">' + filesHtml + '</div>' +
@@ -1590,10 +1616,11 @@ function openSearchResult(el) {
   document.getElementById('search-q').value = '';
   window.location = '/browse?dir=' + encodeURIComponent(el.dataset.dir);
 }
+var SR_KIND_ICON = {video:'film', audio:'music', photo:'image', text:'file-text'};
 function renderSearchFile(f) {
   return '<div class="sr-file" data-path="' + escAttr(f.path) + '" data-type="' + escAttr(f.type) + '" onclick="openSearchFile(event,this)">' +
-    '<span class="badge badge-' + escAttr(f.type) + '" style="flex-shrink:0">' + escHtml(f.type.toUpperCase()) + '</span>' +
-    '<span class="sr-file-name">' + escHtml(f.name) + '</span></div>';
+    '<span class="sr-kind ' + escAttr(f.type) + '">' + ic(SR_KIND_ICON[f.type] || 'file-text') + '</span>' +
+    '<span class="sr-file-name" title="' + escAttr(f.name) + '">' + escHtml(f.type === 'video' || f.type === 'audio' ? trackName(f.name) : f.name) + '</span></div>';
 }
 function openSearchFile(e, el) {
   e.stopPropagation();
