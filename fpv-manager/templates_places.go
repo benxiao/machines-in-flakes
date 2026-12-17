@@ -25,7 +25,7 @@ const placeListTmpl = `{{define "content"}}
 </div>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<div id="places-map" style="height:360px;border-radius:6px;border:1px solid #30363d;margin-top:24px"></div>
+<div id="places-map" style="height:360px;border-radius:6px;border:1px solid var(--line);margin-top:24px"></div>
 <script>
 (function(){
   var map = L.map('places-map');
@@ -35,7 +35,7 @@ const placeListTmpl = `{{define "content"}}
   var group = L.featureGroup().addTo(map);
   {{range .Places}}{{if .HasCoords}}
   L.marker([{{.LatStr}},{{.LngStr}}]).addTo(group)
-    .bindPopup('<a href="/places/{{.ID}}"><strong>{{.Name}}</strong></a><br><span style="color:#8b949e">{{.PlaceType}}</span>');
+    .bindPopup('<a href="/places/{{.ID}}"><strong>{{.Name}}</strong></a><br><span style="color:var(--muted)">{{.PlaceType}}</span>');
   {{end}}{{end}}
   if (group.getLayers().length > 0) {
     map.fitBounds(group.getBounds().pad(0.2));
@@ -118,7 +118,7 @@ const placeDetailTmpl = `{{define "content"}}
 {{if .HasCoords}}
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<div id="map" style="height:420px;border-radius:6px;border:1px solid #30363d;margin-bottom:24px"></div>
+<div id="map" style="height:420px;border-radius:6px;border:1px solid var(--line);margin-bottom:24px"></div>
 <script>
 (function(){
   var lat={{.LatStr}}, lng={{.LngStr}};
@@ -130,7 +130,7 @@ const placeDetailTmpl = `{{define "content"}}
 })();
 </script>
 {{else}}
-<div style="background:#161b22;border:1px solid #30363d;border-radius:6px;padding:20px;color:#8b949e;font-size:13px;margin-bottom:24px">
+<div style="background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:20px;color:var(--muted);font-size:13px;margin-bottom:24px">
   No map coordinates available. <a href="/places/{{.ID}}/edit">Edit the place</a> to re-save and retry geocoding.
 </div>
 {{end}}

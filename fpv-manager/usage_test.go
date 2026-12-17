@@ -15,6 +15,7 @@ func TestUsagePatternAndTrackable(t *testing.T) {
 		{"POST", "POST /packs/{id}", "POST", "/packs/{id}", true},
 		{"GET", "GET /photos/{id}", "GET", "/photos/{id}", false},
 		{"GET", "GET /videos/{id}/mobile/{name}", "GET", "/videos/{id}/mobile/{name}", false},
+		{"GET", "GET /static/fonts/{name}", "GET", "/static/fonts/{name}", false},
 		{"GET", "/", "GET", "/", false},
 		{"POST", "POST /api/v1/telemetry/flights", "POST", "/api/v1/telemetry/flights", false},
 		{"GET", "", "GET", "", false}, // 404

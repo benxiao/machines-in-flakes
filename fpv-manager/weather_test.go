@@ -24,7 +24,7 @@ func TestFlyRating(t *testing.T) {
 }
 
 func TestWindColor(t *testing.T) {
-	if windColor(19) != "#3fb950" || windColor(20) != "#d29922" || windColor(35) != "#f85149" {
+	if windColor(19) != "var(--ok-fill)" || windColor(20) != "var(--warn-fill)" || windColor(35) != "var(--bad-fill)" {
 		t.Error("windColor thresholds changed")
 	}
 }

@@ -30,7 +30,7 @@ const batteryListTmpl = `{{define "content"}}
   <td onclick="event.stopPropagation()"><span class="stepper" data-url="/batteries/{{.ID}}/adjust"><button type="button" onclick="adjCount(this,-1)" aria-label="one less">−</button><b>{{.Total}}</b><button type="button" onclick="adjCount(this,1)" aria-label="one more">+</button></span></td>
   <td onclick="event.stopPropagation()"><span class="packchips">{{range .Packs}}<a class="packchip {{.State}}{{if .PackNeedsAttention}} attn{{end}}" href="/packs/{{.ID}}" title="{{.State}} for {{.IdleDays}}d">{{.Label}}</a>{{end}}</span></td>
   <td class="muted">{{if .Cycles}}{{.Cycles}}{{else}}—{{end}}</td>
-  <td class="hide-mobile">{{if lt .DaysSince 0}}<span class="muted">never</span>{{else if eq .DaysSince 0}}<span class="muted">today</span>{{else if .Stale}}<span style="color:#d29922" title="Not used in over 30 days — check storage charge">{{.DaysSince}}d ago ⚠</span>{{else}}<span class="muted">{{.DaysSince}}d ago</span>{{end}}</td>
+  <td class="hide-mobile">{{if lt .DaysSince 0}}<span class="muted">never</span>{{else if eq .DaysSince 0}}<span class="muted">today</span>{{else if .Stale}}<span style="color:var(--warn)" title="Not used in over 30 days — check storage charge">{{.DaysSince}}d ago ⚠</span>{{else}}<span class="muted">{{.DaysSince}}d ago</span>{{end}}</td>
   <td>{{if .AssignedTo}}<span class="installed-badge">{{.AssignedTo}}</span>{{else}}<span class="muted">—</span>{{end}}</td>
 </tr>
 {{end}}
@@ -102,7 +102,7 @@ const batteryFormTmpl = `{{define "content"}}
 {{if .Photos}}
 <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px;max-width:700px;margin-bottom:16px">
 {{range .Photos}}
-<div style="background:#161b22;border:1px solid #30363d;border-radius:6px;padding:10px">
+<div style="background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:10px">
   <img src="/photos/{{.ID}}" style="width:100%;border-radius:4px;display:block;max-height:200px;object-fit:cover">
   <form method="POST" action="/photos/{{.ID}}/note" style="margin-top:8px;display:flex;gap:6px;align-items:flex-start">
     <textarea name="notes" rows="2" style="flex:1;resize:vertical;font-size:13px" placeholder="Add a note…">{{.Notes}}</textarea>

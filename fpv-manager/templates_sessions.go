@@ -7,21 +7,21 @@ const logListTmpl = `{{define "content"}}
 </div>
 {{if .Sessions}}
 <style>
-tr.group-row td { background: #0d1117; color: #f0f6fc; font-weight: 600; font-size: 13px; padding: 14px 12px 6px; border-bottom: 1px solid #30363d; cursor: default; }
-tr.group-row:hover td { background: #0d1117; }
+tr.group-row td { background: var(--bg); color: var(--ink); font-weight: 600; font-size: 13px; padding: 14px 12px 6px; border-bottom: 1px solid var(--line); cursor: default; }
+tr.group-row:hover td { background: var(--bg); }
 .log-cards { display: none; }
-.log-month { font-weight: 600; color: #f0f6fc; margin: 18px 0 8px; font-size: 13px; }
+.log-month { font-weight: 600; color: var(--ink); margin: 18px 0 8px; font-size: 13px; }
 .log-month:first-child { margin-top: 0; }
-.log-card { display: flex; gap: 12px; background: #161b22; border: 1px solid #30363d; border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; color: inherit; }
-.log-card:hover { text-decoration: none; border-color: #58a6ff; }
-.log-card-day { flex: 0 0 38px; text-align: center; color: #8b949e; font-size: 11px; line-height: 1.2; padding-top: 2px; }
-.log-card-day b { display: block; font-size: 18px; color: #f0f6fc; font-weight: 600; }
+.log-card { display: flex; gap: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; color: inherit; }
+.log-card:hover { text-decoration: none; border-color: var(--accent); }
+.log-card-day { flex: 0 0 38px; text-align: center; color: var(--muted); font-size: 11px; line-height: 1.2; padding-top: 2px; }
+.log-card-day b { display: block; font-size: 18px; color: var(--ink); font-weight: 600; }
 .log-card-main { flex: 1; min-width: 0; }
-.log-card-title { font-weight: 500; color: #f0f6fc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.log-card-title { font-weight: 500; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
-.chip { font-size: 11px; padding: 1px 7px; border-radius: 10px; background: #21262d; color: #c9d1d9; }
-.log-card-sub { font-size: 12px; color: #8b949e; margin-top: 4px; }
-.log-card-thumb { flex: 0 0 auto; width: 84px; height: 48px; object-fit: cover; border-radius: 4px; background: #0d1117; align-self: center; }
+.chip { font-size: 11px; padding: 1px 7px; border-radius: 10px; background: var(--surface-2); color: var(--body); }
+.log-card-sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
+.log-card-thumb { flex: 0 0 auto; width: 84px; height: 48px; object-fit: cover; border-radius: 4px; background: var(--bg); align-self: center; }
 @media (max-width: 640px) { .log-table { display: none; } .log-cards { display: block; } }
 </style>
 <div class="table-wrap log-table">
@@ -36,7 +36,7 @@ tr.group-row:hover td { background: #0d1117; }
   <td class="muted" style="white-space:nowrap">{{.DayLabel}}</td>
   <td style="max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{if .Title}}<strong>{{.Title}}</strong>{{else}}<span class="muted">{{dash .Notes}}</span>{{end}}</td>
   <td>{{.DroneNames}}</td>
-  <td style="white-space:nowrap">{{if ne .Type "flight"}}<span class="badge {{badgeClass .Type}}">{{.Type}}</span>{{end}}{{if .ChecklistComplete}} <span title="Preflight complete" style="color:#3fb950;font-size:13px">✓</span>{{end}}</td>
+  <td style="white-space:nowrap">{{if ne .Type "flight"}}<span class="badge {{badgeClass .Type}}">{{.Type}}</span>{{end}}{{if .ChecklistComplete}} <span title="Preflight complete" style="color:var(--ok);font-size:13px">✓</span>{{end}}</td>
   <td class="muted">{{if gt .DurationMin 0}}{{.DurationMin}}m{{else}}—{{end}}</td>
   <td class="muted">{{dash .Location}}</td>
   <td class="muted" style="font-size:12px">{{dash .BatteryList}}</td>
@@ -151,7 +151,7 @@ const sessionFormTmpl = `{{define "content"}}
     {{range .DroneBatterySections}}
     {{if .Batteries}}
     {{$droneID := .DroneID}}
-    <div class="drone-battery-section" data-drone-id="{{.DroneID}}" style="display:none;margin-bottom:10px;padding:8px;border:1px solid #21262d;border-radius:6px">
+    <div class="drone-battery-section" data-drone-id="{{.DroneID}}" style="display:none;margin-bottom:10px;padding:8px;border:1px solid var(--line-soft);border-radius:6px">
       <div style="font-weight:600;margin-bottom:6px">{{.DroneName}}</div>
       <div style="display:flex;flex-direction:column;gap:6px">
         {{range .Batteries}}
@@ -224,10 +224,10 @@ const sessionDetailTmpl = `{{define "content"}}
 {{if .Checklist}}
 <details class="section checklist" id="checklist" style="margin-bottom:24px">
   <summary><h3 style="display:inline">Preflight Checklist</h3> <span id="cl-count" class="muted" style="font-size:13px;margin-left:6px"></span>
-    <span id="cl-all-clear" style="display:none;color:#3fb950;font-size:13px;font-weight:600;margin-left:6px">✓ All clear</span></summary>
+    <span id="cl-all-clear" style="display:none;color:var(--ok);font-size:13px;font-weight:600;margin-left:6px">✓ All clear</span></summary>
   <div class="battery-checks" id="preflight-checks" style="margin-top:10px">
     {{range .Checklist}}
-    <label class="battery-check" style="{{if .Checked}}border-color:#3fb950;{{end}}">
+    <label class="battery-check" style="{{if .Checked}}border-color:var(--ok);{{end}}">
       <input type="checkbox" data-label="{{.Label}}" {{if .Checked}}checked{{end}} onchange="saveChecklistItem(this)">
       {{.Label}}
     </label>
@@ -248,7 +248,7 @@ function updateAllClear() {
 })();
 function saveChecklistItem(cb) {
   var label = cb.getAttribute('data-label');
-  cb.closest('label').style.borderColor = cb.checked ? '#3fb950' : '';
+  cb.closest('label').style.borderColor = cb.checked ? 'var(--ok)' : '';
   updateAllClear();
   fetch('/log/{{.ID}}/checklist', {
     method: 'POST',
@@ -287,15 +287,15 @@ updateAllClear();
 <label class="btn btn-secondary" style="margin-bottom:8px">Upload Media<input type="file" id="media-upload-input" accept="video/*,image/*" style="display:none" onchange="handleMediaUpload(this,{{.ID}})"></label>
 <h3>Videos</h3>
 <div id="upload-progress" style="display:none;margin-bottom:16px;max-width:860px">
-  <div style="background:#30363d;border-radius:4px;height:8px;overflow:hidden">
-    <div id="upload-bar" style="background:#58a6ff;height:100%;width:0%;transition:width .15s"></div>
+  <div style="background:var(--surface-3);border-radius:4px;height:8px;overflow:hidden">
+    <div id="upload-bar" style="background:var(--accent);height:100%;width:0%;transition:width .15s"></div>
   </div>
-  <div id="upload-label" style="font-size:12px;color:#8b949e;margin-top:4px">Uploading…</div>
+  <div id="upload-label" style="font-size:12px;color:var(--muted);margin-top:4px">Uploading…</div>
 </div>
 {{if .Videos}}
 <div style="display:flex;flex-direction:column;gap:20px;max-width:860px;margin-bottom:16px">
 {{range .Videos}}
-<div style="background:#161b22;border:1px solid #30363d;border-radius:6px;padding:12px">
+<div style="background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:12px">
   <div class="media-card-header" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
     <span class="muted" style="font-size:13px;word-break:break-all">{{.OriginalName}}</span>
     <div style="display:flex;gap:6px;align-items:center">
@@ -317,7 +317,7 @@ updateAllClear();
   </div>
   {{end}}
   <div style="margin-top:10px;display:flex;gap:8px;align-items:flex-start">
-    <div class="vnote-view" style="flex:1;font-size:13px;color:#8b949e;min-height:1.4em;white-space:pre-wrap;word-break:break-word">{{if .Notes}}{{.Notes}}{{else}}<span style="opacity:.5">No note</span>{{end}}</div>
+    <div class="vnote-view" style="flex:1;font-size:13px;color:var(--muted);min-height:1.4em;white-space:pre-wrap;word-break:break-word">{{if .Notes}}{{.Notes}}{{else}}<span style="opacity:.5">No note</span>{{end}}</div>
     <form class="vnote-form" method="POST" action="/videos/{{.ID}}/note" style="display:none;flex:1;gap:6px;align-items:flex-start">
       <textarea name="notes" rows="2" style="flex:1;resize:vertical;width:100%">{{.Notes}}</textarea>
     </form>
@@ -334,10 +334,10 @@ updateAllClear();
 {{if .Photos}}
 <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px;max-width:860px;margin-bottom:16px">
 {{range .Photos}}
-<div style="background:#161b22;border:1px solid #30363d;border-radius:6px;padding:10px">
+<div style="background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:10px">
   <img src="/photos/{{.ID}}" style="width:100%;border-radius:4px;display:block;max-height:300px;object-fit:cover;cursor:zoom-in" onclick="openLightbox('/photos/{{.ID}}')">
   <div style="margin-top:8px;display:flex;gap:8px;align-items:flex-start">
-    <div class="vnote-view" style="flex:1;font-size:13px;color:#8b949e;min-height:1.4em;white-space:pre-wrap;word-break:break-word">{{if .Notes}}{{.Notes}}{{else}}<span style="opacity:.5">No note</span>{{end}}</div>
+    <div class="vnote-view" style="flex:1;font-size:13px;color:var(--muted);min-height:1.4em;white-space:pre-wrap;word-break:break-word">{{if .Notes}}{{.Notes}}{{else}}<span style="opacity:.5">No note</span>{{end}}</div>
     <form class="vnote-form" method="POST" action="/photos/{{.ID}}/note" style="display:none;flex:1;gap:6px;align-items:flex-start">
       <textarea name="notes" rows="2" style="flex:1;resize:vertical;width:100%">{{.Notes}}</textarea>
     </form>

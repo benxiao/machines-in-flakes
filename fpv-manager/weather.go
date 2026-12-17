@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"html/template"
 	"io"
 	"math"
 	"net/http"
@@ -111,20 +112,20 @@ func flyRating(windKmh, gustKmh, rainChance int) string {
 	return "good"
 }
 
-func windColor(kmh int) string {
+func windColor(kmh int) template.CSS {
 	if kmh >= 35 {
-		return "#f85149"
+		return "var(--bad-fill)"
 	}
 	if kmh >= 20 {
-		return "#d29922"
+		return "var(--warn-fill)"
 	}
-	return "#3fb950"
+	return "var(--ok-fill)"
 }
 
 // rainGuides are fixed threshold lines for the rain chart (35% and 65% rain chance).
 var rainGuides = []ChartGuide{
-	{TopPct: 35, Label: "65", Color: "rgba(248,81,73,0.55)"},
-	{TopPct: 65, Label: "35", Color: "rgba(210,153,34,0.55)"},
+	{TopPct: 35, Label: "65", Color: cssTint("bad", "55")},
+	{TopPct: 65, Label: "35", Color: cssTint("warn", "55")},
 }
 
 // rawHr is one hour of the 8–17 flying window, for the Wind/Rain charts.
@@ -260,12 +261,12 @@ func (a *App) handleWeather(w http.ResponseWriter, r *http.Request) {
 		}
 		for v := step; v < ceiling; v += step {
 			topPct := 100 - v*100/ceiling
-			color := "rgba(255,255,255,0.07)"
+			color := template.CSS("var(--line)")
 			switch v {
 			case 20:
-				color = "rgba(210,153,34,0.5)"
+				color = cssTint("warn", "50")
 			case 35:
-				color = "rgba(248,81,73,0.5)"
+				color = cssTint("bad", "50")
 			}
 			wd.WindGuides = append(wd.WindGuides, ChartGuide{TopPct: topPct, Label: strconv.Itoa(v), Color: color})
 		}

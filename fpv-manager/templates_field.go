@@ -3,26 +3,26 @@ package main
 const fieldTmpl = `{{define "content"}}
 <style>
 .field { max-width: 560px; }
-.field h3 { margin: 22px 0 8px; font-size: 13px; text-transform: uppercase; letter-spacing: .5px; color: #8b949e; }
+.field h3 { margin: 22px 0 8px; font-size: 13px; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); }
 .chipset { display: flex; flex-wrap: wrap; gap: 8px; }
 .tchip { position: relative; }
 .tchip input { position: absolute; opacity: 0; pointer-events: none; }
-.tchip span { display: inline-block; padding: 9px 14px; border: 1px solid #30363d; border-radius: 20px; background: #161b22; color: #c9d1d9; cursor: pointer; font-size: 14px; user-select: none; }
-.tchip input:checked + span { background: rgba(88,166,255,.15); border-color: #58a6ff; color: #f0f6fc; }
+.tchip span { display: inline-block; padding: 9px 14px; border: 1px solid var(--line); border-radius: 20px; background: var(--surface); color: var(--body); cursor: pointer; font-size: 14px; user-select: none; }
+.tchip input:checked + span { background: color-mix(in srgb, var(--accent) 15%, transparent); border-color: var(--accent); color: var(--ink); }
 .pack-group { margin-bottom: 10px; }
-.pack-group .who { font-size: 12px; color: #8b949e; margin-bottom: 6px; }
+.pack-group .who { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
 .model { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 6px; }
-.model .mname { font-size: 13px; color: #c9d1d9; min-width: 96px; }
-.pk { min-width: 40px; height: 38px; padding: 0 10px; border: 1px solid #30363d; border-radius: 19px; background: #161b22; color: #c9d1d9; font-size: 14px; font-weight: 600; cursor: pointer; }
-.pk.charged { border-color: rgba(63,185,80,.5); }
-.pk.empty { color: #8b949e; border-style: dashed; }
-.pk.on { background: #3fb950; border-color: #3fb950; color: #0d1117; }
+.model .mname { font-size: 13px; color: var(--body); min-width: 96px; }
+.pk { min-width: 40px; height: 38px; padding: 0 10px; border: 1px solid var(--line); border-radius: 19px; background: var(--surface); color: var(--body); font-size: 14px; font-weight: 600; cursor: pointer; }
+.pk.charged { border-color: color-mix(in srgb, var(--ok) 50%, transparent); }
+.pk.empty { color: var(--muted); border-style: dashed; }
+.pk.on { background: var(--ok); border-color: var(--ok); color: var(--bg); }
 .pk.taken { opacity: .3; }
-.place-hint { font-size: 12px; color: #8b949e; margin-top: 6px; }
-.field-actions { position: sticky; bottom: 0; background: #0d1117; padding: 12px 0; margin-top: 20px; border-top: 1px solid #21262d; display: flex; gap: 10px; align-items: center; }
+.place-hint { font-size: 12px; color: var(--muted); margin-top: 6px; }
+.field-actions { position: sticky; bottom: 0; background: var(--bg); padding: 12px 0; margin-top: 20px; border-top: 1px solid var(--line-soft); display: flex; gap: 10px; align-items: center; }
 .field-actions .btn-primary { flex: 1; padding: 12px; font-size: 16px; }
 @media (max-width: 640px) { .field-actions { bottom: calc(58px + env(safe-area-inset-bottom)); } }
-details.more summary { cursor: pointer; color: #8b949e; font-size: 13px; margin-top: 18px; }
+details.more summary { cursor: pointer; color: var(--muted); font-size: 13px; margin-top: 18px; }
 </style>
 <a class="crumb" href="/log">← Log</a>
 <div class="page-header"><h2>Field log</h2><a class="muted" href="/log/new" style="font-size:13px">Full form →</a></div>

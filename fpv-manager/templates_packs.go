@@ -3,12 +3,12 @@ package main
 const packTmpl = `{{define "content"}}
 <style>
 .state-btns { display: flex; gap: 6px; flex-wrap: wrap; }
-.state-btns button { padding: 8px 14px; border-radius: 20px; border: 1px solid #30363d; background: #161b22; color: #c9d1d9; cursor: pointer; font-size: 13px; }
-.state-btns button.on { border-color: #58a6ff; background: rgba(88,166,255,.15); color: #f0f6fc; }
+.state-btns button { padding: 8px 14px; border-radius: 20px; border: 1px solid var(--line); background: var(--surface); color: var(--body); cursor: pointer; font-size: 13px; }
+.state-btns button.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 15%, transparent); color: var(--ink); }
 .pack-stats { display: flex; gap: 12px; flex-wrap: wrap; margin: 16px 0 24px; }
-.pack-stats div { background: #161b22; border: 1px solid #30363d; border-radius: 8px; padding: 10px 16px; }
-.pack-stats b { display: block; font-size: 22px; color: #58a6ff; font-weight: 600; }
-.pack-stats span { font-size: 12px; color: #8b949e; }
+.pack-stats div { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 10px 16px; }
+.pack-stats b { display: block; font-size: 22px; color: var(--ink); font-weight: 600; }
+.pack-stats span { font-size: 12px; color: var(--muted); }
 .ir-form { display: grid; grid-template-columns: 150px 120px 1fr auto; gap: 10px; align-items: end; max-width: 620px; margin-bottom: 12px; }
 @media (max-width: 640px) { .ir-form { grid-template-columns: 1fr 1fr; } .ir-form .ir-notes { grid-column: 1 / -1; } }
 </style>
@@ -28,7 +28,7 @@ const packTmpl = `{{define "content"}}
     <button name="state" value="empty" class="{{if eq .State "empty"}}on{{end}}">Empty</button>
   </div>
 </form>
-<p class="muted" style="font-size:12px;margin:6px 0 0">{{.State}} for {{.IdleDays}} day{{if ne .IdleDays 1}}s{{end}}{{if and (ne .State "storage") (ge .IdleDays 3)}} — <span style="color:#d29922">take it to storage voltage</span>{{end}}</p>
+<p class="muted" style="font-size:12px;margin:6px 0 0">{{.State}} for {{.IdleDays}} day{{if ne .IdleDays 1}}s{{end}}{{if and (ne .State "storage") (ge .IdleDays 3)}} — <span style="color:var(--warn)">take it to storage voltage</span>{{end}}</p>
 {{end}}
 <div class="pack-stats">
   <div><b>{{.Cycles}}</b><span>cycles{{if .HistoryCycles}} ({{.HistoryCycles}} before per-pack logging){{end}}</span></div>

@@ -6,6 +6,7 @@ func (a *App) registerRoutes(mux *routeMux) {
 	for _, o := range photoOwners {
 		mux.HandleFunc("POST /"+o.Prefix+"/{id}/photos", a.photoUpload(o))
 	}
+	mux.HandleFunc("GET /static/fonts/{name}", handleFont)
 	mux.HandleFunc("GET /photos/{id}", a.handlePhotoServe)
 	mux.HandleFunc("POST /photos/{id}/delete", a.handlePhotoDelete)
 	mux.HandleFunc("POST /photos/{id}/note", a.handlePhotoNote)

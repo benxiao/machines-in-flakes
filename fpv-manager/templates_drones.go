@@ -6,7 +6,7 @@ const droneListTmpl = `{{define "content"}}
 <style>
 .drone-group { margin-bottom: 32px; }
 .drone-group-title { display: flex; align-items: baseline; gap: 8px; }
-.drone-group-title .count { color: #8b949e; font-weight: 400; font-size: 13px; }
+.drone-group-title .count { color: var(--muted); font-weight: 400; font-size: 13px; }
 .drone-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
@@ -16,22 +16,22 @@ const droneListTmpl = `{{define "content"}}
   .drone-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 }
 .drone-card {
-  background: #161b22;
-  border: 1px solid #30363d;
-  border-radius: 10px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
   overflow: hidden;
   cursor: pointer;
   transition: border-color 0.15s, box-shadow 0.15s;
   display: flex;
   flex-direction: column;
 }
-.drone-card:hover { border-color: #58a6ff; box-shadow: 0 0 0 1px #58a6ff22; }
+.drone-card:hover { border-color: var(--accent); box-shadow: 0 1px 3px var(--shadow); }
 .drone-card.retired { opacity: 0.55; }
 .drone-card-photo {
   position: relative;
   width: 100%;
   aspect-ratio: 3/2;
-  background: #21262d;
+  background: var(--surface-2);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -39,27 +39,31 @@ const droneListTmpl = `{{define "content"}}
   flex-shrink: 0;
 }
 .drone-card-photo img { width:100%;height:100%;object-fit:cover;display:block; }
-.drone-card-photo-icon { color:#484f58; }
+.drone-card-photo-icon { color:var(--faint); }
 .drone-card-body { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
 .drone-card-top { display: flex; align-items: center; gap: 8px; }
 .drone-card-name {
-  font-weight: 600;
-  font-size: 14px;
-  color: #f0f6fc;
+  font-family: var(--serif);
+  font-size: 20px;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  font-variant-numeric: lining-nums;
+  color: var(--ink);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   flex: 1;
   min-width: 0;
 }
-.drone-card-meta { font-size:12px;color:#8b949e;display:flex;flex-wrap:wrap;gap:2px 10px;align-items:center; }
+.drone-card-meta { font-size:12px;color:var(--muted);display:flex;flex-wrap:wrap;gap:2px 10px;align-items:center; }
 .drone-card-bottom { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: auto; }
-.last-flown { font-size: 12px; color: #8b949e; white-space: nowrap; }
+.last-flown { font-size: 12px; color: var(--muted); white-space: nowrap; }
 .drone-card .btn-sm { white-space: nowrap; }
-.last-flown.stale { color: #d29922; }
+.last-flown.stale { color: var(--warn); }
 .drone-card .btn-sm { min-height: 0; padding: 2px 9px; }
 @media (max-width: 640px) {
   .drone-card-body { padding: 8px 10px 10px; }
+  .drone-card-name { font-size: 18px; }
   .drone-card .btn-sm { padding: 4px 10px; }
 }
 </style>
@@ -73,8 +77,8 @@ const droneListTmpl = `{{define "content"}}
 <details class="warn-banner" id="stale-banner">
   <summary>{{len .Stale}} drone{{if ne (len .Stale) 1}}s are{{else}} is{{end}} marked flying but {{if ne (len .Stale) 1}}haven't{{else}}hasn't{{end}} flown in 90+ days. Shelve {{if ne (len .Stale) 1}}them{{else}}it{{end}}?</summary>
   <form method="POST" action="/drones/shelve" style="margin-top:10px">
-    <div style="display:flex;flex-wrap:wrap;gap:6px 14px;color:#c9d1d9">
-      {{range .Stale}}<label style="display:flex;gap:6px;align-items:center;margin:0;color:#c9d1d9;font-size:13px"><input type="checkbox" name="ids" value="{{.ID}}" checked> {{.Name}} <span class="muted">{{if ge .DaysSinceFlown 0}}{{.DaysSinceFlown}}d{{else}}never flown{{end}}</span></label>{{end}}
+    <div style="display:flex;flex-wrap:wrap;gap:6px 14px;color:var(--body)">
+      {{range .Stale}}<label style="display:flex;gap:6px;align-items:center;margin:0;color:var(--body);font-size:13px"><input type="checkbox" name="ids" value="{{.ID}}" checked> {{.Name}} <span class="muted">{{if ge .DaysSinceFlown 0}}{{.DaysSinceFlown}}d{{else}}never flown{{end}}</span></label>{{end}}
     </div>
     <div style="display:flex;gap:8px;margin-top:10px">
       <button class="btn btn-sm btn-secondary" type="submit">Shelve selected</button>
@@ -110,7 +114,7 @@ try { if (+localStorage.getItem('staleSnoozeUntil') > Date.now()) document.getEl
       {{if .SizeInch}}<span>{{.SizeInch}}"</span>{{end}}
       {{if .CellLabel}}<span>{{.CellLabel}}</span>{{end}}
       {{if gt .FlightCount 0}}<span>{{.FlightCount}} flight{{if ne .FlightCount 1}}s{{end}}</span>{{end}}
-      {{if .Sub250g}}<span style="color:#3fb950">sub 250g</span>{{end}}
+      {{if .Sub250g}}<span style="color:var(--ok)">sub 250g</span>{{end}}
     </div>
     <div class="drone-card-bottom">
       <span class="last-flown{{if and (eq .Status "flying") (gt .DaysSinceFlown 90)}} stale{{end}}">{{if lt .DaysSinceFlown 0}}never flown{{else if eq .DaysSinceFlown 0}}flown today{{else}}<span class="hide-mobile">flown </span>{{.DaysSinceFlown}}d ago{{end}}</span>
@@ -143,7 +147,7 @@ const droneEditTmpl = `{{define "content"}}
 <div class="page-header">
   <div class="page-header-left" style="gap:12px;align-items:center">
     <input type="text" id="drone-name" value="{{.Name}}" oninput="saveDrone()" onblur="saveDrone()"
-      style="font-size:24px;font-weight:700;background:none;border:none;border-bottom:1px solid transparent;color:#c9d1d9;padding:2px 0;min-width:160px;width:auto;outline:none">
+      style="background:none;border:none;border-radius:0;border-bottom:1px solid transparent;padding:2px 0;min-width:160px;width:auto;outline:none">
     <span id="status-badge" class="badge {{badgeClass .Status}}">{{.Status}}</span>
   </div>
   <div style="display:flex;gap:8px;align-items:center">
@@ -159,7 +163,7 @@ const droneEditTmpl = `{{define "content"}}
   <div class="drone-cols" style="display:grid;grid-template-columns:1fr 1fr;gap:24px;max-width:900px">
     <div>
       <table style="border-collapse:collapse;width:100%">
-        <tr><td style="padding:5px 12px 5px 0;color:#8b949e;white-space:nowrap;width:90px">Status</td><td>
+        <tr><td style="padding:5px 12px 5px 0;color:var(--muted);white-space:nowrap;width:90px">Status</td><td>
           <select name="status" onchange="changeStatus(this)">
             <option value="build"     data-class="{{badgeClass "build"}}"     {{if eq .Status "build"}}selected{{end}}>build</option>
             <option value="flying"    data-class="{{badgeClass "flying"}}"    {{if eq .Status "flying"}}selected{{end}}>flying</option>
@@ -168,28 +172,28 @@ const droneEditTmpl = `{{define "content"}}
             <option value="retired"   data-class="{{badgeClass "retired"}}"   {{if eq .Status "retired"}}selected{{end}}>retired</option>
           </select>
         </td></tr>
-        <tr><td style="padding:5px 12px 5px 0;color:#8b949e;white-space:nowrap">Size</td><td>
+        <tr><td style="padding:5px 12px 5px 0;color:var(--muted);white-space:nowrap">Size</td><td>
           <select name="size_id" onchange="filterFrames();saveDrone()">
             <option value="">—</option>
             {{range .Sizes}}<option value="{{.ID}}" {{if eq $.SizeID .ID}}selected{{end}}>{{.Label}}"</option>{{end}}
           </select>
         </td></tr>
-        <tr><td style="padding:5px 12px 5px 0;color:#8b949e;white-space:nowrap">Cell Count</td><td>
+        <tr><td style="padding:5px 12px 5px 0;color:var(--muted);white-space:nowrap">Cell Count</td><td>
           <select name="cell_id" onchange="saveDrone()">
             <option value="">—</option>
             {{range .Cells}}<option value="{{.ID}}" {{if eq $.CellID .ID}}selected{{end}}>{{.Label}}</option>{{end}}
           </select>
         </td></tr>
-        <tr><td style="padding:5px 12px 5px 0;color:#8b949e;white-space:nowrap">Weight (g)</td><td>
+        <tr><td style="padding:5px 12px 5px 0;color:var(--muted);white-space:nowrap">Weight (g)</td><td>
           <input type="number" name="weight_g" value="{{.WeightG}}" min="0" placeholder="e.g. 250" onchange="saveDrone()" style="width:100px">
         </td></tr>
-        <tr><td style="padding:5px 12px 5px 0;color:#8b949e;white-space:nowrap">Build Date</td><td>
+        <tr><td style="padding:5px 12px 5px 0;color:var(--muted);white-space:nowrap">Build Date</td><td>
           <input type="date" name="build_date" value="{{.BuildDate}}" onchange="saveDrone()">
         </td></tr>
-        <tr><td style="padding:5px 12px 5px 0;color:#8b949e;white-space:nowrap">Sub 250g</td><td>
+        <tr><td style="padding:5px 12px 5px 0;color:var(--muted);white-space:nowrap">Sub 250g</td><td>
           <input type="checkbox" name="sub_250g" {{if .Sub250g}}checked{{end}} onchange="saveDrone()">
         </td></tr>
-        <tr><td style="padding:5px 12px 5px 0;color:#8b949e;white-space:nowrap;vertical-align:top;padding-top:8px">Batteries</td><td>
+        <tr><td style="padding:5px 12px 5px 0;color:var(--muted);white-space:nowrap;vertical-align:top;padding-top:8px">Batteries</td><td>
           {{if .Batteries}}
           <div class="battery-checks" id="bat-checks">
             {{range .Batteries}}
@@ -201,55 +205,55 @@ const droneEditTmpl = `{{define "content"}}
           </div>
           {{else}}<span class="muted">—</span>{{end}}
         </td></tr>
-        <tr><td style="padding:5px 12px 5px 0;color:#8b949e;white-space:nowrap">Props</td><td><span class="muted">{{dash .PropNames}}</span></td></tr>
+        <tr><td style="padding:5px 12px 5px 0;color:var(--muted);white-space:nowrap">Props</td><td><span class="muted">{{dash .PropNames}}</span></td></tr>
       </table>
     </div>
     <div>
       <table style="border-collapse:collapse;width:100%">
-        <tr><td style="padding:5px 12px 5px 0;color:#8b949e;white-space:nowrap;width:90px">Frame</td><td>
+        <tr><td style="padding:5px 12px 5px 0;color:var(--muted);white-space:nowrap;width:90px">Frame</td><td>
           <select name="frame_id" onchange="saveDrone()">
             <option value="">— none —</option>
             {{range .Frames}}<option value="{{.ID}}" data-size-id="{{.SizeID}}" {{if eq $.FrameID .ID}}selected{{end}}>{{.Label}}</option>{{end}}
           </select>
         </td></tr>
-        <tr><td style="padding:5px 12px 5px 0;color:#8b949e;white-space:nowrap">FC</td><td>
+        <tr><td style="padding:5px 12px 5px 0;color:var(--muted);white-space:nowrap">FC</td><td>
           <select name="fc_id" onchange="saveDrone()">
             <option value="">— none —</option>
             {{range .FCs}}<option value="{{.ID}}" {{if eq $.FCID .ID}}selected{{end}}>{{.Label}}</option>{{end}}
           </select>
         </td></tr>
-        <tr><td style="padding:5px 12px 5px 0;color:#8b949e;white-space:nowrap">ESC</td><td>
+        <tr><td style="padding:5px 12px 5px 0;color:var(--muted);white-space:nowrap">ESC</td><td>
           <select name="esc_id" onchange="saveDrone()">
             <option value="">— none —</option>
             {{range .ESCs}}<option value="{{.ID}}" {{if eq $.ESCID .ID}}selected{{end}}>{{.Label}}</option>{{end}}
           </select>
         </td></tr>
-        <tr><td style="padding:5px 12px 5px 0;color:#8b949e;white-space:nowrap">VTX</td><td>
+        <tr><td style="padding:5px 12px 5px 0;color:var(--muted);white-space:nowrap">VTX</td><td>
           <select name="vtx_id" onchange="saveDrone()">
             <option value="">— none —</option>
             {{range .VTXs}}<option value="{{.ID}}" {{if eq $.VTXID .ID}}selected{{end}}>{{.Label}}</option>{{end}}
           </select>
         </td></tr>
-        <tr><td style="padding:5px 12px 5px 0;color:#8b949e;white-space:nowrap">Motors</td><td><div class="drone-motor-row" style="display:flex;gap:8px;align-items:center">
+        <tr><td style="padding:5px 12px 5px 0;color:var(--muted);white-space:nowrap">Motors</td><td><div class="drone-motor-row" style="display:flex;gap:8px;align-items:center">
           <select name="motor_id" onchange="saveDrone()">
             <option value="">— none —</option>
             {{range .Motors}}<option value="{{.ID}}" {{if eq $.MotorID .ID}}selected{{end}}>{{.Label}}</option>{{end}}
           </select>
           <input type="number" name="motor_count" value="{{if .MotorCount}}{{.MotorCount}}{{else}}4{{end}}" min="1" onchange="saveDrone()" style="width:60px" title="Motor count">
         </div></td></tr>
-        <tr><td style="padding:5px 12px 5px 0;color:#8b949e;white-space:nowrap">GPS</td><td>
+        <tr><td style="padding:5px 12px 5px 0;color:var(--muted);white-space:nowrap">GPS</td><td>
           <select name="gps_id" onchange="saveDrone()">
             <option value="">— none —</option>
             {{range .GPSs}}<option value="{{.ID}}" {{if eq $.GPSID .ID}}selected{{end}}>{{.Label}}</option>{{end}}
           </select>
         </td></tr>
-        <tr><td style="padding:5px 12px 5px 0;color:#8b949e;white-space:nowrap">RX</td><td>
+        <tr><td style="padding:5px 12px 5px 0;color:var(--muted);white-space:nowrap">RX</td><td>
           <select name="rx_id" onchange="saveDrone()">
             <option value="">— none —</option>
             {{range .RXs}}<option value="{{.ID}}" {{if eq $.RXID .ID}}selected{{end}}>{{.Label}}</option>{{end}}
           </select>
         </td></tr>
-        <tr><td style="padding:5px 12px 5px 0;color:#8b949e;white-space:nowrap;vertical-align:top;padding-top:8px">Notes</td><td>
+        <tr><td style="padding:5px 12px 5px 0;color:var(--muted);white-space:nowrap;vertical-align:top;padding-top:8px">Notes</td><td>
           <textarea name="notes" rows="4" style="width:100%;resize:vertical" onchange="saveDrone()">{{.Notes}}</textarea>
         </td></tr>
       </table>
@@ -314,7 +318,7 @@ filterFrames();
       o.text = o.text + (o.value === cur ? '' : n > 0 ? '  · ' + n + ' spare' : '  · none spare');
     });
     var warn = document.createElement('div');
-    warn.className = 'spare-warn'; warn.style.cssText = 'color:#d29922;font-size:12px;margin-top:4px;display:none';
+    warn.className = 'spare-warn'; warn.style.cssText = 'color:var(--warn);font-size:12px;margin-top:4px;display:none';
     sel.insertAdjacentElement('afterend', warn);
     function check(){
       var o = sel.options[sel.selectedIndex], need = 1;
@@ -340,7 +344,7 @@ const droneTmpl = `{{define "content"}}
   <div class="page-header-left" style="gap:12px;align-items:center">
     <h2 style="margin:0">{{.Name}}</h2>
     <span class="badge {{badgeClass .Status}}">{{.Status}}</span>
-    {{if eq .Status "repairing"}}<span style="color:#d29922;font-size:13px">for {{.DaysInStatus}} day{{if ne .DaysInStatus 1}}s{{end}}</span>{{end}}
+    {{if eq .Status "repairing"}}<span style="color:var(--warn);font-size:13px">for {{.DaysInStatus}} day{{if ne .DaysInStatus 1}}s{{end}}</span>{{end}}
   </div>
   <div style="display:flex;gap:8px;align-items:center">
     <a href="/drones/{{.ID}}/edit" class="btn btn-secondary"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:5px"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>Edit</a>
@@ -349,42 +353,42 @@ const droneTmpl = `{{define "content"}}
 
 <style>
 .drone-hero { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 24px; margin-bottom: 32px; align-items: start; }
-.hero-photo { position: relative; aspect-ratio: 3/2; background: #161b22; border: 1px solid #30363d; border-radius: 10px; overflow: hidden; display: flex; align-items: center; justify-content: center; color: #484f58; }
+.hero-photo { position: relative; aspect-ratio: 3/2; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; display: flex; align-items: center; justify-content: center; color: var(--faint); }
 .hero-photo img { width: 100%; height: 100%; object-fit: cover; cursor: zoom-in; display: block; }
 .thumbs { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
-.thumb { position: relative; width: 64px; height: 48px; border-radius: 6px; overflow: hidden; border: 1px solid #30363d; }
+.thumb { position: relative; width: 64px; height: 48px; border-radius: 6px; overflow: hidden; border: 1px solid var(--line); }
 .thumb img { width: 100%; height: 100%; object-fit: cover; cursor: pointer; display: block; }
-.thumb.active { border-color: #58a6ff; }
+.thumb.active { border-color: var(--accent); }
 .thumb-del { position: absolute; top: 1px; right: 1px; margin: 0; display: none; }
 .thumb:hover .thumb-del { display: block; }
-.thumb-del button { background: rgba(13,17,23,.8); border: none; color: #f85149; font-size: 12px; line-height: 1; padding: 2px 4px; border-radius: 4px; cursor: pointer; }
-.thumb-add { width: 64px; height: 48px; border: 1px dashed #30363d; border-radius: 6px; display: flex; align-items: center; justify-content: center; color: #8b949e; cursor: pointer; font-size: 20px; margin: 0; }
-.thumb-add:hover { border-color: #58a6ff; color: #58a6ff; }
-.spec-card { background: #161b22; border: 1px solid #30363d; border-radius: 10px; padding: 6px 16px; }
-.spec-row { display: grid; grid-template-columns: 90px 1fr; gap: 12px; padding: 8px 0; border-bottom: 1px solid #21262d; font-size: 13px; }
+.thumb-del button { background: var(--photo-scrim); border: none; color: var(--on-photo); font-size: 12px; line-height: 1; padding: 2px 4px; border-radius: 4px; cursor: pointer; }
+.thumb-add { width: 64px; height: 48px; border: 1px dashed var(--line); border-radius: 6px; display: flex; align-items: center; justify-content: center; color: var(--muted); cursor: pointer; font-size: 20px; margin: 0; }
+.thumb-add:hover { border-color: var(--accent); color: var(--accent); }
+.spec-card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 6px 16px; }
+.spec-row { display: grid; grid-template-columns: 90px 1fr; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line-soft); font-size: 13px; }
 .spec-row:last-child { border-bottom: none; }
-.spec-row dt { color: #8b949e; }
-.spec-row dd { margin: 0; color: #c9d1d9; }
+.spec-row dt { color: var(--muted); }
+.spec-row dd { margin: 0; color: var(--body); }
 .tl-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; max-width: 760px; }
 .tl-head h3 { margin: 0; }
-.log-form { display: none; background: #161b22; border: 1px solid #30363d; border-radius: 10px; padding: 16px; margin-bottom: 16px; max-width: 760px; }
+.log-form { display: none; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-bottom: 16px; max-width: 760px; }
 .log-form.open { display: block; }
 .timeline { display: flex; flex-direction: column; gap: 8px; max-width: 760px; }
-.tl-item { background: #161b22; border: 1px solid #30363d; border-left: 3px solid #30363d; border-radius: 6px; padding: 10px 14px; display: flex; gap: 12px; align-items: flex-start; }
-.tl-item.flight { border-left-color: #58a6ff; }
-.tl-item.crash { border-left-color: #f85149; }
-.tl-item.maint { border-left-color: #d29922; }
-.tl-icon { flex: 0 0 auto; padding-top: 2px; color: #8b949e; }
-.tl-item.flight .tl-icon { color: #58a6ff; }
-.tl-item.crash .tl-icon { color: #f85149; }
-.tl-item.maint .tl-icon { color: #d29922; }
-.tl-date { flex: 0 0 auto; color: #8b949e; font-size: 13px; white-space: nowrap; padding-top: 1px; min-width: 84px; }
+.tl-item { background: var(--surface); border: 1px solid var(--line); border-left: 3px solid var(--line); border-radius: 6px; padding: 10px 14px; display: flex; gap: 12px; align-items: flex-start; }
+.tl-item.flight { border-left-color: var(--info); }
+.tl-item.crash { border-left-color: var(--bad); }
+.tl-item.maint { border-left-color: var(--warn); }
+.tl-icon { flex: 0 0 auto; padding-top: 2px; color: var(--muted); }
+.tl-item.flight .tl-icon { color: var(--info); }
+.tl-item.crash .tl-icon { color: var(--bad); }
+.tl-item.maint .tl-icon { color: var(--warn); }
+.tl-date { flex: 0 0 auto; color: var(--muted); font-size: 13px; white-space: nowrap; padding-top: 1px; min-width: 84px; }
 .tl-main { flex: 1; min-width: 0; }
-.tl-main a.tl-title { color: #c9d1d9; font-weight: 500; }
+.tl-main a.tl-title { color: var(--body); font-weight: 500; }
 .tl-body { white-space: pre-wrap; word-break: break-word; }
-.tl-edit-btn { background: none; border: none; color: #8b949e; cursor: pointer; padding: 2px 4px; border-radius: 4px; opacity: 0; }
+.tl-edit-btn { background: none; border: none; color: var(--muted); cursor: pointer; padding: 2px 4px; border-radius: 4px; opacity: 0; }
 .tl-item:hover .tl-edit-btn, .tl-edit-btn:focus { opacity: 1; }
-.tl-edit-btn:hover { color: #f0f6fc; background: #21262d; }
+.tl-edit-btn:hover { color: var(--ink); background: var(--surface-2); }
 .dle-form { display: none; flex-direction: column; gap: 8px; }
 @media (max-width: 900px) { .drone-hero { grid-template-columns: 1fr; } }
 @media (pointer: coarse) { .tl-edit-btn { opacity: 1; } .thumb-del { display: block; } }
@@ -674,7 +678,7 @@ const droneFormTmpl = `{{define "content"}}
 {{if .Photos}}
 <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px;max-width:700px;margin-bottom:16px">
 {{range .Photos}}
-<div style="background:#161b22;border:1px solid #30363d;border-radius:6px;padding:10px">
+<div style="background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:10px">
   <img src="/photos/{{.ID}}" style="width:100%;border-radius:4px;display:block;max-height:200px;object-fit:cover">
   <form method="POST" action="/photos/{{.ID}}/note" style="margin-top:8px;display:flex;gap:6px;align-items:flex-start">
     <textarea name="notes" rows="2" style="flex:1;resize:vertical;font-size:13px" placeholder="Add a note…">{{.Notes}}</textarea>
@@ -727,7 +731,7 @@ const droneFormTmpl = `{{define "content"}}
       o.text = o.text + (o.value === cur ? '' : n > 0 ? '  · ' + n + ' spare' : '  · none spare');
     });
     var warn = document.createElement('div');
-    warn.className = 'spare-warn'; warn.style.cssText = 'color:#d29922;font-size:12px;margin-top:4px;display:none';
+    warn.className = 'spare-warn'; warn.style.cssText = 'color:var(--warn);font-size:12px;margin-top:4px;display:none';
     sel.insertAdjacentElement('afterend', warn);
     function check(){
       var o = sel.options[sel.selectedIndex], need = 1;

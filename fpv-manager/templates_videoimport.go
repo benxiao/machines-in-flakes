@@ -3,19 +3,19 @@ package main
 const videoImportTmpl = `{{define "content"}}
 <style>
 .imp { max-width: 640px; }
-.imp h3 { margin: 22px 0 8px; font-size: 13px; text-transform: uppercase; letter-spacing: .5px; color: #8b949e; }
+.imp h3 { margin: 22px 0 8px; font-size: 13px; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); }
 .chipset { display: flex; flex-wrap: wrap; gap: 8px; }
 .tchip { position: relative; }
 .tchip input { position: absolute; opacity: 0; pointer-events: none; }
-.tchip span { display: inline-block; padding: 9px 14px; border: 1px solid #30363d; border-radius: 20px; background: #161b22; cursor: pointer; font-size: 14px; user-select: none; }
-.tchip input:checked + span { background: rgba(88,166,255,.15); border-color: #58a6ff; color: #f0f6fc; }
-.drop { border: 2px dashed #30363d; border-radius: 10px; padding: 28px; text-align: center; color: #8b949e; cursor: pointer; }
-.drop.over { border-color: #58a6ff; color: #c9d1d9; }
-.qrow { display: flex; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid #21262d; font-size: 13px; }
+.tchip span { display: inline-block; padding: 9px 14px; border: 1px solid var(--line); border-radius: 20px; background: var(--surface); cursor: pointer; font-size: 14px; user-select: none; }
+.tchip input:checked + span { background: color-mix(in srgb, var(--accent) 15%, transparent); border-color: var(--accent); color: var(--ink); }
+.drop { border: 2px dashed var(--line); border-radius: 10px; padding: 28px; text-align: center; color: var(--muted); cursor: pointer; }
+.drop.over { border-color: var(--accent); color: var(--body); }
+.qrow { display: flex; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line-soft); font-size: 13px; }
 .qrow .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.qrow .bar { width: 90px; height: 6px; background: #21262d; border-radius: 3px; overflow: hidden; }
-.qrow .bar i { display: block; height: 100%; width: 0; background: #58a6ff; }
-.qrow .st { min-width: 150px; text-align: right; color: #8b949e; }
+.qrow .bar { width: 90px; height: 6px; background: var(--surface-2); border-radius: 3px; overflow: hidden; }
+.qrow .bar i { display: block; height: 100%; width: 0; background: var(--accent); }
+.qrow .st { min-width: 150px; text-align: right; color: var(--muted); }
 </style>
 <a class="crumb" href="/log">← Log</a>
 <div class="page-header"><h2>Import videos</h2></div>
@@ -60,11 +60,11 @@ function next() {
     if (xhr.status === 200) {
       var r = JSON.parse(xhr.responseText);
       st.innerHTML = (r.created ? 'new session ' : 'added to ') + '<a href="/log/' + r.session_id + '">' + r.date + '</a>' + (r.dated ? '' : ' (no date in file)');
-      bar.style.background = '#3fb950';
-    } else { st.textContent = 'failed (' + xhr.status + ')'; bar.style.background = '#f85149'; }
+      bar.style.background = 'var(--ok)';
+    } else { st.textContent = 'failed (' + xhr.status + ')'; bar.style.background = 'var(--bad)'; }
     busy = false; next();
   };
-  xhr.onerror = function(){ st.textContent = 'failed'; bar.style.background = '#f85149'; busy = false; next(); };
+  xhr.onerror = function(){ st.textContent = 'failed'; bar.style.background = 'var(--bad)'; busy = false; next(); };
   xhr.open('POST', '/log/import'); xhr.send(fd); st.textContent = 'uploading…';
 }
 window.addEventListener('beforeunload', function(e){ if (busy || queue.length) { e.preventDefault(); e.returnValue = ''; } });

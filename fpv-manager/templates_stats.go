@@ -4,28 +4,28 @@ const statsTmpl = `{{define "content"}}
 <style>
 .stat-cards { display:flex;gap:12px;flex-wrap:wrap;margin-bottom:24px; }
 .stat-card {
-  background:#161b22;border:1px solid #30363d;border-radius:10px;
+  background:var(--surface);border:1px solid var(--line);border-radius:10px;
   padding:14px 20px;min-width:120px;flex:0 1 auto;
 }
-.stat-card .num { font-size:26px;font-weight:600;color:#58a6ff;line-height:1.2; }
-.stat-card .lbl { font-size:12px;color:#8b949e;margin-top:2px; }
+.stat-card .num { font-size:26px;font-weight:600;color:var(--ink);line-height:1.2; }
+.stat-card .lbl { font-size:12px;color:var(--muted);margin-top:2px; }
 .heatmap-wrap { overflow-x:auto;padding-bottom:6px; }
 .heatmap { display:flex;gap:4px; }
 .heat-col { display:flex;flex-direction:column;gap:4px; }
-.heat-month { font-size:10px;color:#8b949e;height:14px;white-space:nowrap; }
-.heat-cell { width:15px;height:15px;border-radius:3px;background:#21262d; }
-.heat-cell.l1 { background:#0e4429; }
-.heat-cell.l2 { background:#26a641; }
-.heat-cell.l3 { background:#39d353; }
+.heat-month { font-size:10px;color:var(--muted);height:14px;white-space:nowrap; }
+.heat-cell { width:15px;height:15px;border-radius:3px;background:var(--surface-2); }
+.heat-cell.l1 { background:color-mix(in srgb, var(--ok) 35%, var(--surface-2)); }
+.heat-cell.l2 { background:color-mix(in srgb, var(--ok) 65%, var(--surface-2)); }
+.heat-cell.l3 { background:var(--ok); }
 .heat-cell.blank { background:transparent; }
-.bar-row { display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid #21262d; }
+.bar-row { display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--line-soft); }
 .bar-name { flex:0 0 200px;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis; }
-.bar-track { flex:1;height:14px;background:#21262d;border-radius:3px;overflow:hidden; }
-.bar-fill { height:100%;background:#58a6ff;border-radius:3px; }
-.bar-fill.green { background:#3fb950; }
-.bar-val { flex:0 0 auto;font-size:13px;color:#c9d1d9;min-width:24px;text-align:right; }
-.bar-last { flex:0 0 110px;font-size:12px;color:#8b949e;text-align:right;white-space:nowrap; }
-.bar-last.warn { color:#d29922; }
+.bar-track { flex:1;height:14px;background:var(--surface-2);border-radius:3px;overflow:hidden; }
+.bar-fill { height:100%;background:var(--accent-fill);border-radius:3px; }
+.bar-fill.green { background:var(--ok-fill); }
+.bar-val { flex:0 0 auto;font-size:13px;color:var(--body);min-width:24px;text-align:right; }
+.bar-last { flex:0 0 110px;font-size:12px;color:var(--muted);text-align:right;white-space:nowrap; }
+.bar-last.warn { color:var(--warn); }
 .bar-row.dim { opacity:.5; }
 .stats-grid { display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 40px;align-items:start; }
 .stats-grid .section { margin-bottom:32px; }
@@ -39,9 +39,9 @@ const statsTmpl = `{{define "content"}}
 <div class="stat-cards">
   <div class="stat-card"><div class="num">{{.TotalFlights}}</div><div class="lbl">flight sessions</div></div>
   <div class="stat-card"><div class="num">{{.FlightDays}}</div><div class="lbl">days flown</div></div>
-  <div class="stat-card"><div class="num">{{.FlyingDrones}}<span style="font-size:15px;color:#8b949e">/{{.TotalDrones}}</span></div><div class="lbl">drones flying</div></div>
+  <div class="stat-card"><div class="num">{{.FlyingDrones}}<span style="font-size:15px;color:var(--muted)">/{{.TotalDrones}}</span></div><div class="lbl">drones flying</div></div>
   {{if .TotalMinutes}}<div class="stat-card"><div class="num">{{.TotalMinutes}}</div><div class="lbl">minutes logged</div></div>{{end}}
-  {{if .Crashes}}<div class="stat-card"><div class="num" style="color:#f85149">{{.Crashes}}</div><div class="lbl">crashes</div></div>{{end}}
+  {{if .Crashes}}<div class="stat-card"><div class="num" style="color:var(--bad)">{{.Crashes}}</div><div class="lbl">crashes</div></div>{{end}}
 </div>
 
 <div class="stats-grid">
@@ -68,7 +68,7 @@ const statsTmpl = `{{define "content"}}
 <div>
 {{range .BatteryStats}}
 <div class="bar-row">
-  <div class="bar-name"><a href="/batteries/{{.ID}}/edit" style="color:#c9d1d9">{{.Label}}</a></div>
+  <div class="bar-name"><a href="/batteries/{{.ID}}/edit" style="color:var(--body)">{{.Label}}</a></div>
   <div class="bar-track"><div class="bar-fill green" style="width:{{.BarPct}}%"></div></div>
   <div class="bar-val">{{.Cycles}}</div>
   <div class="bar-last{{if gt .DaysSince 30}} warn{{end}}">{{if lt .DaysSince 0}}never used{{else if eq .DaysSince 0}}today{{else}}{{.DaysSince}}d ago{{end}}</div>
@@ -85,7 +85,7 @@ const statsTmpl = `{{define "content"}}
 <div>
 {{range .DroneStats}}
 <div class="bar-row{{if eq .Status "retired"}} dim{{end}}">
-  <div class="bar-name"><a href="/drones/{{.ID}}" style="color:#c9d1d9">{{.Name}}</a> {{if ne .Status "flying"}}<span class="badge {{badgeClass .Status}}" style="font-size:10px">{{.Status}}</span>{{end}}</div>
+  <div class="bar-name"><a href="/drones/{{.ID}}" style="color:var(--body)">{{.Name}}</a> {{if ne .Status "flying"}}<span class="badge {{badgeClass .Status}}" style="font-size:10px">{{.Status}}</span>{{end}}</div>
   <div class="bar-track"><div class="bar-fill" style="width:{{.BarPct}}%"></div></div>
   <div class="bar-val">{{.Flights}}</div>
   <div class="bar-last{{if and (eq .Status "flying") (gt .DaysSince 90)}} warn{{end}}">{{if lt .DaysSince 0}}never flown{{else if eq .DaysSince 0}}today{{else}}{{.DaysSince}}d ago{{end}}</div>
@@ -126,7 +126,7 @@ const statsTmpl = `{{define "content"}}
 {{else}}<p class="muted">No actions yet.</p>{{end}}
 {{if and .Usage.Unvisited (ge .Usage.Days 14)}}
 <h3 style="font-size:13px;margin:18px 0 4px" class="muted">Never opened</h3>
-<p style="font-family:ui-monospace,monospace;font-size:12px;color:#8b949e;line-height:1.8">{{range $i, $p := .Usage.Unvisited}}{{if $i}} · {{end}}{{$p}}{{end}}</p>
+<p style="font-family:ui-monospace,monospace;font-size:12px;color:var(--muted);line-height:1.8">{{range $i, $p := .Usage.Unvisited}}{{if $i}} · {{end}}{{$p}}{{end}}</p>
 {{end}}
 </div>
 </div>

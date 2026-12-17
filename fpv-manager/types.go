@@ -1,5 +1,7 @@
 package main
 
+import "html/template"
+
 // ---- Page data structs ----
 
 type OptionItem struct {
@@ -535,17 +537,17 @@ type WeatherDay struct {
 }
 
 type DayHour struct {
-	Label    string // "8" … "17"
-	WindBarH int    // 0–100 (% of chart height)
-	GustBarH int    // 0–100 (% of chart height)
-	RainBarH int    // 0–100 (% of chart height)
-	WindFill string // hex color based on speed
+	Label    string       // "8" … "17"
+	WindBarH int          // 0–100 (% of chart height)
+	GustBarH int          // 0–100 (% of chart height)
+	RainBarH int          // 0–100 (% of chart height)
+	WindFill template.CSS // based on speed
 }
 
 type ChartGuide struct {
-	TopPct int    // 0 = chart top, 100 = chart bottom
-	Label  string // value shown on Y-axis
-	Color  string // CSS color for the dashed guideline
+	TopPct int          // 0 = chart top, 100 = chart bottom
+	Label  string       // value shown on Y-axis
+	Color  template.CSS // dashed guideline
 }
 
 type WeatherPage struct {
