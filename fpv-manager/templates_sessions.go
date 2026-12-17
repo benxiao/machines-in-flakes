@@ -1,80 +1,88 @@
 package main
 
 const logListTmpl = `{{define "content"}}
+<div class="log">
 <div class="page-header">
   <div class="page-header-left"><h2>Flight Log</h2></div>
-  <div style="display:flex;gap:8px;flex-wrap:wrap"><a href="/log/import" class="btn btn-secondary">Import videos</a><a href="/log/new" class="btn btn-secondary">Full form</a><a href="/field" class="btn btn-primary">+ Log Session</a></div>
+  <div class="log-actions"><a href="/log/import" class="add-link">Import videos</a><a href="/log/new" class="add-link">Full form</a><a href="/field" class="btn btn-primary">+ Log session</a></div>
 </div>
-{{if .Sessions}}
 <style>
-tr.group-row td { background: var(--bg); color: var(--ink); font-weight: 600; font-size: 13px; padding: 14px 12px 6px; border-bottom: 1px solid var(--line); cursor: default; }
-tr.group-row:hover td { background: var(--bg); }
-.log-cards { display: none; }
-.log-month { font-weight: 600; color: var(--ink); margin: 18px 0 8px; font-size: 13px; }
-.log-month:first-child { margin-top: 0; }
-.log-card { display: flex; gap: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; color: inherit; }
-.log-card:hover { text-decoration: none; border-color: var(--accent); }
-.log-card-day { flex: 0 0 38px; text-align: center; color: var(--muted); font-size: 11px; line-height: 1.2; padding-top: 2px; }
-.log-card-day b { display: block; font-size: 18px; color: var(--ink); font-weight: 600; }
-.log-card-main { flex: 1; min-width: 0; }
-.log-card-title { font-weight: 500; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
-.chip { font-size: 11px; padding: 1px 7px; border-radius: 10px; background: var(--surface-2); color: var(--body); }
-.log-card-sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
-.log-card-thumb { flex: 0 0 auto; width: 84px; height: 48px; object-fit: cover; border-radius: 4px; background: var(--bg); align-self: center; }
-@media (max-width: 640px) { .log-table { display: none; } .log-cards { display: block; } }
+.log-actions { display: flex; gap: 20px; align-items: center; flex-wrap: wrap; }
+.log-actions .add-link { border-bottom: 0; text-decoration: underline dashed var(--line); text-underline-offset: 4px; }
+.log { max-width: 960px; }
+.log-month { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin: 32px 4px 8px; }
+.log-group:first-child .log-month { margin-top: 4px; }
+.log-month h3 { margin: 0; }
+.log-month span { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.log-list { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.log-row { display: grid; grid-template-columns: 44px 128px minmax(0, 1fr) auto; grid-template-areas: "day thumb main dur"; gap: 0 16px; align-items: center; padding: 12px 16px; color: inherit; border-top: 1px solid var(--line-soft); }
+.log-row:first-child { border-top: 0; }
+.log-row:hover { text-decoration: none; background: var(--surface); }
+.log-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.log-day { grid-area: day; text-align: center; font-size: 11px; line-height: 1.25; color: var(--muted); }
+.log-day b { display: block; font-size: 19px; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+.log-thumb.none { display: flex; align-items: center; justify-content: center; color: var(--faint); }
+.log-thumb { grid-area: thumb; display: block; width: 100%; aspect-ratio: 16 / 9; border-radius: 6px; object-fit: cover; background: var(--surface-2); }
+.log-main { grid-area: main; min-width: 0; }
+.log-title { font-size: 15px; font-weight: 500; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.log-title .badge { margin-left: 6px; vertical-align: 1px; }
+.log-sub { margin-top: 3px; font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.log-dur { grid-area: dur; min-width: 5ch; text-align: right; font-size: 15px; color: var(--ink); font-variant-numeric: tabular-nums; }
+.log-dur small { font-size: 12px; color: var(--muted); }
+.log-sub.on-phone { display: none; }
+@media (max-width: 640px) {
+  .log-actions { gap: 16px; width: 100%; }
+  .log-actions .add-link { padding: 12px 0; }
+  .log-actions .btn { margin-left: auto; }
+  .log-row { grid-template-columns: 36px minmax(0, 1fr) 112px; grid-template-areas: "day main thumb"; gap: 0 12px; padding: 12px; }
+  .log-thumb.none, .log-dur, .log-sub.on-desktop { display: none; }
+  .log-sub.on-phone { display: block; }
+}
 </style>
-<div class="table-wrap log-table">
-<table class="hide-empty-cols">
-<thead><tr>
-  <th>Date</th><th>Title / Notes</th><th>Drone</th><th></th><th>Duration</th><th>Location</th><th>Batteries</th>
-</tr></thead>
-<tbody>
-{{range .Sessions}}
-{{if .MonthLabel}}<tr class="group-row"><td colspan="7">{{.MonthLabel}}</td></tr>{{end}}
-<tr {{if .IsQuickFlight}}class="quick-flight-row"{{end}} style="cursor:pointer" onclick="window.location='/log/{{.ID}}'">
-  <td class="muted" style="white-space:nowrap">{{.DayLabel}}</td>
-  <td style="max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{if .Title}}<strong>{{.Title}}</strong>{{else}}<span class="muted">{{dash .Notes}}</span>{{end}}</td>
-  <td>{{.DroneNames}}</td>
-  <td style="white-space:nowrap">{{if ne .Type "flight"}}<span class="badge {{badgeClass .Type}}">{{.Type}}</span>{{end}}{{if .ChecklistComplete}} <span title="Preflight complete" style="color:var(--ok);font-size:13px">✓</span>{{end}}</td>
-  <td class="muted">{{if gt .DurationMin 0}}{{.DurationMin}}m{{else}}—{{end}}</td>
-  <td class="muted">{{dash .Location}}</td>
-  <td class="muted" style="font-size:12px">{{dash .BatteryList}}</td>
-</tr>
-{{end}}
-</tbody>
-</table>
-</div>
-<div class="log-cards">
-{{range .Sessions}}
-{{if .MonthLabel}}<div class="log-month">{{.MonthLabel}}</div>{{end}}
-<a class="log-card{{if .IsQuickFlight}} quick-flight-row{{end}}" href="/log/{{.ID}}">
-  <div class="log-card-day">{{.DayName}}<b>{{.DayNum}}</b></div>
-  <div class="log-card-main">
-    <div class="log-card-title">{{if .Title}}{{.Title}}{{else if .Notes}}{{.Notes}}{{else}}<span class="muted">Untitled session</span>{{end}}{{if ne .Type "flight"}} <span class="badge {{badgeClass .Type}}">{{.Type}}</span>{{end}}</div>
-    <div class="chips">{{range .Drones}}<span class="chip">{{.}}</span>{{end}}</div>
-    {{if or .Location .BatteryList}}<div class="log-card-sub">{{.Location}}{{if and .Location .BatteryList}} · {{end}}{{.BatteryList}}</div>{{end}}
+{{if .Months}}
+{{range .Months}}
+<section class="log-group">
+  <div class="log-month"><h3>{{.Label}}</h3><span class="log-summary">{{.Summary}}</span></div>
+  <div class="log-list">
+  {{range .Sessions}}
+  <a class="log-row{{if .IsQuickFlight}} quick-flight-row{{end}}" href="/log/{{.ID}}" data-min="{{.DurationMin}}">
+    <div class="log-day">{{.DayName}}<b>{{.DayNum}}</b></div>
+    {{if .FirstVideoID}}<img class="log-thumb" src="/videos/{{.FirstVideoID}}/poster.jpg" alt="" loading="lazy">{{else}}<span class="log-thumb none"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3"/></svg></span>{{end}}
+    <div class="log-main">
+      <div class="log-title">{{.ListTitle}}{{if ne .Type "flight"}}<span class="badge {{badgeClass .Type}}">{{.Type}}</span>{{end}}</div>
+      {{if .ListSub}}<div class="log-sub on-desktop">{{.ListSub}}</div>{{end}}
+      {{if .ListSubPhone}}<div class="log-sub on-phone">{{.ListSubPhone}}</div>{{end}}
+    </div>
+    <div class="log-dur">{{if gt .DurationMin 0}}{{.DurationMin}}<small> min</small>{{end}}</div>
+  </a>
+  {{end}}
   </div>
-  {{if .FirstVideoID}}<img class="log-card-thumb" src="/videos/{{.FirstVideoID}}/poster.jpg" alt="" loading="lazy">{{end}}
-</a>
+</section>
+{{end}}
+{{else}}
+<p class="muted">No sessions logged yet. <a href="/field">Log your first session.</a></p>
 {{end}}
 </div>
-{{else}}
-<p class="muted">No sessions logged. <a href="/log/new">Log your first session.</a></p>
-{{end}}
 <script>
 (function(){
-  var show=localStorage.getItem('showQuickFlights')==='1';
-  document.querySelectorAll('.quick-flight-row').forEach(function(r){r.style.display=show?'':'none';});
-  // hide month headers whose sessions are all hidden
-  document.querySelectorAll('tr.group-row, .log-month').forEach(function(h){
-    var n=h.nextElementSibling, any=false;
-    while(n && !n.classList.contains('group-row') && !n.classList.contains('log-month')){ if(n.style.display!=='none'){any=true;break;} n=n.nextElementSibling; }
-    if(!any) h.style.display='none';
-  });
+  if (localStorage.getItem('showQuickFlights') === '1') {
+    // Summaries from the server leave quick flights out; count them back in.
+    document.querySelectorAll('.log-group').forEach(function(g){
+      var rows = g.querySelectorAll('.log-row'), min = 0;
+      rows.forEach(function(r){ min += +r.dataset.min; });
+      g.querySelector('.log-summary').textContent = logSummary(rows.length, min);
+    });
+    return;
+  }
+  document.querySelectorAll('.quick-flight-row').forEach(function(r){ r.remove(); });
+  document.querySelectorAll('.log-group').forEach(function(g){ if (!g.querySelector('.log-row')) g.remove(); });
+  // logSummary and fmtMinutes must match the Go functions in sessions.go.
+  function fmtMinutes(m){ return m < 60 ? m + ' min' : m % 60 === 0 ? (m/60) + ' h' : Math.floor(m/60) + ' h ' + (m%60) + ' min'; }
+  function logSummary(n, m){ if (!n) return ''; var s = n === 1 ? '1 session' : n + ' sessions'; return m > 0 ? s + ' · ' + fmtMinutes(m) : s; }
 })();
 </script>
-{{end}}`
+{{end}}
+`
 
 const sessionFormTmpl = `{{define "content"}}
 <div class="page-header">

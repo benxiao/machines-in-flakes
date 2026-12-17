@@ -290,6 +290,15 @@ type PropFormPage struct {
 type LogListPage struct {
 	ActiveTab string
 	Sessions  []SessionRow
+	Months    []LogMonth
+}
+
+// LogMonth is one month of the flight log. Summary counts sessions that are
+// shown by default (quick flights are hidden unless turned on in Settings).
+type LogMonth struct {
+	Label    string
+	Summary  string
+	Sessions []SessionRow
 }
 
 type SessionRow struct {
@@ -304,8 +313,10 @@ type SessionRow struct {
 	BatteryList       string
 	IsQuickFlight     bool
 	ChecklistComplete bool
-	MonthLabel        string   // set on the first session of each month
 	DayLabel          string   // e.g. "Sat 5"
+	ListTitle         string   // title, else notes, else drone names
+	ListSub           string   // drones (unless they are the title) · place · batteries
+	ListSubPhone      string   // minutes · drones · place
 	DayName           string   // "Sat"
 	DayNum            string   // "5"
 	Drones            []string // DroneNames split, for chips

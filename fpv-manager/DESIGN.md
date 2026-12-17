@@ -51,5 +51,8 @@ Fonts are served by the app from `static/fonts` (bump `fontVersion` if one chang
 
 - Bottom bar for the main groups, sticky sub-tabs at the top.
 - Buttons are at least 44px tall, small ones 36px (drone cards keep theirs compact).
-- Tables that don't fit become cards (see the flight log) or hide columns with
-  `hide-mobile`. The page itself never scrolls sideways.
+- Tables that don't fit hide columns with `hide-mobile`, or are a list instead
+  (the flight log: one list of links whose grid rearranges on phones). The page
+  itself never scrolls sideways.
+- Anything you open is a real link (`<a>`), never a row with `onclick`, so it
+  works from the keyboard and opens in a new tab.

@@ -125,7 +125,6 @@ func (a *App) handleLog(w http.ResponseWriter, r *http.Request) {
 	}
 	defer rows.Close()
 	var sessions []SessionRow
-	prevMonth := ""
 	for rows.Next() {
 		var s SessionRow
 		if err := rows.Scan(&s.ID, &s.Title, &s.Type, &s.SessionDate,
@@ -136,20 +135,107 @@ func (a *App) handleLog(w http.ResponseWriter, r *http.Request) {
 		if d, err := time.Parse("2006-01-02", s.SessionDate); err == nil {
 			s.DayLabel = d.Format("Mon 2")
 			s.DayName, s.DayNum = d.Format("Mon"), d.Format("2")
-			if m := d.Format("January 2006"); m != prevMonth {
-				s.MonthLabel, prevMonth = m, m
-			}
 		}
 		if s.DroneNames != "" {
 			s.Drones = strings.Split(s.DroneNames, ", ")
 		}
+		s.ListTitle, s.ListSub, s.ListSubPhone = logRowText(s)
 		sessions = append(sessions, s)
 	}
 	if err := rows.Err(); err != nil {
 		httpErr(w, err)
 		return
 	}
-	render(w, "log-list", LogListPage{ActiveTab: "log", Sessions: sessions})
+	render(w, "log-list", LogListPage{ActiveTab: "log", Sessions: sessions, Months: groupLogMonths(sessions)})
+}
+
+// logRowText gives a flight log row its title and the line under it. An
+// untitled session is named by its notes, else by its drones; the drones then
+// aren't repeated underneath. Phones show minutes in the line, desktops in a
+// column of their own, with batteries in the line instead.
+func logRowText(s SessionRow) (title, sub, subPhone string) {
+	drones := s.DroneNames
+	switch {
+	case s.Title != "":
+		title = s.Title
+	case s.Notes != "":
+		title = s.Notes
+	case drones != "":
+		title, drones = drones, ""
+	default:
+		title = "Untitled session"
+	}
+	join := func(parts ...string) string {
+		var keep []string
+		for _, p := range parts {
+			if p != "" {
+				keep = append(keep, p)
+			}
+		}
+		return strings.Join(keep, " · ")
+	}
+	mins := ""
+	if s.DurationMin > 0 {
+		mins = fmt.Sprintf("%d min", s.DurationMin)
+	}
+	return title, join(drones, s.Location, s.BatteryList), join(mins, drones, s.Location)
+}
+
+// groupLogMonths splits date-ordered sessions into months, each with a
+// summary such as "3 sessions · 1 h 5 min" that leaves out quick flights.
+func groupLogMonths(sessions []SessionRow) []LogMonth {
+	var months []LogMonth
+	count, minutes := 0, 0
+	finish := func() {
+		if len(months) > 0 {
+			months[len(months)-1].Summary = logSummary(count, minutes)
+		}
+		count, minutes = 0, 0
+	}
+	for _, s := range sessions {
+		label := "Undated"
+		if d, err := time.Parse("2006-01-02", s.SessionDate); err == nil {
+			label = d.Format("January 2006")
+		}
+		if len(months) == 0 || months[len(months)-1].Label != label {
+			finish()
+			months = append(months, LogMonth{Label: label})
+		}
+		m := &months[len(months)-1]
+		m.Sessions = append(m.Sessions, s)
+		if !s.IsQuickFlight {
+			count++
+			minutes += s.DurationMin
+		}
+	}
+	finish()
+	return months
+}
+
+// logSummary must match logSummary in the log page's script.
+func logSummary(count, minutes int) string {
+	if count == 0 {
+		return ""
+	}
+	out := "1 session"
+	if count != 1 {
+		out = fmt.Sprintf("%d sessions", count)
+	}
+	if minutes > 0 {
+		out += " · " + fmtMinutes(minutes)
+	}
+	return out
+}
+
+func fmtMinutes(m int) string {
+	switch {
+	case m < 60:
+		return fmt.Sprintf("%d min", m)
+	case m%60 == 0:
+		return fmt.Sprintf("%d h", m/60)
+	default:
+		return fmt.Sprintf("%d h %d min", m/60, m%60)
+	}
 }
 
 func insertSessionDroneBatteries(ctx context.Context, tx pgx.Tx, r *http.Request, sessionID int, droneIDs []int) error {
