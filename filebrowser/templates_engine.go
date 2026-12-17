@@ -32,6 +32,7 @@ func initTemplates() {
 		"icon":       iconHTML,
 		"iconSprite": func() template.HTML { return template.HTML(iconSprite) },
 		"appVersion": func() string { return appVersion },
+		"stem": stem,
 		"upper": strings.ToUpper,
 		"browseURL": func(path string) template.URL {
 			return template.URL("/browse?dir=" + url.QueryEscape(path))

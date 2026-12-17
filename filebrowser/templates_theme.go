@@ -98,7 +98,7 @@ body.view-tracks #btn-play-all { display:none !important; }
 .more-menu .mk { margin-left:auto; visibility:hidden; color:var(--accent); }
 .more-menu .checked .mk, .more-menu .active .mk { visibility:visible; }
 main { padding: 24px; }
-h2 { font-size: 20px; font-weight: 600; margin: 0 0 4px; color: var(--ink); }
+h2 { font-family: var(--serif); font-size: 30px; font-weight: 400; line-height: 1.15; letter-spacing: -0.01em; margin: 0 0 4px; color: var(--ink); font-variant-numeric: lining-nums; }
 h3 { font-size: 16px; font-weight: 600; margin: 0 0 12px; color: var(--ink); }
 .page-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
 .page-header-left h2 { margin-bottom: 4px; }
@@ -223,9 +223,9 @@ tr:hover td { background: var(--surface); }
 .pl-item:last-child { border-bottom: none; }
 .pl-item:hover { background: var(--surface); }
 .pl-item.active { background: color-mix(in srgb, var(--accent) 10%, transparent); border-left: 3px solid var(--accent); padding-left: 9px; }
-.pl-item-name { flex: 1; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pl-item-name { flex: 1; min-width: 0; font-size: 14px; line-height: 1.35; overflow-wrap: anywhere; }
 .pl-controls { display: flex; gap: 10px; align-items: center; margin-top: 10px; flex-wrap: wrap; }
-.pl-title { font-size: 14px; color: var(--body); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-bottom: 8px; min-height: 1.5em; }
+.pl-title { font-size: 17px; font-weight: 500; line-height: 1.35; color: var(--ink); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; margin-bottom: 10px; min-height: 1.35em; }
 .pl-badge { color: var(--muted); font-size: 12px; }
 .btn {
   display: inline-block;
@@ -397,8 +397,8 @@ input.pl-seek::-moz-range-thumb { width:14px; height:14px; border-radius:50%; ba
 .pl-time-row { display:flex; justify-content:space-between; font-size:11px; color:var(--muted); }
 .pl-transport { display:grid; grid-template-columns:1fr auto 1fr; align-items:center; }
 .pl-transport-btns { display:flex; align-items:center; justify-content:center; gap:16px; }
-.pl-nav-btn { background:var(--surface-2); border:1px solid var(--line); border-radius:50%; width:36px; height:36px; cursor:pointer; color:var(--muted); font-size:14px; display:flex; align-items:center; justify-content:center; padding:0; line-height:1; }
-.pl-nav-btn:hover { background:var(--line); color:var(--body); }
+.pl-nav-btn { background:transparent; border:0; border-radius:50%; width:44px; height:44px; cursor:pointer; color:var(--body); font-size:14px; display:flex; align-items:center; justify-content:center; padding:0; line-height:1; }
+.pl-nav-btn:hover { background:var(--surface-2); color:var(--ink); }
 .pl-mode-btn { position:relative; display:inline-flex; align-items:center; justify-content:center; gap:3px; background:transparent; border:none; border-radius:8px; width:34px; height:34px; cursor:pointer; font-size:18px; color:var(--muted); padding:0; line-height:1; }
 .pl-mode-btn:hover { background:var(--surface-2); color:var(--body); }
 /* Active modes: accent colour, tint and a dot, so on/off reads at a glance. */
@@ -407,9 +407,10 @@ input.pl-seek::-moz-range-thumb { width:14px; height:14px; border-radius:50%; ba
 #pl-sleep-btn.active { width:auto; padding:0 7px; }
 .sleep-min { font-size:11px; font-weight:600; }
 .title-with-icon { display:flex; align-items:center; gap:8px; }
-.title-with-icon .i { color:var(--accent); }
-#pl-play-btn { background:var(--surface-2); border:1px solid var(--line); border-radius:50%; width:44px; height:44px; cursor:pointer; color:var(--body); font-size:18px; display:flex; align-items:center; justify-content:center; padding:0; line-height:1; }
-#pl-play-btn:hover { background:var(--line); border-color:var(--accent); }
+.title-with-icon .i { color:var(--muted); font-size:22px; }
+#pl-play-btn { background:var(--primary); border:0; border-radius:50%; width:56px; height:56px; cursor:pointer; color:var(--on-primary); font-size:22px; display:flex; align-items:center; justify-content:center; padding:0; line-height:1; }
+#pl-play-btn:hover { background:var(--primary-hover); }
+#pl-play-btn:active, .pl-nav-btn:active { transform:scale(0.96); }
 .pl-vol-wrap { display:flex; align-items:center; gap:5px; justify-self:end; }
 .pl-vol-icon { color:var(--muted); font-size:16px; cursor:default; user-select:none; display:inline-flex; }
 input.pl-vol { -webkit-appearance:none; appearance:none; width:70px; height:4px; background:var(--line); border-radius:2px; outline:none; cursor:pointer; }
@@ -564,7 +565,9 @@ var baseTmpl = `<!DOCTYPE html>
 <script>
 // Sprite icon markup for scripts (same output as the Go icon template func);
 // defined in head so inline page scripts can use it.
-function ic(n) { return '<svg class="i" aria-hidden="true"><use href="#i-' + n + '"/></svg>'; }</script>
+function ic(n) { return '<svg class="i" aria-hidden="true"><use href="#i-' + n + '"/></svg>'; }
+// A track's name without its extension; must match stem() in tracks.go.
+function trackName(n) { var m = /\.[A-Za-z0-9]*[A-Za-z][A-Za-z0-9]*$/.exec(n || ''); return m && m.index > 0 && m[0].length <= 6 ? n.slice(0, m.index) : (n || ''); }</script>
 <style>` + css + `</style>
 </head>
 <body>

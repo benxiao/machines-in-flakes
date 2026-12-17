@@ -100,7 +100,7 @@ var PLAYLIST_STATE = {{toJSON .State}};
     {{range $i, $it := .Items}}
     <div class="pl-item{{if eq $i $.State.CurrentIndex}} active{{end}}" draggable="true" data-idx="{{$i}}" onclick="startPlaylistItem({{$i}}, 0, true)">
       <span class="pl-drag" onclick="event.stopPropagation()">&#8942;&#8942;</span>
-      <span class="pl-item-name">{{$it.Name}}</span>
+      <span class="pl-item-name">{{stem $it.Name}}</span>
       <span class="badge badge-{{$it.FileType}}" style="flex-shrink:0">{{upper $it.FileType}}</span>
       <button class="btn btn-danger btn-sm" style="flex-shrink:0;padding:2px 7px" onclick="event.stopPropagation();removePlaylistItem({{$it.ID}})" title="Remove from playlist" aria-label="Remove from playlist">{{icon "x"}}</button>
     </div>
@@ -160,7 +160,7 @@ function renderPlSidebar() {
   document.getElementById('pl-item-list').innerHTML = PLAYLIST_ITEMS.map(function(item, i) {
     return '<div class="pl-item' + (i === plCurrentIdx ? ' active' : '') + '" draggable="true" data-idx="' + i + '" onclick="startPlaylistItem(' + i + ',0,true)">' +
       '<span class="pl-drag" onclick="event.stopPropagation()">&#8942;&#8942;</span>' +
-      '<span class="pl-item-name">' + escHtml(item.Name) + '</span>' +
+      '<span class="pl-item-name">' + escHtml(trackName(item.Name)) + '</span>' +
       '<span class="badge badge-' + item.FileType + '" style="flex-shrink:0">' + item.FileType.toUpperCase() + '</span>' +
       '<button class="btn btn-danger btn-sm" style="flex-shrink:0;padding:2px 7px" onclick="event.stopPropagation();removePlaylistItem(' + item.ID + ')" title="Remove from playlist" aria-label="Remove from playlist">' + ic('x') + '</button>' +
       '</div>';
@@ -287,7 +287,7 @@ var START_IDX = {{.StartIdx}};
     <div id="pl-item-list">
     {{range $i, $it := .Items}}
     <div class="pl-item" data-idx="{{$i}}" onclick="startPlaylistItem({{$i}}, 0, true)">
-      <span class="pl-item-name">{{$it.Name}}</span>
+      <span class="pl-item-name">{{stem $it.Name}}</span>
     </div>
     {{end}}
     </div>

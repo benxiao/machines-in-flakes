@@ -54,3 +54,19 @@ func TestIsFolderIndex(t *testing.T) {
 		t.Error("an empty folder is not a folder list")
 	}
 }
+
+func TestStem(t *testing.T) {
+	for in, want := range map[string]string{
+		"Nocturne in A-flat major, Op. 32 No. 2.flac": "Nocturne in A-flat major, Op. 32 No. 2",
+		"Op. 32 No. 2":  "Op. 32 No. 2",
+		"track.mp3":     "track",
+		".hidden":       ".hidden",
+		"archive.7z":    "archive",
+		"v1.2 final":    "v1.2 final",
+		"song.longext1": "song.longext1",
+	} {
+		if got := stem(in); got != want {
+			t.Errorf("stem(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

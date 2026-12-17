@@ -614,7 +614,7 @@ function plMseTick() {
     document.querySelectorAll('.pl-item').forEach(function(r, i) { r.classList.toggle('active', i === tp.idx); });
     var rows = document.querySelectorAll('.pl-item');
     if (rows[tp.idx]) { try { rows[tp.idx].scrollIntoView({block: 'nearest'}); } catch(e) {} }
-    var t = document.getElementById('pl-title'); if (t) t.textContent = item.Name;
+    var t = document.getElementById('pl-title'); if (t) t.textContent = trackName(item.Name);
     var bdg = document.getElementById('pl-badge'); if (bdg) bdg.textContent = '';
     if (typeof updateFavSidebar === 'function') updateFavSidebar(tp.idx);
     if ('mediaSession' in navigator) {
@@ -775,7 +775,7 @@ function startPlaylistItem(idx, seekTo, autoplay) {
   plLog('spi idx=' + idx + ' type=' + item.FileType + ' ap=' + !!autoplay + ' seek=' + (seekTo || 0).toFixed(0) + ' mse=' + plMseOk());
   var fileUrl = '/file?path=' + encodeURIComponent(item.Path);
   var v = document.getElementById('pl-video'), a = document.getElementById('pl-audio');
-  document.getElementById('pl-title').textContent = item.Name;
+  document.getElementById('pl-title').textContent = trackName(item.Name);
   document.getElementById('pl-badge').textContent = seekTo > 1 ? 'Resumed from ' + fmtTime(seekTo) : '';
   if (item.FileType === 'audio') { plLoadBookmarks(item.Path); }
   else { _plBookmarkPath = null; var bmRow = document.getElementById('pl-bookmarks-row'); if (bmRow) { bmRow.style.display = 'none'; bmRow.innerHTML = ''; } }

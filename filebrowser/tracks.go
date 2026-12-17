@@ -1,7 +1,6 @@
 package main
 
 import (
-	"path/filepath"
 	"regexp"
 	"sort"
 	"strings"
@@ -42,7 +41,7 @@ func buildTracks(files []FileRow) ([]TrackRow, bool) {
 		if files[i].FileType != "audio" {
 			continue
 		}
-		title := strings.TrimSuffix(files[i].Filename, filepath.Ext(files[i].Filename))
+		title := stem(files[i].Filename)
 		if t := leadingTrackNo.ReplaceAllString(title, ""); t != "" {
 			title = t
 		}
@@ -55,6 +54,18 @@ func buildTracks(files []FileRow) ([]TrackRow, bool) {
 		tracks[i].N = i + 1
 	}
 	return tracks, true
+}
+
+// realExt matches a file extension: a dot and 1-5 letters or digits, at least
+// one a letter. "Op. 32 No. 2" has none.
+var realExt = regexp.MustCompile(`\.[A-Za-z0-9]*[A-Za-z][A-Za-z0-9]*$`)
+
+// stem is a file name without its extension, for showing a track's name.
+func stem(name string) string {
+	if loc := realExt.FindStringIndex(name); loc != nil && loc[1]-loc[0] <= 6 && loc[0] > 0 {
+		return name[:loc[0]]
+	}
+	return name
 }
 
 // naturalLess orders "2 x" before "10 x" and ignores case.

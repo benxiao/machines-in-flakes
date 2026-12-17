@@ -42,3 +42,12 @@ use is on one), and for watching and listening, so dark mode matters most.
   keeps the grid.
 - Each kind of folder remembers its own view (`fb_view_audio`, `fb_view`).
 - On phones Upload and New folder live in the sort menu, not the toolbar.
+
+## Player
+
+- Play/pause is the one filled coral button (56px); previous and next are plain
+  44px icons; shuffle, repeat, sleep and bookmark are quiet toggles that turn
+  accent with a dot when on.
+- What is playing is the largest text in the player and wraps to two lines.
+- Track names drop their extension (`stem` in Go, `trackName` in JS; keep the
+  two in step). Page titles (`h2`) use the serif.
