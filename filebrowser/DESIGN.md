@@ -1,0 +1,35 @@
+# File Browser design
+
+Warm and quiet, in the same family as fpv-manager: cream paper in light mode,
+warm charcoal in dark, one coral accent. Built for a phone first (nearly all
+use is on one), and for watching and listening, so dark mode matters most.
+
+## Theme
+
+- Follows the device's light/dark setting. The toggle in the top bar overrides
+  it; toggling back to what the device wants returns to following the device
+  (`themeScript` in `theme.go`, stored as `fb_theme`).
+- Colours are roles in `palette` (`theme.go`). Templates use `var(--role)`,
+  never a hex value; `theme_test.go` enforces this and checks text contrast (at
+  least 4.5:1) in both themes. The VR headset HUD is a canvas and is exempt.
+
+| Role | Use |
+|---|---|
+| `bg`, `surface`, `surface-2`, `surface-3` | Page; panels, menus, cards; hover; active |
+| `line`, `line-soft`, `line-input` | Borders; dividers; inputs |
+| `ink`, `body`, `muted`, `faint` | Titles; text; metadata; placeholder icons only |
+| `primary`, `on-primary` | The one main action on a screen (Play) |
+| `accent` | Links, the active tab, player controls, progress |
+| `ok`, `warn`, `bad` | Status; `bad` also for delete |
+| `star` | Favourites |
+| `kind-folder`, `kind-video`, `kind-audio`, `kind-photo`, `kind-text`, `kind-archive` | What a file is: icons, badges and the Stats split. Never for actions |
+| `letterbox`, `scrim`, `on-scrim` | Behind video; dark tints over photos and the text on them |
+
+- For a tint use `color-mix(in srgb, var(--role) 15%, transparent)`.
+- One `btn-primary` per screen. Upload and New folder are ordinary buttons.
+
+## Type
+
+- Inter (`--sans`) for everything, served from `static/fonts` (bump
+  `fontVersion` if a font changes). EB Garamond (`--serif`) for page titles.
+- Paths and folder names use the sans font, not monospace.

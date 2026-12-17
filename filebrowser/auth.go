@@ -36,7 +36,7 @@ func randToken() string {
 func (a *App) withAuth(next http.Handler) http.Handler {
 	exempt := map[string]bool{"/login": true, "/logout": true, "/favicon.svg": true}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if exempt[r.URL.Path] {
+		if exempt[r.URL.Path] || strings.HasPrefix(r.URL.Path, "/static/fonts/") {
 			next.ServeHTTP(w, r)
 			return
 		}

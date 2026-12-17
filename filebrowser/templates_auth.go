@@ -1,42 +1,35 @@
 package main
 
 // loginTmpl is a standalone page (no nav bar).
-const loginTmpl = `<!DOCTYPE html>
+var loginTmpl = `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>File Browser — Login</title>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-<script>try{var _t=localStorage.getItem('fb_theme');if(_t)document.documentElement.dataset.theme=_t;}catch(e){}</script>
+` + themeScript + `
 <style>` + themeVars + `
 *, *::before, *::after { box-sizing: border-box; }
-body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 14px; background: var(--bg); color: var(--fg); display: flex; align-items: center; justify-content: center; min-height: 100vh; }
-.login-card { background: var(--bg-panel); border: 1px solid var(--border); border-radius: 8px; padding: 32px; width: 100%; max-width: 360px; }
-.login-logo { display: flex; align-items: center; gap: 10px; font-size: 18px; font-weight: 600; color: var(--fg-strong); margin-bottom: 28px; justify-content: center; }
+body { margin: 0; font-family: var(--sans); font-size: 14px; background: var(--bg); color: var(--body); display: flex; align-items: center; justify-content: center; min-height: 100vh; }
+.login-card { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 32px; width: 100%; max-width: 360px; }
+.login-logo { display: flex; align-items: center; gap: 10px; font-size: 18px; font-weight: 600; color: var(--ink); margin-bottom: 28px; justify-content: center; }
 .form-group { margin-bottom: 16px; }
-label { display: block; font-size: 13px; color: var(--fg-muted); margin-bottom: 4px; }
-input[type=text], input[type=password] { width: 100%; padding: 8px 10px; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; color: var(--fg); font-size: 14px; font-family: inherit; }
-input:focus { outline: none; border-color: #58a6ff; }
-.btn-primary { display: block; width: 100%; padding: 8px; background: #238636; border: 1px solid #2ea043; color: #fff; border-radius: 6px; font-size: 14px; font-weight: 500; cursor: pointer; margin-top: 20px; }
-.btn-primary:hover { background: #2ea043; }
-.error-box { color: #f85149; font-size: 13px; margin-bottom: 16px; padding: 10px 14px; background: rgba(248,81,73,0.1); border-radius: 6px; border: 1px solid rgba(248,81,73,0.3); }
+label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+input[type=text], input[type=password] { width: 100%; padding: 8px 10px; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; color: var(--body); font-size: 14px; font-family: inherit; }
+input:focus { outline: none; border-color: var(--accent); }
+.btn-primary { display: block; width: 100%; padding: 8px; background: var(--primary); border: 1px solid var(--primary); color: var(--on-primary); border-radius: 6px; font-size: 14px; font-weight: 500; cursor: pointer; margin-top: 20px; }
+.btn-primary:hover { background: var(--primary-hover); }
+.error-box { color: var(--bad); font-size: 13px; margin-bottom: 16px; padding: 10px 14px; background: color-mix(in srgb, var(--bad) 10%, transparent); border-radius: 6px; border: 1px solid color-mix(in srgb, var(--bad) 30%, transparent); }
 .i { width:1em; height:1em; vertical-align:-0.125em; }
 </style>
 </head>
 <body>
 {{iconSprite}}
-<button onclick="toggleTheme()" title="Toggle light/dark theme" style="position:fixed;top:16px;right:16px;background:transparent;border:1px solid var(--border);color:var(--fg-muted);width:32px;height:32px;border-radius:6px;cursor:pointer;font-size:16px">{{icon "sun"}}</button>
-<script>
-function toggleTheme() {
-  var next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
-  document.documentElement.dataset.theme = next;
-  try { localStorage.setItem('fb_theme', next); } catch(e) {}
-}
-</script>
+<button onclick="toggleTheme()" title="Toggle light/dark theme" style="position:fixed;top:16px;right:16px;background:transparent;border:1px solid var(--line);color:var(--muted);width:32px;height:32px;border-radius:6px;cursor:pointer;font-size:16px">{{icon "sun"}}</button>
 <div class="login-card">
   <div class="login-logo">
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#58a6ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
     File Browser
   </div>
   {{if .Error}}<div class="error-box">{{.Error}}</div>{{end}}
@@ -65,8 +58,8 @@ const usersTmpl = `{{define "content"}}
 </div>
 <div id="new-user-form" style="display:none;margin-bottom:16px">
   <form action="/users" method="post" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-    <input id="new-user-name" type="text" name="username" placeholder="Username" autocomplete="off" style="flex:1;min-width:140px;padding:6px 10px;background:var(--bg);border:1px solid var(--border);border-radius:6px;color:var(--fg);font-size:14px;font-family:inherit">
-    <input type="password" name="password" placeholder="Password" autocomplete="new-password" style="flex:1;min-width:140px;padding:6px 10px;background:var(--bg);border:1px solid var(--border);border-radius:6px;color:var(--fg);font-size:14px;font-family:inherit">
+    <input id="new-user-name" type="text" name="username" placeholder="Username" autocomplete="off" style="flex:1;min-width:140px;padding:6px 10px;background:var(--bg);border:1px solid var(--line);border-radius:6px;color:var(--body);font-size:14px;font-family:inherit">
+    <input type="password" name="password" placeholder="Password" autocomplete="new-password" style="flex:1;min-width:140px;padding:6px 10px;background:var(--bg);border:1px solid var(--line);border-radius:6px;color:var(--body);font-size:14px;font-family:inherit">
     <button class="btn btn-primary btn-sm" type="submit">Add</button>
     <button class="btn btn-edit btn-sm" type="button" onclick="hideNewUser()">Cancel</button>
   </form>
@@ -109,7 +102,7 @@ function hideNewUser() { document.getElementById('new-user-form').style.display=
 const userDetailTmpl = `{{define "content"}}
 <div class="page-header">
   <div class="page-header-left">
-    <a href="/users" style="color:var(--fg-muted);font-size:13px;text-decoration:none;margin-right:8px">&#8592; Users</a>
+    <a href="/users" style="color:var(--muted);font-size:13px;text-decoration:none;margin-right:8px">&#8592; Users</a>
     <h2>{{.Username}}</h2>
   </div>
   <form action="/users/{{.ID}}/delete" method="post" onsubmit="return confirm('Delete user {{.Username}}?')">

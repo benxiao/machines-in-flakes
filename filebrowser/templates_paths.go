@@ -53,7 +53,7 @@ const settingsTmpl = `{{define "content"}}
   <div class="page-header-left">
     <h2>Settings</h2>
   </div>
-  <span id="settings-saved-toast" style="color:#3fb950;font-size:13px;opacity:0;transition:opacity 0.3s">Saved {{icon "check"}}</span>
+  <span id="settings-saved-toast" style="color:var(--ok);font-size:13px;opacity:0;transition:opacity 0.3s">Saved {{icon "check"}}</span>
 </div>
 {{if .PathError}}<div class="error-box">{{.PathError}}</div>{{end}}
 {{if .IsAdmin}}
@@ -74,7 +74,7 @@ const settingsTmpl = `{{define "content"}}
         {{if .Enabled}}checked{{end}} title="Enable or disable this path in Browse" style="cursor:pointer;width:16px;height:16px">
     </td>
     <td><a href="{{browseURL .Path}}">{{.Path}}</a></td>
-    <td class="path-size-cell" data-path="{{.Path}}" style="text-align:right;color:var(--fg-muted);font-size:13px">…</td>
+    <td class="path-size-cell" data-path="{{.Path}}" style="text-align:right;color:var(--muted);font-size:13px">…</td>
     <td class="actions-cell">
       <form class="inline" action="/paths/{{.ID}}/delete" method="post">
         <button class="btn btn-danger btn-sm" type="submit">Remove</button>
@@ -112,7 +112,7 @@ const settingsTmpl = `{{define "content"}}
   {{range .Paths}}
   <tr>
     <td><a href="{{browseURL .Path}}">{{.Path}}</a></td>
-    <td class="path-size-cell" data-path="{{.Path}}" style="text-align:right;color:var(--fg-muted);font-size:13px">…</td>
+    <td class="path-size-cell" data-path="{{.Path}}" style="text-align:right;color:var(--muted);font-size:13px">…</td>
   </tr>
   {{end}}
   </tbody>
@@ -196,7 +196,7 @@ const settingsTmpl = `{{define "content"}}
   <div class="form-page">
     <div class="form-group" style="flex-direction:row;align-items:center;gap:10px;border:none;padding:0">
       <label for="vol-slider" style="margin:0;white-space:nowrap">Default volume: <span id="vol-display">100</span>%</label>
-      <input type="range" id="vol-slider" min="0" max="100" value="100" style="width:180px;cursor:pointer;accent-color:#58a6ff"
+      <input type="range" id="vol-slider" min="0" max="100" value="100" style="width:180px;cursor:pointer;accent-color:var(--accent)"
              oninput="document.getElementById('vol-display').textContent=this.value;document.getElementById('vol-val').value=this.value/100"
              onchange="savePlaybackSettings()">
       <input type="hidden" id="vol-val" value="1.0">

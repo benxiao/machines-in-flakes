@@ -9,7 +9,7 @@ const playlistsTmpl = `{{define "content"}}
 </div>
 <div id="new-pl-form" style="display:none;margin-bottom:16px">
   <form action="/playlists" method="post" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-    <input id="new-pl-name" type="text" name="name" placeholder="Playlist name" style="flex:1;min-width:160px;padding:6px 10px;background:var(--bg);border:1px solid var(--border);border-radius:6px;color:var(--fg);font-size:14px;font-family:inherit">
+    <input id="new-pl-name" type="text" name="name" placeholder="Playlist name" style="flex:1;min-width:160px;padding:6px 10px;background:var(--bg);border:1px solid var(--line);border-radius:6px;color:var(--body);font-size:14px;font-family:inherit">
     <button class="btn btn-primary btn-sm" type="submit">Create</button>
     <button class="btn btn-edit btn-sm" type="button" onclick="hideNewPl()">Cancel</button>
   </form>
@@ -93,8 +93,8 @@ var PLAYLIST_STATE = {{toJSON .State}};
     </div>
   </div>
   <div class="pl-sidebar" id="pl-sidebar">
-    <div style="padding:8px 12px;border-bottom:1px solid var(--border)">
-      <span style="font-size:12px;color:var(--fg-muted);font-weight:500;text-transform:uppercase;letter-spacing:0.5px">Playlist</span>
+    <div style="padding:8px 12px;border-bottom:1px solid var(--line)">
+      <span style="font-size:12px;color:var(--muted);font-weight:500;text-transform:uppercase;letter-spacing:0.5px">Playlist</span>
     </div>
     <div id="pl-item-list">
     {{range $i, $it := .Items}}
@@ -281,8 +281,8 @@ var START_IDX = {{.StartIdx}};
     </div>
   </div>
   <div class="pl-sidebar" id="pl-sidebar">
-    <div style="padding:8px 12px;border-bottom:1px solid var(--border)">
-      <span style="font-size:12px;color:var(--fg-muted);font-weight:500;text-transform:uppercase;letter-spacing:0.5px">{{len .Items}} tracks</span>
+    <div style="padding:8px 12px;border-bottom:1px solid var(--line)">
+      <span style="font-size:12px;color:var(--muted);font-weight:500;text-transform:uppercase;letter-spacing:0.5px">{{len .Items}} tracks</span>
     </div>
     <div id="pl-item-list">
     {{range $i, $it := .Items}}

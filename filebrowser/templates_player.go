@@ -940,14 +940,14 @@ function _plUpdateAudioUI() {
     var pct = _plSeekDrag !== null ? _plSeekDrag : (durT > 0 ? Math.min(100, curT / durT * 100) : 0);
     pct = pct.toFixed(2);
     seek.value = pct;
-    seek.style.background = 'linear-gradient(to right,#bc60ff 0%,#bc60ff ' + pct + '%,var(--border) ' + pct + '%,var(--border) 100%)';
+    seek.style.background = 'linear-gradient(to right,var(--accent) 0%,var(--accent) ' + pct + '%,var(--line) ' + pct + '%,var(--line) 100%)';
   }
   if (cur) cur.textContent = fmtTime(curT);
   if (dur) dur.textContent = durT > 0 ? fmtTime(durT) : '--:--';
   if (vol) {
     var vp = Math.round((a.volume || 0) * 100);
     vol.value = vp;
-    vol.style.background = 'linear-gradient(to right,#58a6ff 0%,#58a6ff ' + vp + '%,var(--border) ' + vp + '%,var(--border) 100%)';
+    vol.style.background = 'linear-gradient(to right,var(--accent) 0%,var(--accent) ' + vp + '%,var(--line) ' + vp + '%,var(--line) 100%)';
   }
   var speed = document.getElementById('pl-speed');
   if (speed) {
@@ -989,7 +989,7 @@ function plInitAudioUI() {
   if (vol) {
     vol.value = Math.round(DEFAULT_VOL * 100);
     var vp0 = Math.round(DEFAULT_VOL * 100);
-    vol.style.background = 'linear-gradient(to right,#58a6ff 0%,#58a6ff ' + vp0 + '%,var(--border) ' + vp0 + '%,var(--border) 100%)';
+    vol.style.background = 'linear-gradient(to right,var(--accent) 0%,var(--accent) ' + vp0 + '%,var(--line) ' + vp0 + '%,var(--line) 100%)';
     vol.addEventListener('input', function() {
       var v = parseFloat(vol.value) / 100;
       a.volume = v;

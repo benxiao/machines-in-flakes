@@ -49,7 +49,7 @@ function renderDupResult(data) {
     box.appendChild(header);
     g.Paths.forEach(function(p, pi) {
       var row = document.createElement('label');
-      row.style.cssText = 'display:flex;align-items:center;gap:8px;padding:6px 12px;font-size:13px;border-top:1px solid var(--surface-hover);min-width:0';
+      row.style.cssText = 'display:flex;align-items:center;gap:8px;padding:6px 12px;font-size:13px;border-top:1px solid var(--surface-2);min-width:0';
       var cb = document.createElement('input');
       cb.type = 'checkbox';
       cb.className = 'dup-check';

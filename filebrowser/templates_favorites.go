@@ -44,8 +44,8 @@ var PLAYLIST_STATE = null;
     </div>
   </div>
   <div class="pl-sidebar" id="pl-sidebar">
-    <div style="padding:8px 12px;border-bottom:1px solid var(--border)">
-      <span id="fav-track-count" style="font-size:12px;color:var(--fg-muted);font-weight:500;text-transform:uppercase;letter-spacing:0.5px">{{len .Tracks}} tracks</span>
+    <div style="padding:8px 12px;border-bottom:1px solid var(--line)">
+      <span id="fav-track-count" style="font-size:12px;color:var(--muted);font-weight:500;text-transform:uppercase;letter-spacing:0.5px">{{len .Tracks}} tracks</span>
     </div>
     <div id="pl-item-list">
     {{range $i, $it := .Items}}

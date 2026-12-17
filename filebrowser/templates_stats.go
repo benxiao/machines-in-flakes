@@ -43,9 +43,9 @@ const statsTmpl = `{{define "content"}}
   </div>
   <div id="hm-caption" class="muted" style="font-size:12px;min-height:17px;margin-top:8px"></div>
   <div class="hm-legend">
-    <span style="color:#58a6ff">Video</span>
+    <span style="color:var(--kind-video)">Video</span>
     <div class="hm-cell hmv1"></div><div class="hm-cell hmv2"></div><div class="hm-cell hmv3"></div><div class="hm-cell hmv4"></div>
-    <span style="margin-left:10px;color:#bc60ff">Audio</span>
+    <span style="margin-left:10px;color:var(--kind-audio)">Audio</span>
     <div class="hm-cell hma1"></div><div class="hm-cell hma2"></div><div class="hm-cell hma3"></div><div class="hm-cell hma4"></div>
     <span style="margin-left:10px">less &#8594; more &middot; hue = what you played most that day</span>
   </div>
@@ -66,10 +66,10 @@ function hmShow(el) { document.getElementById('hm-caption').textContent = el.tit
   {{range .TopFolders}}
   <div style="display:flex;align-items:center;gap:10px">
     <div style="width:150px;flex-shrink:0;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="{{.Folder}}">{{.Folder}}</div>
-    <div style="flex:1;background:var(--surface-hover);border-radius:3px;height:14px;overflow:hidden">
-      <div style="height:100%;width:{{.Pct}}%;background:{{if eq .MediaType "audio"}}#bc60ff{{else}}#58a6ff{{end}};border-radius:3px"></div>
+    <div style="flex:1;background:var(--surface-2);border-radius:3px;height:14px;overflow:hidden">
+      <div style="height:100%;width:{{.Pct}}%;background:{{if eq .MediaType "audio"}}var(--kind-audio){{else}}var(--kind-video){{end}};border-radius:3px"></div>
     </div>
-    <div style="width:64px;flex-shrink:0;font-size:12px;text-align:right;color:var(--fg-muted)">{{fmtDur .Seconds}}</div>
+    <div style="width:64px;flex-shrink:0;font-size:12px;text-align:right;color:var(--muted)">{{fmtDur .Seconds}}</div>
   </div>
   {{end}}
   </div>

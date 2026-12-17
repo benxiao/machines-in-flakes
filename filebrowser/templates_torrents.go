@@ -6,29 +6,29 @@ package main
 const torrentsTmpl = `{{define "content"}}
 <style>
 .ts-form { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:12px; }
-.ts-form input[type=text] { flex:1 1 260px; width:auto; min-width:0; margin:0; padding:8px 10px; background:var(--bg-panel); border:1px solid var(--border); border-radius:6px; color:var(--fg); font-size:14px; }
-.ts-form select { flex:0 0 auto; width:auto; margin:0; padding:8px; background:var(--bg-panel); border:1px solid var(--border); border-radius:6px; color:var(--fg); }
+.ts-form input[type=text] { flex:1 1 260px; width:auto; min-width:0; margin:0; padding:8px 10px; background:var(--surface); border:1px solid var(--line); border-radius:6px; color:var(--body); font-size:14px; }
+.ts-form select { flex:0 0 auto; width:auto; margin:0; padding:8px; background:var(--surface); border:1px solid var(--line); border-radius:6px; color:var(--body); }
 .ts-form .btn { flex:0 0 auto; width:auto; margin:0; }
-.ts-rank { display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:13px; color:var(--fg-muted); margin-bottom:10px; }
+.ts-rank { display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:13px; color:var(--muted); margin-bottom:10px; }
 .ts-rank input[type=range] { width:180px; max-width:50vw; }
 .ts-chips { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:12px; }
-.ts-chip { font-size:12px; padding:3px 9px; border-radius:12px; border:1px solid var(--border); color:var(--fg-muted); white-space:nowrap; }
-.ts-chip.ok { color:#3fb950; border-color:rgba(63,185,80,0.4); }
-.ts-chip.error { color:#f85149; border-color:rgba(248,81,73,0.4); }
-.ts-chip.timeout { color:#d29922; border-color:rgba(210,153,34,0.4); }
-.ts-chip.running { color:var(--fg); }
+.ts-chip { font-size:12px; padding:3px 9px; border-radius:12px; border:1px solid var(--line); color:var(--muted); white-space:nowrap; }
+.ts-chip.ok { color:var(--ok); border-color:color-mix(in srgb, var(--ok) 40%, transparent); }
+.ts-chip.error { color:var(--bad); border-color:color-mix(in srgb, var(--bad) 40%, transparent); }
+.ts-chip.timeout { color:var(--warn); border-color:color-mix(in srgb, var(--warn) 40%, transparent); }
+.ts-chip.running { color:var(--body); }
 .ts-chip.running::after { content:"…"; }
 .ts-name { word-break:break-word; }
-.ts-name a { color:var(--fg); text-decoration:none; }
+.ts-name a { color:var(--body); text-decoration:none; }
 .ts-name a:hover { text-decoration:underline; }
-.ts-sub { font-size:11px; color:var(--fg-muted); }
+.ts-sub { font-size:11px; color:var(--muted); }
 th.sortable { cursor:pointer; user-select:none; white-space:nowrap; }
-th.sortable.on { color:var(--fg-strong); }
+th.sortable.on { color:var(--ink); }
 td.num, th.num { text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
 .ts-actions { white-space:nowrap; text-align:right; }
-.ts-err { color:#f85149; font-size:12px; }
-.ts-src { width:100%; height:320px; font-family:monospace; font-size:12px; background:var(--bg); color:var(--fg); border:1px solid var(--border); border-radius:6px; padding:8px; white-space:pre; overflow:auto; box-sizing:border-box; }
-.ts-warn { background:rgba(210,153,34,0.12); border:1px solid rgba(210,153,34,0.4); border-radius:6px; padding:8px 10px; font-size:13px; margin:8px 0; }
+.ts-err { color:var(--bad); font-size:12px; }
+.ts-src { width:100%; height:320px; font-family:monospace; font-size:12px; background:var(--bg); color:var(--body); border:1px solid var(--line); border-radius:6px; padding:8px; white-space:pre; overflow:auto; box-sizing:border-box; }
+.ts-warn { background:color-mix(in srgb, var(--warn) 12%, transparent); border:1px solid color-mix(in srgb, var(--warn) 40%, transparent); border-radius:6px; padding:8px 10px; font-size:13px; margin:8px 0; }
 .ts-off td { opacity:0.5; }
 .ts-tabs { display:flex; gap:6px; margin-bottom:14px; }
 .ts-copy svg { width:14px; height:14px; vertical-align:-2px; }

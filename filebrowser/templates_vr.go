@@ -282,7 +282,7 @@ function vrRun(THREE, session, video) {
     hudCtx.font = '32px system-ui, sans-serif';
     if (msg) hudCtx.fillText(msg, 32, 108, W - 64);
     hudCtx.fillStyle = '#30363d'; hudCtx.fillRect(32, 152, W - 64, 10);
-    hudCtx.fillStyle = '#58a6ff'; hudCtx.fillRect(32, 152, (W - 64) * pct, 10);
+    hudCtx.fillStyle = 'var(--accent)'; hudCtx.fillRect(32, 152, (W - 64) * pct, 10);
     hudTex.needsUpdate = true;
   }
 
