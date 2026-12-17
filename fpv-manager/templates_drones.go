@@ -389,6 +389,8 @@ const droneTmpl = `{{define "content"}}
 .tl-edit-btn { background: none; border: none; color: var(--muted); cursor: pointer; padding: 2px 4px; border-radius: 4px; opacity: 0; }
 .tl-item:hover .tl-edit-btn, .tl-edit-btn:focus { opacity: 1; }
 .tl-edit-btn:hover { color: var(--ink); background: var(--surface-2); }
+.timeline:not(.all) .older { display: none; }
+.drone-history { margin: 24px 0 0; }
 .dle-form { display: none; flex-direction: column; gap: 8px; }
 @media (max-width: 900px) { .drone-hero { grid-template-columns: 1fr; } }
 @media (pointer: coarse) { .tl-edit-btn { opacity: 1; } .thumb-del { display: block; } }
@@ -422,10 +424,7 @@ const droneTmpl = `{{define "content"}}
     {{else}}
     <div class="spec-card" style="padding:16px"><span class="muted">No parts recorded yet.</span> <a href="/drones/{{.ID}}/edit">Add the build →</a></div>
     {{end}}
-  </div>
-</div>
-
-<div class="section">
+<div class="section drone-history">
   <div class="tl-head">
     <h3>History</h3>
     <button class="btn btn-sm btn-secondary" type="button" onclick="toggleLogForm()">+ Log entry</button>
@@ -463,9 +462,9 @@ const droneTmpl = `{{define "content"}}
 
 {{if .Timeline}}
 <div class="timeline">
-{{range .Timeline}}
+{{range $i, $e := .Timeline}}
 {{if eq .Kind "session"}}
-<div class="tl-item {{if eq .SessionType "crash"}}crash{{else if eq .SessionType "maintenance"}}maint{{else}}flight{{end}}">
+<div class="tl-item {{if ge $i 6}}older {{end}}{{if eq .SessionType "crash"}}crash{{else if eq .SessionType "maintenance"}}maint{{else}}flight{{end}}">
   <span class="tl-icon"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 16l20-8-8 14-3-6z"/></svg></span>
   <span class="tl-date">{{.Date}}</span>
   <div class="tl-main">
@@ -476,7 +475,7 @@ const droneTmpl = `{{define "content"}}
   {{if gt .DurationMin 0}}<span class="muted" style="font-size:13px">{{.DurationMin}} min</span>{{end}}
 </div>
 {{else}}
-<div class="tl-item maint">
+<div class="tl-item {{if ge $i 6}}older {{end}}maint">
   <span class="tl-icon"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg></span>
   <span class="tl-date">{{.LoggedAt}}</span>
   <div class="tl-main">
@@ -499,9 +498,12 @@ const droneTmpl = `{{define "content"}}
 {{end}}
 {{end}}
 </div>
+{{if gt (len .Timeline) 6}}<button class="btn btn-sm btn-secondary" type="button" style="margin-top:10px" onclick="this.previousElementSibling.classList.add('all');this.remove()">Show all {{len .Timeline}}</button>{{end}}
 {{else}}
 <p class="muted">No history yet.</p>
 {{end}}
+</div>
+  </div>
 </div>
 <script>
 function toggleLogForm(){var f=document.getElementById('log-form');f.classList.toggle('open');if(f.classList.contains('open')){var el=document.getElementById('log_at');if(el&&!el.value){var n=new Date();n.setMinutes(n.getMinutes()-n.getTimezoneOffset());el.value=n.toISOString().slice(0,16);}document.getElementById('log_body').focus();}}

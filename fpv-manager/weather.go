@@ -232,8 +232,17 @@ func (a *App) handleWeather(w http.ResponseWriter, r *http.Request) {
 		if i < len(wx.Daily.WeatherCode) && wx.Daily.WeatherCode[i] != nil {
 			wd.ShortText = wmoWeatherText(*wx.Daily.WeatherCode[i])
 		}
-		wd.FlyRating = flyRating(agg.maxWind, agg.maxGust, agg.maxRain)
 		rawHrs := dayRawHours[dateKey]
+		fromHour := 0
+		if dateKey == todayKey {
+			fromHour = now.Hour()
+		}
+		wd.When = dayName(t, now)
+		if wd.When == t.Format("Monday") {
+			wd.Date = t.Format("2 Jan") // weekday is already in When
+		}
+		wd.Good = bestWindow(rawHrs, fromHour, "good")
+		wd.Care = bestWindow(rawHrs, fromHour, "good", "caution")
 		maxPeak := 1 // start at 1 to avoid division by zero
 		for _, rh := range rawHrs {
 			maxPeak = max(maxPeak, rh.wind, rh.gust)
@@ -249,6 +258,9 @@ func (a *App) handleWeather(w http.ResponseWriter, r *http.Request) {
 				GustBarH: rh.gust * 100 / ceiling,
 				RainBarH: rh.rain,
 				WindFill: windColor(rh.wind),
+				Rating:   flyRating(rh.wind, rh.gust, rh.rain),
+				Past:     rh.hour < fromHour,
+				Title:    fmt.Sprintf("%s: wind %d, gust %d km/h, rain %d%%", clock12(rh.hour), rh.wind, rh.gust, rh.rain),
 			})
 		}
 
@@ -261,6 +273,9 @@ func (a *App) handleWeather(w http.ResponseWriter, r *http.Request) {
 		}
 		for v := step; v < ceiling; v += step {
 			topPct := 100 - v*100/ceiling
+			if topPct < 18 {
+				continue // label would overlap the maximum
+			}
 			color := template.CSS("var(--line)")
 			switch v {
 			case 20:
@@ -276,6 +291,7 @@ func (a *App) handleWeather(w http.ResponseWriter, r *http.Request) {
 		page.Days = append(page.Days, wd)
 	}
 
+	page.pickNext()
 	page.FetchedAt = now.Format("02 Jan 2006 15:04 MST")
 	render(w, "weather", page)
 }

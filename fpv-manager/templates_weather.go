@@ -2,37 +2,9 @@ package main
 
 const weatherTmpl = `{{define "content"}}
 <style>
-.wx-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; margin-bottom: 32px; }
-.wx-card {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 16px;
-}
-.wx-card-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px; }
-.wx-date { font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
-.wx-fly { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 600; }
-.wx-fly-good    { background: color-mix(in srgb, var(--ok) 15%, transparent);  color: var(--ok); border: 1px solid color-mix(in srgb, var(--ok) 40%, transparent); }
-.wx-fly-caution { background: color-mix(in srgb, var(--warn) 15%, transparent); color: var(--warn); border: 1px solid color-mix(in srgb, var(--warn) 40%, transparent); }
-.wx-fly-bad     { background: color-mix(in srgb, var(--bad) 15%, transparent);  color: var(--bad); border: 1px solid color-mix(in srgb, var(--bad) 40%, transparent); }
-.wx-desc { font-size: 14px; color: var(--body); margin-bottom: 12px; }
-.wx-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.wx-stat { background: var(--bg); border-radius: 6px; padding: 8px 10px; }
-.wx-stat-label { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; margin-bottom: 2px; }
-.wx-stat-value { font-size: 15px; font-weight: 600; color: var(--ink); }
-.wx-stat-sub { font-size: 11px; color: var(--muted); margin-top: 1px; }
-.rain-bar-wrap { height: 4px; background: var(--surface-2); border-radius: 2px; margin-top: 6px; }
-.rain-bar { height: 4px; border-radius: 2px; }
-.rain-low  { background: var(--ok-fill); }
-.rain-med  { background: var(--warn-fill); }
-.rain-high { background: var(--bad-fill); }
 .wind-ok      { color: var(--ok); }
 .wind-caution { color: var(--warn); }
 .wind-bad     { color: var(--bad); }
-.hourly-section { margin-top: 8px; }
-.hourly-table th, .hourly-table td { padding: 7px 10px; }
-.hour-night { background: color-mix(in srgb, var(--info) 4%, transparent); }
-.hour-good  { background: color-mix(in srgb, var(--ok) 5%, transparent); }
 .wx-chart-section { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line-soft); display: flex; flex-direction: column; gap: 6px; }
 .wx-chart-title { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; margin-bottom: 2px; }
 .wx-chart-wrap { display: flex; gap: 4px; }
@@ -49,6 +21,45 @@ const weatherTmpl = `{{define "content"}}
 .wx-gust-tick { position: absolute; left: 0; right: 0; height: 2px; background: color-mix(in srgb, var(--bad) 75%, transparent); pointer-events: none; }
 .wx-hours-row { display: flex; gap: 2px; margin-top: 2px; }
 .wx-hour-cell { flex: 1; font-size: 8px; color: var(--muted); text-align: center; min-width: 0; overflow: hidden; }
+.wx-next { border-radius: 12px; padding: 18px 20px; margin-bottom: 16px; border: 1px solid; }
+.wx-next-good { background: color-mix(in srgb, var(--ok) 10%, transparent); border-color: color-mix(in srgb, var(--ok) 40%, transparent); }
+.wx-next-caution { background: color-mix(in srgb, var(--warn) 10%, transparent); border-color: color-mix(in srgb, var(--warn) 40%, transparent); }
+.wx-next-bad { background: var(--surface); border-color: var(--line); }
+.wx-next-title { font-family: var(--serif); font-size: 26px; line-height: 1.2; letter-spacing: -0.01em; font-variant-numeric: lining-nums; color: var(--ink); }
+.wx-days { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.wx-day + .wx-day { border-top: 1px solid var(--line); }
+.wx-day > summary { list-style: none; cursor: pointer; display: grid; grid-template-columns: 150px minmax(200px, 1fr) 150px 170px 14px; gap: 4px 18px; align-items: center; padding: 12px 16px; }
+.wx-day > summary::-webkit-details-marker { display: none; }
+.wx-day > summary:hover, .wx-day[open] > summary { background: var(--surface); }
+.wx-when, .wx-day .wx-sub { white-space: nowrap; }
+.wx-when { font-weight: 600; color: var(--ink); }
+.wx-sub { font-size: 12px; color: var(--muted); font-weight: 400; }
+.wx-win { font-size: 12px; font-weight: 500; }
+.wx-chev { color: var(--muted); transition: transform .15s; }
+.wx-day[open] .wx-chev { transform: rotate(90deg); }
+.wx-ribbon { display: flex; gap: 2px; }
+.wx-hr { flex: 1; min-width: 0; text-align: center; font-size: 10px; color: var(--muted); }
+.wx-hr i { display: block; height: 16px; border-radius: 3px; margin-bottom: 2px; }
+.wx-hr.good i { background: var(--ok-fill); }
+.wx-hr.caution i { background: var(--warn-fill); }
+.wx-hr.bad i { background: var(--bad-fill); }
+.wx-hr.past i { opacity: .25; }
+.wx-detail { padding: 4px 16px 16px; background: var(--surface); }
+.wx-detail .wx-chart-section { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 28px; margin-top: 0; }
+.wx-detail .wx-yaxis, .wx-detail .wx-bars-wrap { height: 80px; }
+.wx-detail .wx-chart-title, .wx-detail .wx-hour-cell, .wx-detail .wx-yaxis span { font-size: 10px; }
+.wx-rules { margin: 14px 0 32px; font-size: 13px; color: var(--muted); }
+.wx-rules summary { cursor: pointer; }
+.wx-rules p { margin: 8px 0 0; }
+@media (max-width: 760px) {
+  .wx-next { padding: 14px 16px; }
+  .wx-next-title { font-size: 23px; }
+  .wx-day > summary { grid-template-columns: 1fr; gap: 6px 10px; padding: 11px 14px; }
+  .wx-ribbon { grid-column: 1 / -1; grid-row: 2; }
+  .wx-nums { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+  .wx-sky, .wx-chev { display: none; }
+  .wx-detail .wx-chart-section { grid-template-columns: 1fr; }
+}
 </style>
 
 <div class="page-header">
@@ -66,52 +77,25 @@ const weatherTmpl = `{{define "content"}}
 <div class="error-box">{{.Error}}</div>
 {{else}}
 
-<div style="display:flex;gap:12px;margin-bottom:16px;font-size:12px;color:var(--muted);align-items:center">
-  <span>FPV rating:</span>
-  <span class="wx-fly wx-fly-good">Fly</span> &lt;20 km/h wind, &lt;35% rain
-  <span class="wx-fly wx-fly-caution">Caution</span> 20–35 km/h or 35–65% rain
-  <span class="wx-fly wx-fly-bad">No-fly</span> &gt;35 km/h or &gt;65% rain
+<div class="wx-next wx-next-{{.NextRating}}">
+  <div class="wx-next-title">{{.NextTitle}}</div>
+  {{range .Days}}{{if .Open}}<div class="muted" style="font-size:13px;margin-top:4px">{{.ShortText}}, {{.TempMin}}–{{.TempMax}}°C. Over the whole day: wind up to {{.WindSpeedKmh}} km/h, gusts {{.GustSpeedKmh}}, rain {{.RainChance}}%.</div>{{end}}{{end}}
 </div>
 
-<div class="wx-grid">
+<div class="wx-days">
 {{range .Days}}
-<div class="wx-card">
-  <div class="wx-card-top">
-    <div class="wx-date">{{.Date}}</div>
-    <span class="wx-fly wx-fly-{{.FlyRating}}">{{if eq .FlyRating "good"}}Fly{{else if eq .FlyRating "caution"}}Caution{{else}}No-fly{{end}}</span>
-  </div>
-  <div class="wx-desc">{{.ShortText}} <span class="muted">{{.TempMin}}–{{.TempMax}}°C</span></div>
-  <div class="wx-stats">
-    <div class="wx-stat">
-      <div class="wx-stat-label">Rain chance</div>
-      <div class="wx-stat-value {{if gt .RainChance 65}}wind-bad{{else if gt .RainChance 35}}wind-caution{{else}}wind-ok{{end}}">{{.RainChance}}%</div>
-      <div class="rain-bar-wrap"><div class="rain-bar {{if gt .RainChance 65}}rain-high{{else if gt .RainChance 35}}rain-med{{else}}rain-low{{end}}" style="width:{{.RainChance}}%"></div></div>
-    </div>
-    <div class="wx-stat">
-      <div class="wx-stat-label">Max rain</div>
-      <div class="wx-stat-value">{{.RainMaxMm}}</div>
-    </div>
-    <div class="wx-stat">
-      <div class="wx-stat-label">Wind (max)</div>
-      {{if .HasWind}}
-      <div class="wx-stat-value {{if gt .WindSpeedKmh 35}}wind-bad{{else if gt .WindSpeedKmh 20}}wind-caution{{else}}wind-ok{{end}}">{{.WindSpeedKmh}} km/h</div>
-      <div class="wx-stat-sub">{{.WindDir}}</div>
-      {{else}}
-      <div class="wx-stat-value muted">—</div>
-      {{end}}
-    </div>
-    <div class="wx-stat">
-      <div class="wx-stat-label">Gust (max)</div>
-      {{if .HasWind}}
-      <div class="wx-stat-value {{if gt .GustSpeedKmh 50}}wind-bad{{else if gt .GustSpeedKmh 30}}wind-caution{{else}}wind-ok{{end}}">{{.GustSpeedKmh}} km/h</div>
-      {{else}}
-      <div class="wx-stat-value muted">—</div>
-      {{end}}
-    </div>
-  </div>
+<details class="wx-day"{{if .Open}} open{{end}}>
+  <summary>
+    <div><span class="wx-when">{{.When}}</span> <span class="wx-sub">{{.Date}}</span></div>
+    <div class="wx-ribbon">{{range .DayHours}}<div class="wx-hr {{.Rating}}{{if .Past}} past{{end}}" title="{{.Title}}"><i></i>{{.Label}}</div>{{end}}</div>
+    <div class="wx-sky">{{.ShortText}}<div class="wx-sub">{{.TempMin}}–{{.TempMax}}°C</div></div>
+    <div class="wx-nums"><div>{{if ge .Good.To 1}}<span class="wx-win wind-ok">Good {{.Good}}</span>{{else if ge .Care.To 1}}<span class="wx-win wind-caution">With care {{.Care}}</span>{{else}}<span class="wx-win wind-bad">No window</span>{{end}}</div><div class="wx-sub">gusts {{.GustSpeedKmh}} · rain {{.RainChance}}%</div></div>
+    <span class="wx-chev">▸</span>
+  </summary>
+  <div class="wx-detail">
   {{if .DayHours}}
   <div class="wx-chart-section">
-    <div class="wx-chart-title">Wind km/h</div>
+    <div><div class="wx-chart-title">Wind km/h <span style="text-transform:none">(red ticks: gusts)</span></div>
     <div class="wx-chart-wrap">
       <div class="wx-yaxis">
         <span class="wx-yaxis-max">{{.WindMaxLabel}}</span>
@@ -126,7 +110,7 @@ const weatherTmpl = `{{define "content"}}
         <div class="wx-hours-row">{{range .DayHours}}<div class="wx-hour-cell">{{.Label}}</div>{{end}}</div>
       </div>
     </div>
-    <div class="wx-chart-title">Rain %</div>
+    </div><div><div class="wx-chart-title">Rain %</div>
     <div class="wx-chart-wrap">
       <div class="wx-yaxis">
         <span class="wx-yaxis-max">100</span>
@@ -141,11 +125,18 @@ const weatherTmpl = `{{define "content"}}
         <div class="wx-hours-row">{{range .DayHours}}<div class="wx-hour-cell">{{.Label}}</div>{{end}}</div>
       </div>
     </div>
-  </div>
+  </div></div>
   {{end}}
-</div>
+  <div class="wx-sub" style="margin-top:8px">Wind up to {{.WindSpeedKmh}} km/h {{.WindDir}} · {{.RainMaxMm}} of rain over the day</div>
+  </div>
+</details>
 {{end}}
 </div>
+
+<details class="wx-rules"><summary>How hours are rated</summary>
+<p><b class="wind-ok">Good</b>: wind up to 20 km/h, gusts up to 30, rain chance up to 35%.<br>
+<b class="wind-caution">Caution</b>: wind up to 35, gusts up to 50, rain up to 65%.<br>
+<b class="wind-bad">No-fly</b>: anything above that. Each day shows its longest good run, or its longest flyable one if no hour is good.</p></details>
 
 {{end}}
 {{end}}`

@@ -27,6 +27,7 @@ checks text contrast (at least 4.5:1) in both themes.
 - One `btn-primary` per page. Everything else is `btn-secondary`, `btn-cancel` or `btn-danger`.
 - Coral is never a status; red (`bad`) is never decoration.
 - For a tint use `color-mix(in srgb, var(--role) 15%, transparent)`.
+- Weather hours use `ok-fill`, `warn-fill` and `bad-fill`, always with the window in words beside them.
 - A colour chosen in Go must be `template.CSS`, or html/template silently drops it.
 - Photo and video viewers are black in both themes.
 

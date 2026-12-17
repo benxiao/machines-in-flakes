@@ -529,18 +529,24 @@ type WeatherDay struct {
 	TempMin      int
 	ShortText    string
 	HasWind      bool
-	FlyRating    string // "good", "caution", "bad"
 	DayHours     []DayHour
+	When         string    // "Today", "Tomorrow", "Sunday"
+	Good         flyWindow // longest good run still ahead
+	Care         flyWindow // longest run that is good or caution
+	Open         bool      // charts shown on load
 	WindMaxLabel string
 	WindGuides   []ChartGuide
 	RainGuides   []ChartGuide
 }
 
 type DayHour struct {
-	Label    string       // "8" … "17"
-	WindBarH int          // 0–100 (% of chart height)
-	GustBarH int          // 0–100 (% of chart height)
-	RainBarH int          // 0–100 (% of chart height)
+	Label    string // "8" … "17"
+	WindBarH int    // 0–100 (% of chart height)
+	GustBarH int    // 0–100 (% of chart height)
+	RainBarH int    // 0–100 (% of chart height)
+	Rating   string // "good", "caution", "bad"
+	Past     bool
+	Title    string       // tooltip
 	WindFill template.CSS // based on speed
 }
 
@@ -551,10 +557,11 @@ type ChartGuide struct {
 }
 
 type WeatherPage struct {
-	ActiveTab string
-	Days      []WeatherDay
-	FetchedAt string
-	Error     string
+	ActiveTab             string
+	Days                  []WeatherDay
+	NextTitle, NextRating string
+	FetchedAt             string
+	Error                 string
 }
 
 type SessionPackRow struct {
