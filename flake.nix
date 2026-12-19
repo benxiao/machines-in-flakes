@@ -915,6 +915,12 @@
                         extraGroups = [ "wheel" "docker" "dialout" ];
                       };
                       virtualisation.libvirtd.enable = true;
+                      # nixos-26.05's libvirtd module adds a virtchd unit with
+                      # cloud-hypervisor on its path, and cloud-hypervisor 53.1 is
+                      # marked insecure (GHSA-v7p5-939x-236r). VMs here run on QEMU,
+                      # so drop the Cloud Hypervisor driver daemon.
+                      systemd.services.virtchd.enable = false;
+                      systemd.services.virtchd.path = lib.mkForce [ ];
                       virtualisation.docker = {
                         enable = true;
                         storageDriver = "zfs";
