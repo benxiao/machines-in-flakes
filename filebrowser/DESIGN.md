@@ -73,6 +73,10 @@ use is on one), and for watching and listening, so dark mode matters most.
   extension. The filter chips stay pinned while the list scrolls; the active
   chip is ink-filled. On desktop the panel is a fixed 560px, right-aligned to
   the search box (long paths truncate instead of widening it).
+- "Find in this folder" sits between the breadcrumb and the toolbar (its own
+  full-width row on phones) and hides non-matching rows as you type. It works
+  on the rows already on the page, not the search index, and combines with
+  Filter. "3 of 344" appears under it only while it has text.
 - The photo and video viewer sits on `letterbox` black in both themes, with
   `on-scrim` text and ghost buttons; round 48px prev/next. Text, PDF and audio
   previews keep the normal surface.

@@ -1172,7 +1172,7 @@
               })
               (makeGoService {
                 pname = "filebrowser";
-                version = "1.46.0";
+                version = "1.47.0";
                 src = ./filebrowser;
                 vendorHash = "sha256-R3f71rgvNDjl++YkFdmm4sXlu2LW9QvUvmVysQQRFJc=";
                 description = "File Browser";
