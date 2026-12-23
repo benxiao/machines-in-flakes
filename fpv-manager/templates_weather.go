@@ -26,6 +26,7 @@ const weatherTmpl = `{{define "content"}}
 .wx-next-caution { background: color-mix(in srgb, var(--warn) 10%, transparent); border-color: color-mix(in srgb, var(--warn) 40%, transparent); }
 .wx-next-bad { background: var(--surface); border-color: var(--line); }
 .wx-next-title { font-family: var(--serif); font-size: 26px; line-height: 1.2; letter-spacing: -0.01em; font-variant-numeric: lining-nums; color: var(--ink); }
+.wx-better { margin-top: 10px; font-size: 15px; font-weight: 600; color: var(--ink); }
 .wx-days { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
 .wx-day + .wx-day { border-top: 1px solid var(--line); }
 .wx-day > summary { list-style: none; cursor: pointer; display: grid; grid-template-columns: 150px minmax(200px, 1fr) 150px 170px 14px; gap: 4px 18px; align-items: center; padding: 12px 16px; }
@@ -80,6 +81,7 @@ const weatherTmpl = `{{define "content"}}
 <div class="wx-next wx-next-{{.NextRating}}">
   <div class="wx-next-title">{{.NextTitle}}</div>
   {{range .Days}}{{if .Open}}<div class="muted" style="font-size:13px;margin-top:4px">{{.ShortText}}, {{.TempMin}}–{{.TempMax}}°C. Over the whole day: wind up to {{.WindSpeedKmh}} km/h, gusts {{.GustSpeedKmh}}, rain {{.RainChance}}%.</div>{{end}}{{end}}
+  {{if .NextBetter}}<div class="wx-better">{{.NextBetter}}</div>{{end}}
 </div>
 
 <div class="wx-days">

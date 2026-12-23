@@ -110,9 +110,10 @@ func (a *App) handleLog(w http.ResponseWriter, r *http.Request) {
         SELECT s.id, s.title, s.type,
                TO_CHAR(s.session_date,'YYYY-MM-DD'),
                session_minutes(s.id), COALESCE((SELECT NULLIF(pl.short_name,'') FROM places pl WHERE pl.name=s.location LIMIT 1), s.location), s.notes,
-               COALESCE((SELECT string_agg(d.name,', ' ORDER BY d.name)
-                         FROM session_drones sd JOIN drones d ON d.id=sd.drone_id
-                         WHERE sd.session_id=s.id),''),
+               ARRAY(SELECT d.id FROM session_drones sd JOIN drones d ON d.id=sd.drone_id
+                     WHERE sd.session_id=s.id ORDER BY d.name, d.id),
+               ARRAY(SELECT d.name FROM session_drones sd JOIN drones d ON d.id=sd.drone_id
+                     WHERE sd.session_id=s.id ORDER BY d.name, d.id),
                COALESCE((SELECT string_agg(DISTINCT b.name||' ('||COALESCE(c.label,'?')||')', ', ' ORDER BY b.name||' ('||COALESCE(c.label,'?')||')')
                          FROM session_drone_batteries sdb JOIN batteries b ON b.id=sdb.battery_id
                          LEFT JOIN cells c ON c.id=b.cell_id
@@ -130,18 +131,20 @@ func (a *App) handleLog(w http.ResponseWriter, r *http.Request) {
 	var sessions []SessionRow
 	for rows.Next() {
 		var s SessionRow
+		var droneIDs []int
+		var droneNames []string
 		if err := rows.Scan(&s.ID, &s.Title, &s.Type, &s.SessionDate,
-			&s.DurationMin, &s.Location, &s.Notes, &s.DroneNames, &s.BatteryList, &s.IsQuickFlight, &s.ChecklistComplete, &s.FirstVideoID); err != nil {
+			&s.DurationMin, &s.Location, &s.Notes, &droneIDs, &droneNames, &s.BatteryList, &s.IsQuickFlight, &s.ChecklistComplete, &s.FirstVideoID); err != nil {
 			httpErr(w, err)
 			return
 		}
 		if d, err := time.Parse("2006-01-02", s.SessionDate); err == nil {
-			s.DayLabel = d.Format("Mon 2")
 			s.DayName, s.DayNum = d.Format("Mon"), d.Format("2")
 		}
-		if s.DroneNames != "" {
-			s.Drones = strings.Split(s.DroneNames, ", ")
+		for i, id := range droneIDs {
+			s.Drones = append(s.Drones, DroneRef{id, droneNames[i]})
 		}
+		s.DroneNames = strings.Join(droneNames, ", ")
 		s.ListTitle, s.ListSub, s.ListSubPhone = logRowText(s)
 		sessions = append(sessions, s)
 	}
@@ -149,7 +152,21 @@ func (a *App) handleLog(w http.ResponseWriter, r *http.Request) {
 		httpErr(w, err)
 		return
 	}
-	render(w, "log-list", LogListPage{ActiveTab: "log", Sessions: sessions, Months: groupLogMonths(sessions)})
+	page := LogListPage{ActiveTab: "log"}
+	droneID, _ := strconv.Atoi(r.URL.Query().Get("drone"))
+	page.Drones = logDrones(sessions, droneID)
+	for _, d := range page.Drones {
+		if d.Active {
+			page.Drone = d.DroneRef
+		}
+	}
+	if page.Drone.ID != 0 { // an unknown drone shows the whole log
+		sessions = filterByDrone(sessions, page.Drone.ID)
+	}
+	page.Sessions, page.Months = sessions, groupLogMonths(sessions)
+	now := time.Now()
+	page.Year, page.YearQuick = yearStats(sessions, now, false), yearStats(sessions, now, true)
+	render(w, "log-list", page)
 }
 
 // logRowText gives a flight log row its title and the line under it. An
@@ -643,6 +660,18 @@ func sessionDateLabel(date string, now time.Time) (string, bool) {
 		layout += " 2006"
 	}
 	return t.Format(layout), date == now.Format("2006-01-02")
+}
+
+// shortDate is a stored date as "13 Sep", with the year if it isn't this one.
+func shortDate(date string, now time.Time) string {
+	t, err := time.Parse("2006-01-02", date)
+	if err != nil {
+		return date
+	}
+	if t.Year() != now.Year() {
+		return t.Format("2 Jan 2006")
+	}
+	return t.Format("2 Jan")
 }
 
 // missingDetails names the empty optional fields, for one "+ Add …" link.

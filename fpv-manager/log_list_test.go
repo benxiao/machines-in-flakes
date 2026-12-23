@@ -1,6 +1,10 @@
 package main
 
-import "testing"
+import (
+	"reflect"
+	"testing"
+	"time"
+)
 
 func TestLogRowText(t *testing.T) {
 	cases := []struct {
@@ -55,5 +59,63 @@ func TestFmtMinutes(t *testing.T) {
 		if got := fmtMinutes(m); got != want {
 			t.Errorf("fmtMinutes(%d) = %q, want %q", m, got, want)
 		}
+	}
+}
+
+func logFixture() []SessionRow {
+	bandit, maria, neo := DroneRef{8, "3-Armed Bandit"}, DroneRef{12, "Maria"}, DroneRef{11, "NEO, the small one"}
+	return []SessionRow{
+		{ID: 5, SessionDate: "2026-12-19", DurationMin: 5, Drones: []DroneRef{bandit}},
+		{ID: 4, SessionDate: "2026-11-02", DurationMin: 60, Drones: []DroneRef{bandit, maria}},
+		{ID: 3, SessionDate: "2026-10-01", IsQuickFlight: true, Drones: []DroneRef{neo}},
+		{ID: 2, SessionDate: "2025-07-01", DurationMin: 9, Drones: []DroneRef{maria}},
+		{ID: 1, SessionDate: "2025-06-01", DurationMin: 9, Drones: []DroneRef{maria}},
+	}
+}
+
+func TestFilterByDrone(t *testing.T) {
+	ids := func(rows []SessionRow) (out []int) {
+		for _, r := range rows {
+			out = append(out, r.ID)
+		}
+		return
+	}
+	if got := ids(filterByDrone(logFixture(), 8)); !reflect.DeepEqual(got, []int{5, 4}) {
+		t.Errorf("bandit: %v", got)
+	}
+	if got := filterByDrone(logFixture(), 99); len(got) != 0 {
+		t.Errorf("unknown drone: %v", got)
+	}
+}
+
+func TestLogDrones(t *testing.T) {
+	want := []LogDrone{
+		{DroneRef: DroneRef{12, "Maria"}, Active: true},
+		{DroneRef: DroneRef{8, "3-Armed Bandit"}},
+		{DroneRef: DroneRef{11, "NEO, the small one"}, QuickOnly: true},
+	}
+	if got := logDrones(logFixture(), 12); !reflect.DeepEqual(got, want) {
+		t.Errorf("got %+v, want %+v", got, want)
+	}
+}
+
+func TestYearStats(t *testing.T) {
+	dec := time.Date(2026, 12, 22, 0, 0, 0, 0, time.UTC)
+	got := yearStats(logFixture(), dec, false)
+	if got.Year != 2026 || got.Sessions != 2 || got.Time != "1 h 5 min" {
+		t.Errorf("2026: %+v", got)
+	}
+	if len(got.Top) != 2 || got.Top[0].Name != "3-Armed Bandit" || got.Top[0].Count != 2 || got.Top[1].BarPct != 50 {
+		t.Errorf("top: %+v", got.Top)
+	}
+	if got := yearStats(logFixture(), dec, true); got.Sessions != 3 || len(got.Top) != 3 {
+		t.Errorf("with quick flights: %+v", got)
+	}
+	// In January, before the first flight, the last year flown is shown.
+	if got := yearStats(logFixture(), dec.AddDate(1, 0, 0), false); got.Year != 2026 || got.Sessions != 2 {
+		t.Errorf("empty year: %+v", got)
+	}
+	if got := yearStats(nil, dec, false); got.Sessions != 0 {
+		t.Errorf("no sessions: %+v", got)
 	}
 }

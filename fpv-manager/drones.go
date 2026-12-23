@@ -74,7 +74,8 @@ func (a *App) handleDrones(w http.ResponseWriter, r *http.Request) {
                d.sub_250g,
                fl.flight_count, COALESCE(dp.id,0), fl.has_today,
                GREATEST(CURRENT_DATE - d.status_changed_at::date, 0)::int, pk.packs,
-               COALESCE(CURRENT_DATE - fl.last_flown, -1)::int
+               COALESCE(CURRENT_DATE - fl.last_flown, -1)::int,
+               COALESCE(ls.id,0), COALESCE(ls.title,''), COALESCE(ls.date,''), COALESCE(ls.place,''), COALESCE(ls.minutes,0)
         FROM drones d
         LEFT JOIN sizes sz ON sz.id=d.size_id
         LEFT JOIN cells c ON c.id=d.cell_id
@@ -95,6 +96,15 @@ func (a *App) handleDrones(w http.ResponseWriter, r *http.Request) {
             JOIN sessions s2 ON s2.id=sdb.session_id AND s2.type='flight'
             WHERE sdb.drone_id=d.id
         ) pk ON true
+        LEFT JOIN LATERAL (
+            SELECT s3.id, COALESCE(NULLIF(s3.title,''), NULLIF(s3.notes,''), '') AS title,
+                   TO_CHAR(s3.session_date,'YYYY-MM-DD') AS date, session_minutes(s3.id) AS minutes,
+                   COALESCE((SELECT NULLIF(pl.short_name,'') FROM places pl WHERE pl.name=s3.location LIMIT 1), s3.location) AS place
+            FROM session_drones sd3
+            JOIN sessions s3 ON s3.id=sd3.session_id AND s3.type='flight'
+            WHERE sd3.drone_id=d.id
+            ORDER BY s3.session_date DESC, s3.created_at DESC LIMIT 1
+        ) ls ON true
         ORDER BY fl.last_flown DESC NULLS LAST, d.name`)
 	if err != nil {
 		httpErr(w, err)
@@ -104,10 +114,27 @@ func (a *App) handleDrones(w http.ResponseWriter, r *http.Request) {
 	var drones []DroneRow
 	for rows.Next() {
 		var d DroneRow
+		var lastDate, lastPlace string
+		var lastMin int
 		if err := rows.Scan(&d.ID, &d.Name, &d.Status,
-			&d.SizeInch, &d.CellLabel, &d.Sub250g, &d.FlightCount, &d.FirstPhotoID, &d.HasFlightToday, &d.DaysInStatus, &d.PacksFlown, &d.DaysSinceFlown); err != nil {
+			&d.SizeInch, &d.CellLabel, &d.Sub250g, &d.FlightCount, &d.FirstPhotoID, &d.HasFlightToday, &d.DaysInStatus, &d.PacksFlown, &d.DaysSinceFlown,
+			&d.LastSessionID, &d.LastTitle, &lastDate, &lastPlace, &lastMin); err != nil {
 			httpErr(w, err)
 			return
+		}
+		if d.LastSessionID != 0 {
+			date, _ := sessionDateLabel(lastDate, time.Now())
+			sub := []string{date}
+			if d.LastTitle == "" { // untitled: the date is the title
+				d.LastTitle, sub = date, nil
+			}
+			if lastPlace != "" {
+				sub = append(sub, lastPlace)
+			}
+			if lastMin > 0 {
+				sub = append(sub, fmtMinutes(lastMin))
+			}
+			d.LastSub = strings.Join(sub, " · ")
 		}
 		drones = append(drones, d)
 	}
@@ -119,7 +146,7 @@ func (a *App) handleDrones(w http.ResponseWriter, r *http.Request) {
 	render(w, "drone-list", DroneListPage{ActiveTab: "drones", Drones: drones, Groups: groups, Stale: stale})
 }
 
-// recentDays: drones flown within this many days lead the list as full cards.
+// recentDays: drones flown within this many days lead the list as wide cards.
 const recentDays = 60
 
 // groupDrones sorts date-ordered drones (most recently flown first) into
@@ -152,9 +179,13 @@ func groupDrones(drones []DroneRow) (groups []DroneGroup, stale []DroneRow) {
 			groups[2].Drones = append(groups[2].Drones, d)
 		}
 	}
-	// With nothing flown lately, the flying fleet keeps full cards.
-	if len(groups[0].Drones) == 0 {
-		groups[1].Title, groups[1].Compact = "Flying", false
+	// With nothing flown lately, the drone flown last leads.
+	if rest := groups[1].Drones; len(groups[0].Drones) == 0 && len(rest) > 0 {
+		if rest[0].DaysSinceFlown >= 0 {
+			groups[0].Title, groups[0].Drones, groups[1].Drones = "Last flown", rest[:1:1], rest[1:]
+		} else {
+			groups[1].Title = "Flying"
+		}
 	}
 	return groups, stale
 }
@@ -494,6 +525,10 @@ func (a *App) handleQuickFlight(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
+	back := "/drones" // or the drone's page, if the button was pressed there
+	if r.FormValue("back") == "drone" {
+		back = "/drones/" + strconv.Itoa(id)
+	}
 	ctx := r.Context()
 	tx, err := a.db.Begin(ctx)
 	if err != nil {
@@ -512,7 +547,7 @@ func (a *App) handleQuickFlight(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if exists {
-		http.Redirect(w, r, "/drones", http.StatusSeeOther)
+		http.Redirect(w, r, back, http.StatusSeeOther)
 		return
 	}
 	var sessionID int
@@ -532,7 +567,7 @@ func (a *App) handleQuickFlight(w http.ResponseWriter, r *http.Request) {
 		httpErr(w, err)
 		return
 	}
-	http.Redirect(w, r, "/drones", http.StatusSeeOther)
+	http.Redirect(w, r, back, http.StatusSeeOther)
 }
 
 // ---- Drone log ----
@@ -555,6 +590,7 @@ func (a *App) handleDroneDetail(w http.ResponseWriter, r *http.Request) {
 	}
 	page.Photos = a.fetchPhotos(ctx, "drone", id)
 	page.Parts = a.partOptions(ctx)
+	now := time.Now()
 
 	var spec struct{ size, cell, weight, built, frame, fc, esc, motor, vtx, rx, gps, batteries, props string }
 	if err := a.db.QueryRow(ctx, `
@@ -587,7 +623,7 @@ func (a *App) handleDroneDetail(w http.ResponseWriter, r *http.Request) {
 		{"Frame", spec.frame}, {"FC", spec.fc}, {"ESC", spec.esc}, {"Motors", spec.motor},
 		{"VTX", spec.vtx}, {"Receiver", spec.rx}, {"GPS", spec.gps},
 		{"Size", strings.TrimSpace(spec.size + " " + spec.cell)}, {"Weight", spec.weight},
-		{"Batteries", spec.batteries}, {"Props", spec.props}, {"Built", spec.built},
+		{"Batteries", spec.batteries}, {"Props", spec.props}, {"Built", shortDate(spec.built, now)},
 	} {
 		if kv[1] != "" {
 			page.Spec = append(page.Spec, SpecRow{Label: kv[0], Value: kv[1]})
@@ -607,7 +643,7 @@ func (a *App) handleDroneDetail(w http.ResponseWriter, r *http.Request) {
 			lt := t.Local()
 			e.Kind = "log"
 			e.SortKey = lt.Format("2006-01-02 15:04:05")
-			e.LoggedAt = lt.Format("2006-01-02 15:04")
+			e.LoggedAt = shortDate(lt.Format("2006-01-02"), now) + lt.Format(", 15:04")
 			e.LoggedAtInput = lt.Format("2006-01-02T15:04")
 			page.Timeline = append(page.Timeline, e)
 		}
@@ -626,6 +662,8 @@ func (a *App) handleDroneDetail(w http.ResponseWriter, r *http.Request) {
 			e.Kind = "session"
 			sessRows.Scan(&e.SessionID, &e.SessionTitle, &e.SessionType, &e.Date, &e.DurationMin, &e.Location)
 			e.SortKey = e.Date + " 00:00:00"
+			page.FlownToday = page.FlownToday || (e.SessionType == "flight" && e.Date == now.Format("2006-01-02"))
+			e.Date = shortDate(e.Date, now)
 			page.Timeline = append(page.Timeline, e)
 		}
 		sessRows.Close()

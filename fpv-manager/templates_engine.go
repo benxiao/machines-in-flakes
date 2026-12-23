@@ -19,6 +19,14 @@ var funcMap = template.FuncMap{
 	"formatPrice": func(cents int) string {
 		return fmt.Sprintf("$%.2f", float64(cents)/100)
 	},
+	// yearBox: all is the session count with quick flights included.
+	"yearBox": func(s YearStats, d DroneRef, all int) any {
+		return struct {
+			S      YearStats
+			Drone  DroneRef
+			Hidden int
+		}{s, d, all - s.Sessions}
+	},
 	"dash": func(s string) string {
 		if s == "" {
 			return "—"
@@ -252,6 +260,21 @@ td {
   vertical-align: middle;
 }
 tr:last-child td { border-bottom: none; }
+/* A list row opened by one real link, stretched over the row. Controls in the
+   row sit above it. */
+tr:has(.row-link) { position: relative; }
+.row-link { color: inherit; font-weight: 500; }
+.row-link:hover { text-decoration: none; }
+.row-link::after { content: ""; position: absolute; inset: 0; z-index: 1; }
+.row-link:focus-visible { outline: none; }
+.row-link:focus-visible::after { outline: 2px solid var(--accent); outline-offset: -2px; }
+tr:has(.row-link) :is(.stepper, .packchips, img) { position: relative; z-index: 2; }
+/* Links that look like pills: filters and short lists. */
+.linkchips { display: flex; flex-wrap: wrap; gap: 8px; }
+.linkchip { display: inline-flex; align-items: center; min-height: 34px; padding: 5px 13px; border: 1px solid var(--line); border-radius: 20px; background: var(--surface); color: var(--body); font-size: 13px; white-space: nowrap; }
+.linkchip:hover { text-decoration: none; background: var(--surface-2); color: var(--ink); }
+.linkchip.active { background: color-mix(in srgb, var(--accent) 15%, transparent); border-color: var(--accent); color: var(--ink); }
+.only-mobile { display: none; }
 tr:hover td { background: var(--surface); }
 tr.low-stock td { background: color-mix(in srgb, var(--bad) 6%, transparent); }
 tr.low-stock:hover td { background: color-mix(in srgb, var(--bad) 12%, transparent); }
@@ -278,7 +301,9 @@ tr.retired td { opacity: 0.5; }
 .badge-shelved    { background: color-mix(in srgb, var(--shelved) 10%, transparent); color: var(--shelved); border: 1px solid color-mix(in srgb, var(--shelved) 35%, transparent); }
 .badge-spare      { background: color-mix(in srgb, var(--ok) 15%, transparent);  color: var(--ok); border: 1px solid color-mix(in srgb, var(--ok) 40%, transparent); }
 .btn {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   padding: 7px 15px;
   border-radius: 8px;
   font-size: 13px;
@@ -394,6 +419,8 @@ hr { border: none; border-top: 1px solid var(--line); margin: 32px 0; }
   #drone-name { width: 100%; min-width: 0; box-sizing: border-box; }
   .drone-motor-row { flex-wrap: wrap; }
   .hide-mobile { display: none !important; }
+  .only-mobile { display: block; }
+  .linkchip { min-height: 40px; padding: 8px 15px; font-size: 14px; }
 }
 `
 

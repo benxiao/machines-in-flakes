@@ -58,7 +58,16 @@ Fonts are served by the app from `static/fonts` (bump `fontVersion` if one chang
   base CSS), never a multi-select that needs Ctrl/Cmd.
 - Icon buttons are at least 40x40px. Destructive ones ask first and live away
   from small thumbnails (a photo is deleted from the large view).
-- The drone list leads with drones flown in the last 60 days as full cards;
-  everything else is a compact tile.
+- Batteries turn from a table into one card each (`.bat-wrap`).
+
+## Lists and links
+
+- The drone list leads with drones flown in the last 60 days (or else the one
+  flown last) as wide cards with their last session and `+ Flight`; everything
+  else is a compact tile, and `+ Flight` is on the drone's page.
 - Anything you open is a real link (`<a>`), never a row with `onclick`, so it
-  works from the keyboard and opens in a new tab.
+  works from the keyboard and opens in a new tab. In a table, give the name
+  cell `<a class="row-link">`: it stretches over the row, and steppers, pack
+  chips and photos stay above it. `row_links_test.go` enforces this.
+- Short lists of names and filters are `.linkchips`, not tables.
+- Figures that leave out quick flights say so.

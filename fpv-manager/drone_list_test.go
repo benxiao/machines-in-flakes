@@ -34,8 +34,13 @@ func TestGroupDrones(t *testing.T) {
 		t.Errorf("stale: got %d, want 2", len(stale))
 	}
 
-	groups, _ = groupDrones([]DroneRow{{ID: 1, Status: "flying", DaysSinceFlown: 300}})
-	if groups[1].Title != "Flying" || groups[1].Compact {
-		t.Errorf("nothing recent: got %q compact=%v, want full-size Flying", groups[1].Title, groups[1].Compact)
+	// Nothing recent: the last flown drone leads, whatever its age.
+	groups, _ = groupDrones([]DroneRow{{ID: 1, Status: "flying", DaysSinceFlown: 300}, {ID: 2, Status: "flying", DaysSinceFlown: 310}})
+	if g := groups[0]; g.Title != "Last flown" || len(g.Drones) != 1 || g.Drones[0].ID != 1 || len(groups[1].Drones) != 1 {
+		t.Errorf("nothing recent: got %+v", groups[:2])
+	}
+	groups, _ = groupDrones([]DroneRow{{ID: 1, Status: "flying", DaysSinceFlown: -1}})
+	if len(groups[0].Drones) != 0 || groups[1].Title != "Flying" || len(groups[1].Drones) != 1 {
+		t.Errorf("never flown: got %+v", groups[:2])
 	}
 }

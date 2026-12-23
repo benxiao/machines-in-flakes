@@ -35,12 +35,12 @@ const inventoryTmpl = `{{define "content"}}
   <thead><tr><th></th><th class="hide-mobile">Brand</th><th>Name</th>{{range $pt.ListFields}}<th class="hide-mobile">{{.ListHeader}}</th>{{end}}<th>Owned</th><th class="hide-mobile">Installed</th><th>Avail.</th><th class="hide-mobile">Installed On</th></tr></thead>
   <tbody>
   {{range .Rows}}
-  <tr style="cursor:pointer" onclick="window.location='/{{$pt.URL}}/{{.ID}}/edit'">
-    <td style="width:40px;padding:4px 6px" onclick="event.stopPropagation()">{{if .FirstPhotoID}}<img src="/photos/{{.FirstPhotoID}}" style="width:36px;height:36px;object-fit:cover;border-radius:3px;display:block;cursor:zoom-in" onclick="event.stopPropagation();openLightbox(this.src)">{{end}}</td>
+  <tr>
+    <td style="width:40px;padding:4px 6px">{{if .FirstPhotoID}}<img src="/photos/{{.FirstPhotoID}}" style="width:36px;height:36px;object-fit:cover;border-radius:3px;display:block;cursor:zoom-in" onclick="openLightbox(this.src)">{{end}}</td>
     <td class="muted hide-mobile">{{dash .Brand}}</td>
-    <td>{{.Name}}</td>
+    <td><a class="row-link" href="/{{$pt.URL}}/{{.ID}}/edit">{{.Name}}</a></td>
     {{range .Extra}}<td class="muted hide-mobile">{{dash .}}</td>{{end}}
-    <td onclick="event.stopPropagation()"><span class="stepper" data-url="/{{$pt.URL}}/{{.ID}}/adjust"><button type="button" onclick="adjCount(this,-1)" aria-label="one less">−</button><b>{{.Total}}</b><button type="button" onclick="adjCount(this,1)" aria-label="one more">+</button></span></td>
+    <td><span class="stepper" data-url="/{{$pt.URL}}/{{.ID}}/adjust"><button type="button" onclick="adjCount(this,-1)" aria-label="one less">−</button><b>{{.Total}}</b><button type="button" onclick="adjCount(this,1)" aria-label="one more">+</button></span></td>
     <td class="muted hide-mobile">{{.Installed}}</td>
     <td class="avail-cell" data-installed="{{.Installed}}">{{if gt .Available 0}}<span class="avail-pos">{{.Available}}</span>{{else if lt .Available 0}}<span class="avail-neg" title="More installed than owned — check Owned">{{.Available}}</span>{{else}}<span class="muted">0</span>{{end}}</td>
     <td class="hide-mobile">{{if .InstalledOn}}<span class="installed-badge">{{.InstalledOn}}</span>{{else}}<span class="muted">—</span>{{end}}</td>

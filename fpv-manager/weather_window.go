@@ -59,13 +59,30 @@ func dayName(day, now time.Time) string {
 	return day.Format("Monday")
 }
 
+// betterHours is how much longer a later window must be to be worth waiting for.
+const betterHours = 3
+
+// setBetter points to the longest later window if it clearly beats the one in
+// the headline (day i).
+func (p *WeatherPage) setBetter(i int, window func(WeatherDay) flyWindow) {
+	best := window(p.Days[i])
+	need := best.hours() + betterHours
+	for _, d := range p.Days[i+1:] {
+		if w := window(d); w.hours() >= need && w.hours() > best.hours() {
+			best = w
+			p.NextBetter = "Better: " + d.When + ", " + w.String()
+		}
+	}
+}
+
 // pickNext fills in the headline: the soonest good window, else the soonest one
-// that is at least flyable with care.
+// that is at least flyable with care. A clearly longer one later is added.
 func (p *WeatherPage) pickNext() {
 	for i, d := range p.Days {
 		if d.Good.hours() >= minWindow {
 			p.NextRating, p.NextTitle = "good", "Good to fly "+d.When+", "+d.Good.String()
 			p.Days[i].Open = true
+			p.setBetter(i, func(d WeatherDay) flyWindow { return d.Good })
 			return
 		}
 	}
@@ -73,6 +90,7 @@ func (p *WeatherPage) pickNext() {
 		if d.Care.hours() >= minWindow {
 			p.NextRating, p.NextTitle = "caution", "Flyable with care "+d.When+", "+d.Care.String()
 			p.Days[i].Open = true
+			p.setBetter(i, func(d WeatherDay) flyWindow { return d.Care })
 			return
 		}
 	}
