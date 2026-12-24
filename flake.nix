@@ -471,6 +471,7 @@
       packages.x86_64-linux.locmodel = locmodel;
       packages.x86_64-linux.comfy-desktop = comfy-desktop;
       packages.x86_64-linux.bambu-studio = bambu-studio;
+      checks.x86_64-linux.athena-backup = import ./athena-backup/test.nix { pkgs = nixpkgs.legacyPackages.x86_64-linux; };
 
       nixosConfigurations =
         let
@@ -1244,6 +1245,13 @@
               ({ lib, ... }: {
                 # home is 0700; also lets Claude read the screenshots without sudo
                 systemd.services.stl-review.serviceConfig.User = lib.mkForce "rxiao";
+              })
+              # What isn't on another pool yet: the apps' data, and the system drive with /home.
+              (import ./athena-backup/module.nix {
+                dest = "exos12/backup";
+                trees."blue2t/apps" = "apps";
+                # Below zroot/root there are only Docker's image layers.
+                only."zroot/root" = "root";
               })
               (makeRouterMonitorModule { })
               nvidiaModule
