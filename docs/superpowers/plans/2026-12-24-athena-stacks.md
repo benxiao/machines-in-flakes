@@ -88,7 +88,7 @@
 - [ ] **Step 2: run it.** Expected: FAIL, no stacks found.
 - [ ] **Step 3: copy the 15 compose files.** Add `name:`, and swap each source path or named volume for its Task 4 target. In `.env`, single-quote every value so `$` and `#` survive.
 - [ ] **Step 4: move inline passwords to `.env`** (mode 600) in duckdns, minio, nextcloud, nut and frigate, with names but no values in `.env.example`. Copy the existing `.env` files for ai-memory, immich, project-nomad, qbittorrent-nox, sonarr and `frigate/tracker`.
-- [ ] **Step 5: copy hand-written config:** Nomad's `Caddyfile`, `node_exporter/prometheus.yml`, `nut/prometheus_config/`, Frigate's `config/config.yml` to `frigate/config/`, and tracked `tracker/` files. `nut/conf` may hold passwords, so it is data and goes to `/apps/nut/conf`.
+- [ ] **Step 5: copy hand-written config:** Nomad's `Caddyfile` (it holds a login's password hash: move that to `.env` as a Caddy `{$VAR}` first), `node_exporter/prometheus.yml`, `nut/prometheus_config/`, Frigate's `config/config.yml` to `frigate/config/`, and tracked `tracker/` files. `nut/conf` may hold passwords, so it is data and goes to `/apps/nut/conf`.
 - [ ] **Step 6: Frigate config.** Mount `./config:/repo-config`, set `CONFIG_FILE=/repo-config/config.yml`, and replace the 6 inline camera logins with `{FRIGATE_...}` variables from `.env`. URL-encoded characters stay encoded.
 - [ ] **Step 7: use the long bind form with `create_host_path: false`** for every `/c7/...`, `/blue2t/...` and `/torrents` source.
 - [ ] **Step 8: write `nomad-extras/docker-compose.yml`** from `docker inspect nomad_kolibri_2 nomad_kiwix_server`: same names, images, commands, ports, mounts and restart policy, on external network `project-nomad_default`. Head comment: "Recovery only. Nomad normally manages these."
@@ -115,9 +115,9 @@
 | 9 | ai-memory | `~/ai-memory/data` | `/apps/ai-memory` |
 | 10 | qbittorrent-nox | `/docker/qb0/config` | `/apps/qbittorrent-nox` |
 | 11 | sonarr | `/docker/sonarr/config`, `~/sonarr/.radarr/config`, `V/sonarr_jackett-data/_data`, `/docker/plex`, `/docker/audiobookshelf/{db,metadata}`, `~/sonarr/.qb_{sonarr,radarr,readarr}_config` | `/apps/sonarr/{sonarr,radarr,jackett,plex,audiobookshelf/db,audiobookshelf/metadata,qb-sonarr,qb-radarr,qb-readarr}` |
-| 12 | project-nomad | `~/project-nomad/{mysql,redis}`, `V/project-nomad_nomad-update-shared/_data` | `/apps/project-nomad/{mysql,redis,update-shared}` |
-| 13 | frigate | `~/frigate/config` except `config.yml`; `~/frigate/tracker/state`; `V/frigate_frigate-storage/_data` | `/apps/frigate/{config,tracker-state}`; `/c7/frigate` |
-| 14 | immich | dataset `blue2t/immich`; `V/immich_model-cache/_data` | renamed; `/apps/immich/model-cache` |
+| 12 | project-nomad | `~/project-nomad/{mysql,redis}`, `V/project-nomad_nomad-update-shared/_data`; in container `nomad_caddy`: `/data`, `/config` | `/apps/project-nomad/{mysql,redis,update-shared,caddy/data,caddy/config}` |
+| 13 | frigate | `~/frigate/config` except `config.yml`; `~/frigate/tracker/state`; `V/frigate_frigate-storage/_data`, with its `clips/faces` and `exports` split out | `/apps/frigate/{config,tracker-state,faces,exports}`; the rest to `/c7/frigate` |
+| 14 | immich | dataset `blue2t/immich`; `V/immich_model-cache/_data`; `immich_redis`'s unnamed volume | renamed; `/apps/immich/{model-cache,redis}` |
 | 15 | nextcloud | dataset `zroot/nextcloud` | `/apps/nextcloud` |
 
 **For each of 1 to 13:**
@@ -126,7 +126,7 @@
 - [ ] **Step 2:** `docker compose stop` in the **old** folder. qBittorrent can take minutes; let it finish. Use `stop`, not `down`: Kolibri and Kiwix share Nomad's network.
 - [ ] **Step 3 [root]:** rsync again with `--delete`, then a third time with `-n --itemize-changes`. Expected: no output. Check that the target path is the one in the table before using `--delete`.
 - [ ] **Step 4:** `docker compose up -d` in `/apps/stacks/<stack>`.
-- [ ] **Step 5: verify.** All containers are up after 60 s, with no old path or named volume in `docker inspect`, and the web page answers. Immich's and Redis's unnamed volumes are expected.
+- [ ] **Step 5: verify.** All containers are up after 60 s, with no old path or named volume in `docker inspect`, and the web page answers. No unnamed volume either, except `immich_server`'s empty `/data` (photos go to `/usr/src/app/upload`). Then run `docker diff` on each container: anything outside `/tmp`, `/run`, `/var/cache`, start-up edits to `/etc` and the app's own program files gets a mount before the stack counts as moved.
 - [ ] **Step 6: the user opens the app and confirms** existing data is there.
 - [ ] **Rollback:** `docker compose stop` in the new folder, `up -d` in the old. Anything written since the switch stays only in the new copy.
 
@@ -147,6 +147,8 @@
 - [ ] **Step 3 [root]:** snapshot `zroot/nextcloud@final`; `zfs send -i @pre-apps zroot/nextcloud@final | zfs receive -u -F blue2t/apps/nextcloud`; `zfs mount blue2t/apps/nextcloud`
 - [ ] **Step 4:** start from the new folder, turn maintenance off, then check that `occ status` is healthy, files open and one device syncs.
 - [ ] **Step 5: commit** any config fixes made along the way.
+
+**Container audit, 2026-12-24** (`docker diff` on all 39 containers, plus their mounts and data paths): no user data is written inside a container. Three things had no named home and are now in the table: Immich's job queue, Caddy's state, and Frigate's faces and exports. The last two were in the recordings volume, which isn't backed up; mount them over `/media/frigate/clips/faces` and `/media/frigate/exports`. Portainer agent's certificate is recreated on start. `/c7` and `/blue2t/audiobooks` content survives a system-drive failure but isn't in the `/apps` backup.
 
 ### Task 5: Move Postgres and the native services
 
