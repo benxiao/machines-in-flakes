@@ -1233,6 +1233,9 @@
               # ai-memory CLI for Claude Code hooks (the server runs in docker, ~/ai-memory)
               { environment.systemPackages = [ ai-memory.packages.x86_64-linux.default ]; }
               (makeStorageModule {
+                # by ID: blue2t has an NVMe too, so nvme0/nvme1 can swap over
+                swapDevice = "/dev/disk/by-uuid/146198a5-e767-452d-8746-089d48abed38";
+                bootDevice = "/dev/disk/by-uuid/31E8-3EA2";
                 extraPools = [ "blue2t" "c7" "exos12" "exos16" "tm1t" ];
               })
               (makeServerModule { })
