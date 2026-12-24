@@ -152,6 +152,8 @@
 
 ### Task 5: Move Postgres and the native services
 
+**File Browser (user decision, 2026-12-24):** it only refers to folders on the server, so migrate just its database and `/var/lib/filebrowser`. The folders it shows stay where they are and are out of scope, including `zroot/private`, `zroot/google-drive` and `zroot/dropbox`. Before each old path is retired, check `indexed_paths`, `favorites` and `path_grants` for paths this plan moves (`/nextcloud`, `/blue2t/immich`, `/docker`, and the moved folders in `/home/rxiao`) and tell the user which links need the new path.
+
 - [ ] **Step 1:** save `pg_dumpall` to `/apps/postgres-pre-move.sql`, mode 600, and record row counts for every table in the 4 databases.
 - [ ] **Step 2 [root]:** stop `fpv-manager filebrowser kanban stl-review postgresql` and the four `postgresqlBackup-*` timers.
 - [ ] **Step 3 [root]:** for each of `/var/lib/postgresql`, `/var/backup/postgresql` and `/var/lib/{fpv-manager,filebrowser,kanban,stl-review}`: rename to `<path>.pre-apps`, create an empty folder with the same owner and mode, set the dataset's `mountpoint=<path> canmount=on`, mount it, and rsync from `.pre-apps`.
