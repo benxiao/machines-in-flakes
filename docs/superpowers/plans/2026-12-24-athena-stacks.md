@@ -130,6 +130,10 @@
 - [ ] **Step 6: the user opens the app and confirms** existing data is there.
 - [ ] **Rollback:** `docker compose stop` in the new folder, `up -d` in the old. Anything written since the switch stays only in the new copy.
 
+**Images (found 2026-12-24):** Nextcloud, its MariaDB, both Immich images, node_exporter's Grafana and Redis were running versions their local tags no longer point to, so `up` would have upgraded them mid-move. They are pinned by digest in the repo. Don't run `docker compose pull` in any old or new folder until that app has moved; `tests/test-config.sh` catches it.
+
+**Folders must exist first:** all data binds use `create_host_path: false`, so create each target, including `/apps/project-nomad/caddy/{data,config}`, `/apps/immich/redis` and `/c7/frigate/{clips/faces,exports}`, before `up`. Also copy `~/project-nomad/ui-password.txt` to `/apps/project-nomad/`.
+
 **Before any reboot after the first app has moved:** do Task 7 Step 1 (Docker waits for `/apps`), and point `restart-broken-containers-after-reboot` in `flake.nix` at `/apps/stacks/nut`. It restarts nut from `/home/rxiao/nut` at every boot, so it would bring back the old copy.
 
 **Extra checks:** nut: `upsc` still reports the UPS and host shutdown still works. ai-memory: `/health` or the container health check passes, and a memory query works. frigate: all cameras live, a new recording lands in `/c7/frigate`, and saving in the config editor changes the repo file.
