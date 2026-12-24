@@ -16,7 +16,7 @@
 
 **Parked until the user asks:** Task 6, Task 7 Steps 2 and 3, Tasks 8 to 11. Old data is not deleted while Task 11 is parked, except by the user.
 
-**Backup direction (user, 2026-12-24), replaces the targets in Task 8 when it is unparked:** one daily incremental send of `blue2t/apps` to a single hard disk, `exos12/backup/apps`. With the `blue2t` mirror that makes 3 copies. Packages come back from `flake.nix`, so recovery leans on reinstalling from the flake, and Task 9 needs simplifying to match. Proposed, not yet confirmed: also send `zroot/root` daily, because `/home`, login passwords, SSH host keys and the Tailscale identity are not in the flake. The stale-backup limit becomes 36 hours.
+**Backup direction (user, 2026-12-24), replaces the targets in Task 8 when it is unparked:** one daily incremental send of `blue2t/apps` to a single hard disk, `exos12/backup/apps`. With the `blue2t` mirror that makes 3 copies. Packages come back from `flake.nix`, so recovery leans on reinstalling from the flake, and Task 9 needs simplifying to match. Also send `zroot/root` (not its children) nightly to `exos12/backup/root`, confirmed by the user, because `/home`, login passwords, SSH host keys and the Tailscale identity are not in the flake. sanoid keeps 2 daily snapshots of it on `zroot`; `exos12` keeps 30 daily of both. The stale-backup limit becomes 36 hours.
 
 **Starts when:** the user has finished freeing space on `zroot` and says go.
 
