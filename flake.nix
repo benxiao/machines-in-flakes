@@ -774,6 +774,8 @@
                 # ensureUsers role; ordering after postgresql.service alone races it on first start
                 after = [ "network.target" "postgresql.target" ];
                 requires = [ "postgresql.target" ];
+                # its data is a dataset on blue2t; don't start on an empty folder without it
+                unitConfig.AssertPathIsMountPoint = "/var/lib/${pname}";
                 environment = {
                   ${listenEnvVar} = listenPort;
                   ${dbDsnEnvVar} = "host=/run/postgresql dbname=${dbName} user=${svcUser} sslmode=disable";
@@ -1083,13 +1085,21 @@
                   };
 
                   # Nightly dumps for the app databases; kept as plain
-                  # pg_dump SQL (current + previous) rather than relying on
-                  # ZFS snapshots, which don't cover this pool.
+                  # pg_dump SQL (current + previous) next to the ZFS snapshots,
+                  # so a dump can be restored into another Postgres version.
                   services.postgresqlBackup = {
                     enable = true;
                     databases = [ "filebrowser" "fpv_manager" "kanban" "stl_review" ];
                     compression = "zstd";
                   };
+
+                  # Both are datasets on blue2t. Without them Postgres would create
+                  # a new empty database, and the dumps would land on the system drive.
+                  systemd.services.postgresql.unitConfig.AssertPathIsMountPoint = "/var/lib/postgresql";
+                  systemd.services.postgresqlBackup-filebrowser.unitConfig.AssertPathIsMountPoint = "/var/backup/postgresql";
+                  systemd.services.postgresqlBackup-fpv_manager.unitConfig.AssertPathIsMountPoint = "/var/backup/postgresql";
+                  systemd.services.postgresqlBackup-kanban.unitConfig.AssertPathIsMountPoint = "/var/backup/postgresql";
+                  systemd.services.postgresqlBackup-stl_review.unitConfig.AssertPathIsMountPoint = "/var/backup/postgresql";
 
                   systemd.services.restart-broken-containers-after-reboot = {
                     wantedBy = [ "multi-user.target" ];
