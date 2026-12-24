@@ -1094,6 +1094,7 @@
                   systemd.services.restart-broken-containers-after-reboot = {
                     wantedBy = [ "multi-user.target" ];
                     after = [
+                      "zfs-mount.service"
                       "docker.service"
                       "zfs-import-blue2t.service"
                       "zfs-import-c7.service"
@@ -1111,7 +1112,7 @@
                     script = ''
                       for app in nut
                       do
-                        if ! cd /home/rxiao/$app 2>/dev/null; then
+                        if ! cd /apps/stacks/$app 2>/dev/null; then
                           echo "$app: directory not found, skipping"
                           continue
                         fi
