@@ -130,6 +130,8 @@
 - [ ] **Step 6: the user opens the app and confirms** existing data is there.
 - [ ] **Rollback:** `docker compose stop` in the new folder, `up -d` in the old. Anything written since the switch stays only in the new copy.
 
+**Before any reboot after the first app has moved:** do Task 7 Step 1 (Docker waits for `/apps`), and point `restart-broken-containers-after-reboot` in `flake.nix` at `/apps/stacks/nut`. It restarts nut from `/home/rxiao/nut` at every boot, so it would bring back the old copy.
+
 **Extra checks:** nut: `upsc` still reports the UPS and host shutdown still works. ai-memory: `/health` or the container health check passes, and a memory query works. frigate: all cameras live, a new recording lands in `/c7/frigate`, and saving in the config editor changes the repo file.
 
 **14, immich:**

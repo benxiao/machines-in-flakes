@@ -1043,6 +1043,12 @@
                       autosnap = true;
                       autoprune = true;
                     };
+                    # Frigate deletes old recordings itself; snapshots would
+                    # keep them on disk for months.
+                    templates.unmanaged = {
+                      autosnap = false;
+                      autoprune = false;
+                    };
                     datasets = {
                       "blue2t".useTemplate = [ "production" ];
                       "blue2t".recursive = true;
@@ -1050,6 +1056,7 @@
                       "c7".recursive = true;
                       # Overrides the recursive c7 entry; sanoid applies
                       # sections in file order and [c7] sorts first.
+                      "c7/frigate".useTemplate = [ "unmanaged" ];
                       "c7/tv".useTemplate = [ "media" ];
                       "exos12".useTemplate = [ "production" ];
                       "exos12".recursive = true;
