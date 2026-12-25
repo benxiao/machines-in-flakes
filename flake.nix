@@ -101,7 +101,7 @@
       #   nix run .#qwen4 -- bench   # any other argument goes to seppia itself
       # Claude Code (`qwen4-code`) uses seppia's native /v1/messages.
       # Runtime env: QWEN4_CTX, QWEN4_DIR, QWEN4_HOST. Uses ~20 GB pinned RAM.
-      seppia =
+      makeSeppia = { version, rev, hash, patches ? [ ] }:
         let
           pkgs = import nixpkgs-unstable {
             system = "x86_64-linux";
@@ -111,21 +111,12 @@
         in
         cudaPackages.backendStdenv.mkDerivation {
           pname = "seppia";
-          version = "0.6.4-unstable-2026-12-12";
+          inherit version patches;
           src = pkgs.fetchFromGitHub {
             owner = "sfumato-ai";
             repo = "seppia";
-            rev = "72b99423909474a7a2a9bd6aa99e0c915cb575f7";
-            hash = "sha256-wX1ysSjdSOpwwgi2T6SponTDHeZYo5aMGecGV6Gm0Tg=";
+            inherit rev hash;
           };
-          # /v1/messages reports input_tokens as the whole prompt and the cached
-          # part again as cache_read_input_tokens (OpenAI semantics); Anthropic's
-          # input_tokens excludes cached tokens, and Claude Code adds the two, so
-          # its context meter would read up to 2x and compact far too early.
-          # kv-grow left only 256 MiB of VRAM free, so at long context an
-          # image request (the vision encoder allocates its scratch per image)
-          # or the desktop's own use of the GPU hit cudaErrorMemoryAllocation.
-          patches = [ ./qwen4/seppia-anthropic-usage.patch ./qwen4/seppia-kv-grow-headroom.patch ];
           nativeBuildInputs = [ pkgs.cmake pkgs.ninja cudaPackages.cuda_nvcc pkgs.autoAddDriverRunpath ];
           buildInputs = with cudaPackages; [ cuda_cudart cccl libcublas ];
           cmakeFlags = [
@@ -138,6 +129,41 @@
             mv $out/LICENSE $out/THIRD_PARTY_NOTICES.txt $out/share/doc/seppia/
           '';
         };
+
+      seppia = makeSeppia {
+        version = "0.8.5-unstable-2026-12-25";
+        rev = "c786b2025c55f8fba419db3818e2a3422f2c8328";
+        hash = "sha256-3KTbA8kuCEJdGdXuJUdnWoR7fxnloKTDMq8E8a3dLas=";
+      };
+
+      # qwen4 stays on this older build: on the 3090, 0.8.5 refuses requests
+      # ("memory admission denied", upstream #592) or leaves half the VRAM unused
+      # ("expert_fill_pressure", #590; ~77 tok/s). Retry when both are fixed; the
+      # patches then go, and `--vision PATH` becomes `--mmproj PATH`.
+      seppia-qwen4 = makeSeppia {
+        version = "0.6.4-unstable-2026-12-12";
+        rev = "72b99423909474a7a2a9bd6aa99e0c915cb575f7";
+        hash = "sha256-wX1ysSjdSOpwwgi2T6SponTDHeZYo5aMGecGV6Gm0Tg=";
+        # /v1/messages reports input_tokens as the whole prompt and the cached
+        # part again as cache_read_input_tokens (OpenAI semantics); Anthropic's
+        # input_tokens excludes cached tokens, and Claude Code adds the two, so
+        # its context meter would read up to 2x and compact far too early.
+        # kv-grow left only 256 MiB of VRAM free, so at long context an
+        # image request (the vision encoder allocates its scratch per image)
+        # or the desktop's own use of the GPU hit cudaErrorMemoryAllocation.
+        patches = [ ./qwen4/seppia-anthropic-usage.patch ./qwen4/seppia-kv-grow-headroom.patch ];
+      };
+
+      # Shell function for the seppia wrappers: resumable, sha256-verified download.
+      fetchModelFile = ''
+        fetch() { # path url sha256
+          [ -f "$1" ] && return
+          echo "Downloading $2 to $1" >&2
+          curl -fL --retry 5 -C - -o "$1.part" "$2"
+          echo "$3  $1.part" | sha256sum -c -
+          mv "$1.part" "$1"
+        }
+      '';
 
       # `quant`/`sha1` pick the unsloth GGUF (shard 2, the n-gram table, is the
       # same file in every quant of this family; `sha2` is its hash). `ctx` is
@@ -152,13 +178,7 @@
           text = ''
             dir="''${QWEN4_DIR:-$HOME/models/qwen4}"
             mkdir -p "$dir/DFlash2"
-            fetch() { # path url sha256
-              [ -f "$1" ] && return
-              echo "Downloading $2 to $1" >&2
-              curl -fL --retry 5 -C - -o "$1.part" "$2"
-              echo "$3  $1.part" | sha256sum -c -
-              mv "$1.part" "$1"
-            }
+            ${fetchModelFile}
             hf=https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/resolve/main/${quant}
             model="$dir/Qwen4-35B-A3B-${quant}-00001-of-00002.gguf"
             fetch "$model" "$hf/Qwen4-35B-A3B-${quant}-00001-of-00002.gguf" \
@@ -174,11 +194,11 @@
               db3ccef727493272bd338ca87a3e186caaf5fe442118de1c561f7e07ac15a70e
 
             if [ "''${1:-}" != serve ]; then
-              exec ${seppia}/bin/seppia "$@"
+              exec ${seppia-qwen4}/bin/seppia "$@"
             fi
             shift
 
-            exec ${seppia}/bin/seppia serve "$model" \
+            exec ${seppia-qwen4}/bin/seppia serve "$model" \
               --drafter dflash2 --drafter-path "$dir/DFlash2" \
               --vision "$dir/mmproj-BF16.gguf" \
               --embed-host ${nixpkgs.lib.escapeShellArgs serveFlags} \
@@ -209,6 +229,58 @@
         ctx = 262144;
         serveFlags = [ "--quant" "kv=seal2" "--vram-budget" "auto" ];
       };
+
+      # Muse-Glimmer-1.5-30B (Meta, dense, Apache-2.0) on wotan's RTX 3090 via
+      # seppia, with Meta's DFlash2 drafter and the vision tower. It fills the
+      # GPU, so stop `qwen4 serve` first.
+      # The vision tower is streamed in per image (`--vision dynamic`): resident,
+      # it takes 2 GB and the context would have to drop to ~111K.
+      # Without checkpoints its sliding-window layers can't be rewound, so any
+      # edit to the history (Claude Code drops old thinking) re-reads the whole
+      # prompt at ~1300 tok/s. kv=int8 leaves room for only one checkpoint, and
+      # without `--max-batch 1` the space goes to parallel slots instead.
+      #   nix run .#glimmer -- serve   # web UI + OpenAI and Anthropic APIs on :8004
+      # Runtime env: GLIMMER_CTX, GLIMMER_DIR, GLIMMER_HOST.
+      glimmer =
+        let
+          pkgs = nixpkgs-unstable.legacyPackages.x86_64-linux;
+        in
+        pkgs.writeShellApplication {
+          name = "glimmer";
+          runtimeInputs = [ pkgs.curl pkgs.coreutils ];
+          text = ''
+            dir="''${GLIMMER_DIR:-$HOME/models/glimmer}"
+            mkdir -p "$dir/DFlash2"
+            ${fetchModelFile}
+            hf=https://huggingface.co/unsloth/Muse-Glimmer-1.5-30B-GGUF/resolve/main
+            model="$dir/Muse-Glimmer-1.5-30B-UD-Q4_K_XL.gguf"
+            fetch "$model" "$hf/Muse-Glimmer-1.5-30B-UD-Q4_K_XL.gguf" \
+              638bff03d01a73b9a6efb869f8044e629f42664e947d1fc41956cdc192d584fa
+            # Vision tower; seppia runs Q8_0 natively.
+            fetch "$dir/mmproj-Q8_0.gguf" "$hf/mmproj-Muse-Glimmer-1.5-30B-Q8_0.gguf" \
+              c4710bf65bd1434e801932207a8912944b0b00153c748949fd76b266f7e5eb48
+            df=https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-NVFP4-assistant/resolve/main
+            fetch "$dir/DFlash2/model.safetensors" "$df/model.safetensors" \
+              afc273ea55477d3a64e32082ad3b06f4b55004146d4f7e96e4f990eef0a07cfe
+            for f in config.json hf_quant_config.json model.safetensors.index.json; do
+              [ -f "$dir/DFlash2/$f" ] || curl -fL -o "$dir/DFlash2/$f" "$df/$f"
+            done
+
+            if [ "''${1:-}" != serve ]; then
+              exec ${seppia}/bin/seppia "$@"
+            fi
+            shift
+
+            exec ${seppia}/bin/seppia serve "$model" \
+              --drafter dflash2 --drafter-path "$dir/DFlash2" \
+              --mmproj "$dir/mmproj-Q8_0.gguf" --vision dynamic \
+              --vram-reserve 1gb \
+              --embed-host --quant kv=seal4 \
+              --max-batch 1 --checkpoint-slots 4 \
+              --ctx "''${GLIMMER_CTX:-262144}" \
+              --host "''${GLIMMER_HOST:-127.0.0.1}" --port 8004 --model-id glimmer "$@"
+          '';
+        };
 
       # `local-sandbox CMD...`: run CMD in a bubblewrap sandbox for agents driven
       # by local models (they run with bypassPermissions, as rxiao). Inside:
@@ -351,6 +423,14 @@
         ssh = true;
       };
 
+      # No `ssh = true`: only qwen4-code was given the SSH key.
+      glimmer-code = makeLocalCode {
+        name = "glimmer";
+        port = 8004;
+        ctxUrl = "/v1/models";
+        ctxJq = ".data[0].max_model_len";
+      };
+
       # LocModel (NEXORA SOFTWARE): closed-source Tauri desktop app that installs
       # llama.cpp backends and runs GGUF / image / video models. Upstream ships
       # only .deb and AppImage, so it runs in appimageTools' FHS env, where the
@@ -468,6 +548,8 @@
       packages.x86_64-linux.qwen4 = qwen4;
       packages.x86_64-linux.qwen4-12g = qwen4-12g;
       packages.x86_64-linux.qwen4-code = qwen4-code;
+      packages.x86_64-linux.glimmer = glimmer;
+      packages.x86_64-linux.glimmer-code = glimmer-code;
       packages.x86_64-linux.locmodel = locmodel;
       packages.x86_64-linux.comfy-desktop = comfy-desktop;
       packages.x86_64-linux.bambu-studio = bambu-studio;
@@ -1316,7 +1398,7 @@
                   dconf.settings."org/gnome/mutter".check-alive-timeout = lib.hm.gvariant.mkUint32 20000;
                 };
               })
-              { environment.systemPackages = [ inkling inkling-code qwen4 qwen4-code locmodel comfy-desktop bambu-studio unstable.opencode ]; }
+              { environment.systemPackages = [ inkling inkling-code qwen4 qwen4-code glimmer glimmer-code locmodel comfy-desktop bambu-studio unstable.opencode ]; }
               # MCP server for Claude Code (stdio) on the shared kanban on athena (KANBAN_URL, default http://athena:10092)
               ({ pkgs, ... }: {
                 environment.systemPackages = [
