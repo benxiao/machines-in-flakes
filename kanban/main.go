@@ -23,85 +23,6 @@ import (
 const defaultListen = ":10092"
 const defaultDSN = "host=/run/postgresql dbname=kanban user=kanban sslmode=disable"
 
-const schema = `
-CREATE TABLE IF NOT EXISTS users (
-    id         SERIAL PRIMARY KEY,
-    name       TEXT NOT NULL,
-    kind       TEXT NOT NULL DEFAULT 'human' CHECK (kind IN ('human', 'agent')),
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-
-CREATE TABLE IF NOT EXISTS boards (
-    id         SERIAL PRIMARY KEY,
-    name       TEXT NOT NULL,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-
-CREATE TABLE IF NOT EXISTS columns (
-    id         SERIAL PRIMARY KEY,
-    board_id   INTEGER NOT NULL REFERENCES boards(id) ON DELETE CASCADE,
-    name       TEXT NOT NULL,
-    position   INTEGER NOT NULL DEFAULT 0,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-
-CREATE TABLE IF NOT EXISTS labels (
-    id         SERIAL PRIMARY KEY,
-    name       TEXT NOT NULL,
-    color      TEXT NOT NULL DEFAULT '#6e7681',
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-
-CREATE TABLE IF NOT EXISTS cards (
-    id          SERIAL PRIMARY KEY,
-    column_id   INTEGER NOT NULL REFERENCES columns(id) ON DELETE CASCADE,
-    title       TEXT NOT NULL DEFAULT '',
-    description TEXT NOT NULL DEFAULT '',
-    due_date    DATE,
-    position    INTEGER NOT NULL DEFAULT 0,
-    created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-
-CREATE TABLE IF NOT EXISTS comments (
-    id         SERIAL PRIMARY KEY,
-    card_id    INTEGER NOT NULL REFERENCES cards(id) ON DELETE CASCADE,
-    user_id    INTEGER REFERENCES users(id) ON DELETE SET NULL,
-    body       TEXT NOT NULL DEFAULT '',
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-
--- Migrations
-DO $$ BEGIN
-  ALTER TABLE cards ADD COLUMN created_by INTEGER REFERENCES users(id) ON DELETE SET NULL;
-EXCEPTION WHEN duplicate_column THEN NULL; END $$;
-DO $$ BEGIN
-  ALTER TABLE cards ADD COLUMN label_id INTEGER REFERENCES labels(id) ON DELETE SET NULL;
-EXCEPTION WHEN duplicate_column THEN NULL; END $$;
-DO $$ BEGIN
-  ALTER TABLE cards DROP COLUMN label;
-EXCEPTION WHEN undefined_column THEN NULL; END $$;
-
-CREATE INDEX IF NOT EXISTS idx_columns_board    ON columns(board_id);
-CREATE INDEX IF NOT EXISTS idx_columns_position ON columns(board_id, position);
-CREATE INDEX IF NOT EXISTS idx_cards_column     ON cards(column_id);
-CREATE INDEX IF NOT EXISTS idx_cards_position   ON cards(column_id, position);
-CREATE INDEX IF NOT EXISTS idx_cards_created_by ON cards(created_by);
-CREATE INDEX IF NOT EXISTS idx_cards_label      ON cards(label_id);
-CREATE INDEX IF NOT EXISTS idx_labels_name      ON labels(name);
-CREATE INDEX IF NOT EXISTS idx_comments_card    ON comments(card_id);
-
-CREATE TABLE IF NOT EXISTS card_attachments (
-    id            SERIAL PRIMARY KEY,
-    card_id       INTEGER NOT NULL REFERENCES cards(id) ON DELETE CASCADE,
-    filename      TEXT NOT NULL,
-    original_name TEXT NOT NULL DEFAULT '',
-    size_bytes    BIGINT NOT NULL DEFAULT 0,
-    mime_type     TEXT NOT NULL DEFAULT '',
-    created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-CREATE INDEX IF NOT EXISTS idx_attachments_card ON card_attachments(card_id);
-`
-
 // ── Data types ────────────────────────────────────────────────────────────────
 
 type User struct {
@@ -146,7 +67,6 @@ type Card struct {
 	LabelName     string
 	LabelColor    string
 }
-
 
 // ── Page data structs ─────────────────────────────────────────────────────────
 
@@ -208,8 +128,9 @@ type LabelListPage struct{ Labels []Label }
 // ── App ───────────────────────────────────────────────────────────────────────
 
 type App struct {
-	db        *pgxpool.Pool
-	uploadDir string
+	db           *pgxpool.Pool
+	uploadDir    string
+	defaultBoard string // board name for the API/MCP default; "" = the oldest board
 }
 
 func newApp(ctx context.Context, dsn, uploadDir string) (*App, error) {
@@ -221,8 +142,13 @@ func newApp(ctx context.Context, dsn, uploadDir string) (*App, error) {
 }
 
 func (a *App) initSchema(ctx context.Context) error {
-	_, err := a.db.Exec(ctx, schema)
-	return err
+	if _, err := a.db.Exec(ctx, schema); err != nil {
+		return err
+	}
+	if _, err := a.db.Exec(ctx, schemaShared); err != nil {
+		return err
+	}
+	return a.seed(ctx)
 }
 
 func (a *App) registerRoutes(mux *http.ServeMux) {
@@ -1856,6 +1782,7 @@ func main() {
 		log.Fatal("schema:", err)
 	}
 
+	app.defaultBoard = os.Getenv("KANBAN_DEFAULT_BOARD")
 	initTemplates()
 
 	mux := http.NewServeMux()
