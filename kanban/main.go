@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"html/template"
 	"io"
@@ -66,6 +67,17 @@ type Card struct {
 	LabelID       *int
 	LabelName     string
 	LabelColor    string
+	AssigneeID    *int
+	AssigneeName  string
+	AssigneeKind  string
+	Kind          string // bug | feature | task
+	LaneID        *int
+	LaneName      string
+	RepeatDays    *int
+	SessionID     string
+	SessionCwd    string
+	SessionURL    string
+	CreatedAt     time.Time
 }
 
 // ── Page data structs ─────────────────────────────────────────────────────────
@@ -75,6 +87,7 @@ type BoardListPage struct{ Boards []Board }
 type BoardViewPage struct {
 	Board   Board
 	Columns []Column
+	Lanes   []LaneRow
 }
 
 type Attachment struct {
@@ -87,12 +100,16 @@ type Attachment struct {
 }
 
 type Comment struct {
-	ID        int
-	CardID    int
-	UserName  string
-	UserKind  string
-	Body      string
-	CreatedAt string
+	ID         int
+	CardID     int
+	UserName   string
+	UserKind   string
+	Body       string
+	CreatedAt  string
+	Time       time.Time
+	SessionID  string
+	SessionCwd string
+	SessionURL string
 }
 
 type CardViewPage struct {
@@ -104,6 +121,8 @@ type CardViewPage struct {
 	Users       []User
 	Labels      []Label
 	Attachments []Attachment
+	Lanes       []Lane
+	LatestStamp Stamp
 }
 
 type CardNewPage struct {
@@ -190,6 +209,18 @@ func parseID(r *http.Request) (int, bool) {
 func httpErr(w http.ResponseWriter, err error) {
 	log.Println(err)
 	http.Error(w, "internal error", 500)
+}
+
+// storeErr maps store errors to HTTP statuses.
+func storeErr(w http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, errNotFound):
+		http.Error(w, err.Error(), 404)
+	case errors.Is(err, errBadField), errors.Is(err, errBadValue):
+		http.Error(w, err.Error(), 400)
+	default:
+		httpErr(w, err)
+	}
 }
 
 func seeOther(w http.ResponseWriter, r *http.Request, url string) {
@@ -287,10 +318,8 @@ func (a *App) handleBoardView(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	ctx := r.Context()
-	var board Board
-	err := a.db.QueryRow(ctx, `SELECT id, name FROM boards WHERE id=$1`, id).Scan(&board.ID, &board.Name)
-	if err == pgx.ErrNoRows {
+	page, err := a.boardData(r.Context(), id)
+	if errors.Is(err, errNotFound) {
 		http.NotFound(w, r)
 		return
 	}
@@ -298,57 +327,7 @@ func (a *App) handleBoardView(w http.ResponseWriter, r *http.Request) {
 		httpErr(w, err)
 		return
 	}
-
-	colRows, err := a.db.Query(ctx,
-		`SELECT id, name, position FROM columns WHERE board_id=$1 ORDER BY position`, id)
-	if err != nil {
-		httpErr(w, err)
-		return
-	}
-	defer colRows.Close()
-	var columns []Column
-	for colRows.Next() {
-		var col Column
-		col.BoardID = id
-		colRows.Scan(&col.ID, &col.Name, &col.Position)
-		columns = append(columns, col)
-	}
-	colRows.Close()
-
-	if len(columns) > 0 {
-		colIDs := make([]int, len(columns))
-		for i, c := range columns {
-			colIDs[i] = c.ID
-		}
-		cardRows, err := a.db.Query(ctx,
-			`SELECT c.id, c.column_id, c.title, c.description, c.due_date,
-			        c.position, c.created_by, COALESCE(u.name,''), COALESCE(u.kind,''),
-			        c.label_id, COALESCE(l.name,''), COALESCE(l.color,'')
-			 FROM cards c
-			 LEFT JOIN users  u ON u.id = c.created_by
-			 LEFT JOIN labels l ON l.id = c.label_id
-			 WHERE c.column_id = ANY($1) ORDER BY c.position`, colIDs)
-		if err != nil {
-			httpErr(w, err)
-			return
-		}
-		defer cardRows.Close()
-		cardsByCol := map[int][]Card{}
-		for cardRows.Next() {
-			var c Card
-			cardRows.Scan(&c.ID, &c.ColumnID, &c.Title, &c.Description, &c.DueDate,
-				&c.Position, &c.CreatedByID, &c.CreatedByName, &c.CreatedByKind,
-				&c.LabelID, &c.LabelName, &c.LabelColor)
-			enrichCard(&c)
-			cardsByCol[c.ColumnID] = append(cardsByCol[c.ColumnID], c)
-		}
-		cardRows.Close()
-		for i := range columns {
-			columns[i].Cards = cardsByCol[columns[i].ID]
-		}
-	}
-
-	render(w, "board-view", BoardViewPage{Board: board, Columns: columns})
+	render(w, "board-view", page)
 }
 
 func (a *App) handleColumnCreate(w http.ResponseWriter, r *http.Request) {
@@ -412,20 +391,27 @@ func (a *App) handleCardCreate(w http.ResponseWriter, r *http.Request) {
 		httpErr(w, err)
 		return
 	}
-	title := strings.TrimSpace(r.FormValue("title"))
-	if title == "" {
-		// find board to redirect back
-		var boardID int
-		a.db.QueryRow(r.Context(), `SELECT board_id FROM columns WHERE id=$1`, id).Scan(&boardID)
-		seeOther(w, r, fmt.Sprintf("/boards/%d", boardID))
+	ctx := r.Context()
+	var boardID int
+	if err := a.db.QueryRow(ctx, `SELECT board_id FROM columns WHERE id=$1`, id).Scan(&boardID); err != nil {
+		http.NotFound(w, r)
 		return
 	}
-	ctx := r.Context()
-	var maxPos int
-	a.db.QueryRow(ctx, `SELECT COALESCE(MAX(position),0) FROM cards WHERE column_id=$1`, id).Scan(&maxPos)
-	a.db.Exec(ctx, `INSERT INTO cards (column_id, title, position) VALUES ($1,$2,$3)`, id, title, maxPos+1000)
-	var boardID int
-	a.db.QueryRow(ctx, `SELECT board_id FROM columns WHERE id=$1`, id).Scan(&boardID)
+	laneID, _ := optInt(r.FormValue("lane_id"))
+	if laneID != nil && *laneID == 0 {
+		laneID = nil
+	}
+	human, err := a.humanUserID(ctx)
+	if err != nil {
+		httpErr(w, err)
+		return
+	}
+	_, err = a.createCard(ctx, NewCard{ColumnID: id, LaneID: laneID, Title: r.FormValue("title"),
+		AssigneeID: human, CreatedByID: human})
+	if err != nil && !errors.Is(err, errBadValue) {
+		httpErr(w, err)
+		return
+	}
 	seeOther(w, r, fmt.Sprintf("/boards/%d", boardID))
 }
 
@@ -442,31 +428,12 @@ func (a *App) handleCardEdit(w http.ResponseWriter, r *http.Request) {
 			httpErr(w, err)
 			return
 		}
-		title := strings.TrimSpace(r.FormValue("title"))
-		desc := r.FormValue("description")
-		dueDateStr := r.FormValue("due_date")
-		var dueDate *time.Time
-		if dueDateStr != "" {
-			t, err := time.Parse("2006-01-02", dueDateStr)
-			if err == nil {
-				dueDate = &t
+		for _, f := range []string{"title", "description", "due_date", "label_id"} {
+			if err := a.updateCardField(ctx, id, f, r.FormValue(f)); err != nil && !errors.Is(err, errBadValue) {
+				storeErr(w, err)
+				return
 			}
 		}
-		var createdBy *int
-		if v := r.FormValue("created_by"); v != "" {
-			if uid, err := strconv.Atoi(v); err == nil {
-				createdBy = &uid
-			}
-		}
-		var labelID *int
-		if v := r.FormValue("label_id"); v != "" {
-			if lid, err := strconv.Atoi(v); err == nil {
-				labelID = &lid
-			}
-		}
-		a.db.Exec(ctx,
-			`UPDATE cards SET title=$1, description=$2, due_date=$3, created_by=$4, label_id=$5 WHERE id=$6`,
-			title, desc, dueDate, createdBy, labelID, id)
 		seeOther(w, r, fmt.Sprintf("/cards/%d", id))
 		return
 	}
@@ -524,62 +491,27 @@ func (a *App) handleCardDelete(w http.ResponseWriter, r *http.Request) {
 
 func (a *App) handleMove(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		CardID   int `json:"card_id"`
-		ColumnID int `json:"column_id"`
-		BeforeID int `json:"before_id"`
+		CardID   int  `json:"card_id"`
+		ColumnID int  `json:"column_id"`
+		LaneID   *int `json:"lane_id"` // absent = keep the card's lane; 0 = no lane
+		BeforeID int  `json:"before_id"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, err.Error(), 400)
 		return
 	}
 	ctx := r.Context()
-
-	rows, err := a.db.Query(ctx,
-		`SELECT id FROM cards WHERE column_id=$1 AND id!=$2 ORDER BY position`,
-		req.ColumnID, req.CardID)
-	if err != nil {
-		httpErr(w, err)
-		return
-	}
-	var ids []int
-	for rows.Next() {
-		var id int
-		rows.Scan(&id)
-		ids = append(ids, id)
-	}
-	rows.Close()
-
-	insertAt := len(ids)
-	if req.BeforeID != 0 {
-		for i, id := range ids {
-			if id == req.BeforeID {
-				insertAt = i
-				break
-			}
-		}
-	}
-
-	ordered := make([]int, 0, len(ids)+1)
-	ordered = append(ordered, ids[:insertAt]...)
-	ordered = append(ordered, req.CardID)
-	ordered = append(ordered, ids[insertAt:]...)
-
-	tx, err := a.db.Begin(ctx)
-	if err != nil {
-		httpErr(w, err)
-		return
-	}
-	defer tx.Rollback(ctx)
-	for i, id := range ordered {
-		if _, err := tx.Exec(ctx,
-			`UPDATE cards SET column_id=$1, position=$2 WHERE id=$3`,
-			req.ColumnID, (i+1)*1000, id); err != nil {
-			httpErr(w, err)
+	lane := req.LaneID
+	if lane == nil {
+		if err := a.db.QueryRow(ctx, `SELECT lane_id FROM cards WHERE id=$1`, req.CardID).Scan(&lane); err != nil {
+			http.NotFound(w, r)
 			return
 		}
+	} else if *lane == 0 {
+		lane = nil
 	}
-	if err := tx.Commit(ctx); err != nil {
-		httpErr(w, err)
+	if err := a.moveCard(ctx, req.CardID, req.ColumnID, lane, req.BeforeID); err != nil {
+		storeErr(w, err)
 		return
 	}
 	w.WriteHeader(200)
@@ -611,38 +543,32 @@ func (a *App) handleCardNew(w http.ResponseWriter, r *http.Request) {
 			httpErr(w, err)
 			return
 		}
-		title := strings.TrimSpace(r.FormValue("title"))
 		colID, _ := strconv.Atoi(r.FormValue("column_id"))
-		if title == "" || colID == 0 {
-			seeOther(w, r, fmt.Sprintf("/boards/%d/cards/new", id))
+		human, err := a.humanUserID(ctx)
+		if err != nil {
+			httpErr(w, err)
 			return
 		}
-		var createdBy *int
-		if v := r.FormValue("created_by"); v != "" {
-			if uid, err := strconv.Atoi(v); err == nil {
-				createdBy = &uid
-			}
+		nc := NewCard{ColumnID: colID, Title: r.FormValue("title"), Description: r.FormValue("description"),
+			Kind: r.FormValue("kind"), AssigneeID: human, CreatedByID: human}
+		if v, err := optInt(r.FormValue("assignee_id")); err == nil && v != nil {
+			nc.AssigneeID = v
 		}
-		var labelID *int
-		if v := r.FormValue("label_id"); v != "" {
-			if lid, err := strconv.Atoi(v); err == nil {
-				labelID = &lid
-			}
+		if v, err := optInt(r.FormValue("lane_id")); err == nil && v != nil && *v != 0 {
+			nc.LaneID = v
 		}
-		desc := r.FormValue("description")
-		dueDateStr := r.FormValue("due_date")
-		var dueDate *time.Time
-		if dueDateStr != "" {
-			if t, err := time.Parse("2006-01-02", dueDateStr); err == nil {
-				dueDate = &t
-			}
+		nc.LabelID, _ = optInt(r.FormValue("label_id"))
+		if t, err := time.Parse("2006-01-02", r.FormValue("due_date")); err == nil {
+			nc.Due = &t
 		}
-		var maxPos int
-		a.db.QueryRow(ctx, `SELECT COALESCE(MAX(position),0) FROM cards WHERE column_id=$1`, colID).Scan(&maxPos)
-		a.db.Exec(ctx,
-			`INSERT INTO cards (column_id, title, description, due_date, label_id, position, created_by)
-			 VALUES ($1,$2,$3,$4,$5,$6,$7)`,
-			colID, title, desc, dueDate, labelID, maxPos+1000, createdBy)
+		if _, err := a.createCard(ctx, nc); err != nil {
+			if errors.Is(err, errBadValue) {
+				seeOther(w, r, fmt.Sprintf("/boards/%d/cards/new", id))
+				return
+			}
+			httpErr(w, err)
+			return
+		}
 		seeOther(w, r, fmt.Sprintf("/boards/%d", id))
 		return
 	}
@@ -675,21 +601,8 @@ func (a *App) handleCardView(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	ctx := r.Context()
-
-	var c Card
-	err := a.db.QueryRow(ctx,
-		`SELECT c.id, c.column_id, c.title, c.description, c.due_date,
-		        c.position, c.created_by, COALESCE(u.name,''), COALESCE(u.kind,''),
-		        c.label_id, COALESCE(l.name,''), COALESCE(l.color,'')
-		 FROM cards c
-		 LEFT JOIN users  u ON u.id = c.created_by
-		 LEFT JOIN labels l ON l.id = c.label_id
-		 WHERE c.id=$1`, id).
-		Scan(&c.ID, &c.ColumnID, &c.Title, &c.Description, &c.DueDate,
-			&c.Position, &c.CreatedByID, &c.CreatedByName, &c.CreatedByKind,
-			&c.LabelID, &c.LabelName, &c.LabelColor)
-	if err == pgx.ErrNoRows {
+	page, err := a.cardData(r.Context(), id)
+	if errors.Is(err, errNotFound) {
 		http.NotFound(w, r)
 		return
 	}
@@ -697,55 +610,7 @@ func (a *App) handleCardView(w http.ResponseWriter, r *http.Request) {
 		httpErr(w, err)
 		return
 	}
-	enrichCard(&c)
-
-	var boardID int
-	var boardName, colName string
-	a.db.QueryRow(ctx,
-		`SELECT b.id, b.name, col.name FROM columns col JOIN boards b ON b.id=col.board_id WHERE col.id=$1`,
-		c.ColumnID).Scan(&boardID, &boardName, &colName)
-
-	rows, err := a.db.Query(ctx,
-		`SELECT co.id, co.card_id, COALESCE(u.name,''), COALESCE(u.kind,''), co.body, co.created_at
-		 FROM comments co LEFT JOIN users u ON u.id = co.user_id
-		 WHERE co.card_id=$1 ORDER BY co.created_at`, id)
-	if err != nil {
-		httpErr(w, err)
-		return
-	}
-	defer rows.Close()
-	var comments []Comment
-	for rows.Next() {
-		var co Comment
-		var t time.Time
-		rows.Scan(&co.ID, &co.CardID, &co.UserName, &co.UserKind, &co.Body, &t)
-		co.CreatedAt = t.Local().Format("2006-01-02 15:04")
-		comments = append(comments, co)
-	}
-	rows.Close()
-
-	arows, _ := a.db.Query(ctx,
-		`SELECT id, card_id, original_name, size_bytes, mime_type, created_at
-		 FROM card_attachments WHERE card_id=$1 ORDER BY created_at`, id)
-	var attachments []Attachment
-	if arows != nil {
-		for arows.Next() {
-			var att Attachment
-			var t time.Time
-			arows.Scan(&att.ID, &att.CardID, &att.OriginalName, &att.SizeBytes, &att.MimeType, &t)
-			att.CreatedAt = t.Local().Format("2006-01-02 15:04")
-			attachments = append(attachments, att)
-		}
-		arows.Close()
-	}
-
-	users, _ := a.listUsers(ctx)
-	labels, _ := a.listLabels(ctx)
-	render(w, "card-view", CardViewPage{
-		Card: c, BoardID: boardID, BoardName: boardName,
-		ColumnName: colName, Comments: comments, Users: users, Labels: labels,
-		Attachments: attachments,
-	})
+	render(w, "card-view", page)
 }
 
 func (a *App) handleCardFieldUpdate(w http.ResponseWriter, r *http.Request) {
@@ -762,32 +627,9 @@ func (a *App) handleCardFieldUpdate(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), 400)
 		return
 	}
-	ctx := r.Context()
-	switch req.Field {
-	case "title":
-		if t := strings.TrimSpace(req.Value); t != "" {
-			a.db.Exec(ctx, `UPDATE cards SET title=$1 WHERE id=$2`, t, id)
-		}
-	case "description":
-		a.db.Exec(ctx, `UPDATE cards SET description=$1 WHERE id=$2`, req.Value, id)
-	case "due_date":
-		if req.Value == "" {
-			a.db.Exec(ctx, `UPDATE cards SET due_date=NULL WHERE id=$2`, id)
-		} else if t, err := time.Parse("2006-01-02", req.Value); err == nil {
-			a.db.Exec(ctx, `UPDATE cards SET due_date=$1 WHERE id=$2`, t, id)
-		}
-	case "label_id":
-		if req.Value == "" {
-			a.db.Exec(ctx, `UPDATE cards SET label_id=NULL WHERE id=$2`, id)
-		} else if lid, err := strconv.Atoi(req.Value); err == nil {
-			a.db.Exec(ctx, `UPDATE cards SET label_id=$1 WHERE id=$2`, lid, id)
-		}
-	case "created_by":
-		if req.Value == "" {
-			a.db.Exec(ctx, `UPDATE cards SET created_by=NULL WHERE id=$2`, id)
-		} else if uid, err := strconv.Atoi(req.Value); err == nil {
-			a.db.Exec(ctx, `UPDATE cards SET created_by=$1 WHERE id=$2`, uid, id)
-		}
+	if err := a.updateCardField(r.Context(), id, req.Field, req.Value); err != nil {
+		storeErr(w, err)
+		return
 	}
 	w.WriteHeader(200)
 }
@@ -815,20 +657,16 @@ func (a *App) handleCommentCreate(w http.ResponseWriter, r *http.Request) {
 		httpErr(w, err)
 		return
 	}
-	body := strings.TrimSpace(r.FormValue("body"))
-	if body == "" {
-		seeOther(w, r, fmt.Sprintf("/cards/%d", id))
+	ctx := r.Context()
+	human, err := a.humanUserID(ctx)
+	if err != nil {
+		httpErr(w, err)
 		return
 	}
-	var userID *int
-	if v := r.FormValue("user_id"); v != "" {
-		if uid, err := strconv.Atoi(v); err == nil {
-			userID = &uid
-		}
+	if _, err := a.addComment(ctx, id, human, r.FormValue("body"), Stamp{}); err != nil && !errors.Is(err, errBadValue) {
+		storeErr(w, err)
+		return
 	}
-	a.db.Exec(r.Context(),
-		`INSERT INTO comments (card_id, user_id, body) VALUES ($1,$2,$3)`,
-		id, userID, body)
 	seeOther(w, r, fmt.Sprintf("/cards/%d#comments", id))
 }
 
