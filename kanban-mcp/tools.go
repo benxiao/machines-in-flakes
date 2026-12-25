@@ -5,431 +5,313 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-	"time"
 
-	"github.com/jackc/pgx/v5"
 	"github.com/mark3labs/mcp-go/mcp"
 	"github.com/mark3labs/mcp-go/server"
 )
 
-func registerTools(s *server.MCPServer, q *Queries) {
-
-	// ── list_boards ──────────────────────────────────────────────────────────
-
-	s.AddTool(
-		mcp.NewTool("list_boards",
-			mcp.WithDescription("List all Kanban boards with their card counts"),
-		),
-		func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-			boards, err := q.ListBoards(ctx)
-			if err != nil {
-				return nil, err
-			}
-			return mcp.NewToolResultText(formatBoards(boards)), nil
-		},
-	)
-
-	// ── list_board ───────────────────────────────────────────────────────────
-
-	s.AddTool(
-		mcp.NewTool("list_board",
-			mcp.WithDescription("Show all columns and cards on a board. Use this to get a full picture of current work."),
-			mcp.WithNumber("board_id", mcp.Required(), mcp.Description("Board ID from list_boards")),
-		),
-		func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-			id := req.GetInt("board_id", 0)
-			if id <= 0 {
-				return mcp.NewToolResultText("board_id must be a positive integer"), nil
-			}
-			cols, byCol, err := q.ListBoardCards(ctx, id)
-			if err != nil {
-				return nil, err
-			}
-			return mcp.NewToolResultText(formatBoard(cols, byCol)), nil
-		},
-	)
-
-	// ── list_columns ─────────────────────────────────────────────────────────
-
-	s.AddTool(
-		mcp.NewTool("list_columns",
-			mcp.WithDescription("List columns (stages) for a board. Use to get column IDs when creating or moving cards."),
-			mcp.WithNumber("board_id", mcp.Required(), mcp.Description("Board ID")),
-		),
-		func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-			id := req.GetInt("board_id", 0)
-			if id <= 0 {
-				return mcp.NewToolResultText("board_id must be a positive integer"), nil
-			}
-			cols, err := q.ListColumns(ctx, id)
-			if err != nil {
-				return nil, err
-			}
-			return mcp.NewToolResultText(formatColumns(cols)), nil
-		},
-	)
-
-	// ── get_card ─────────────────────────────────────────────────────────────
-
-	s.AddTool(
-		mcp.NewTool("get_card",
-			mcp.WithDescription("Get full detail for a card including description, label, due date, and all comments"),
-			mcp.WithNumber("card_id", mcp.Required(), mcp.Description("Card ID")),
-		),
-		func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-			id := req.GetInt("card_id", 0)
-			if id <= 0 {
-				return mcp.NewToolResultText("card_id must be a positive integer"), nil
-			}
-			detail, err := q.GetCard(ctx, id)
-			if errors.Is(err, pgx.ErrNoRows) {
-				return mcp.NewToolResultText(fmt.Sprintf("card #%d not found", id)), nil
-			}
-			if err != nil {
-				return nil, err
-			}
-			return mcp.NewToolResultText(formatCardDetail(detail)), nil
-		},
-	)
-
-	// ── create_card ──────────────────────────────────────────────────────────
-
-	s.AddTool(
-		mcp.NewTool("create_card",
-			mcp.WithDescription("Create a new card in a column. Use list_columns to get column_id, list_labels for label_id, list_users for created_by."),
-			mcp.WithNumber("column_id", mcp.Required(), mcp.Description("Column (stage) to place the card in")),
-			mcp.WithString("title", mcp.Required(), mcp.Description("Card title")),
-			mcp.WithString("description", mcp.Description("Card description / details")),
-			mcp.WithNumber("label_id", mcp.Description("Label ID from list_labels (omit for none)")),
-			mcp.WithString("due_date", mcp.Description("Due date in YYYY-MM-DD format (omit for none)")),
-			mcp.WithNumber("created_by", mcp.Description("User ID from list_users (omit for none)")),
-		),
-		func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-			colID := req.GetInt("column_id", 0)
-			title := strings.TrimSpace(req.GetString("title", ""))
-			if colID <= 0 || title == "" {
-				return mcp.NewToolResultText("column_id and title are required"), nil
-			}
-			p := CreateCardParams{
-				ColumnID:    colID,
-				Title:       title,
-				Description: req.GetString("description", ""),
-			}
-			if lid := req.GetInt("label_id", 0); lid > 0 {
-				p.LabelID = &lid
-			}
-			if ds := req.GetString("due_date", ""); ds != "" {
-				t, err := time.Parse("2006-01-02", ds)
-				if err != nil {
-					return mcp.NewToolResultText("due_date must be YYYY-MM-DD"), nil
-				}
-				p.DueDate = &t
-			}
-			if uid := req.GetInt("created_by", 0); uid > 0 {
-				p.CreatedBy = &uid
-			}
-			id, err := q.CreateCard(ctx, p)
-			if err != nil {
-				return nil, err
-			}
-			return mcp.NewToolResultText(fmt.Sprintf("Created card #%d: %s", id, title)), nil
-		},
-	)
-
-	// ── add_comment ──────────────────────────────────────────────────────────
-
-	s.AddTool(
-		mcp.NewTool("add_comment",
-			mcp.WithDescription("Post a comment on a card. Use this to report status, findings, or updates."),
-			mcp.WithNumber("card_id", mcp.Required(), mcp.Description("Card ID")),
-			mcp.WithString("body", mcp.Required(), mcp.Description("Comment text")),
-			mcp.WithNumber("user_id", mcp.Description("User ID to post as (use your agent's user ID from list_users)")),
-		),
-		func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-			cardID := req.GetInt("card_id", 0)
-			body := strings.TrimSpace(req.GetString("body", ""))
-			if cardID <= 0 || body == "" {
-				return mcp.NewToolResultText("card_id and body are required"), nil
-			}
-			var userID *int
-			if uid := req.GetInt("user_id", 0); uid > 0 {
-				userID = &uid
-			}
-			id, err := q.AddComment(ctx, cardID, userID, body)
-			if err != nil {
-				return nil, err
-			}
-			return mcp.NewToolResultText(fmt.Sprintf("Added comment #%d on card #%d", id, cardID)), nil
-		},
-	)
-
-	// ── move_card ────────────────────────────────────────────────────────────
-
-	s.AddTool(
-		mcp.NewTool("move_card",
-			mcp.WithDescription("Move a card to a different column (stage), optionally positioning it before another card. Omit before_card_id to append to end."),
-			mcp.WithNumber("card_id", mcp.Required(), mcp.Description("Card to move")),
-			mcp.WithNumber("column_id", mcp.Required(), mcp.Description("Target column ID")),
-			mcp.WithNumber("before_card_id", mcp.Description("Insert before this card ID (0 or omit = end of column)")),
-		),
-		func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-			cardID := req.GetInt("card_id", 0)
-			colID := req.GetInt("column_id", 0)
-			beforeID := req.GetInt("before_card_id", 0)
-			if cardID <= 0 || colID <= 0 {
-				return mcp.NewToolResultText("card_id and column_id are required"), nil
-			}
-			if err := q.MoveCard(ctx, cardID, colID, beforeID); err != nil {
-				return nil, err
-			}
-			return mcp.NewToolResultText(fmt.Sprintf("Moved card #%d to column #%d", cardID, colID)), nil
-		},
-	)
-
-	// ── update_card ──────────────────────────────────────────────────────────
-
-	s.AddTool(
-		mcp.NewTool("update_card",
-			mcp.WithDescription("Update one or more fields on a card. Only provided fields are changed."),
-			mcp.WithNumber("card_id", mcp.Required(), mcp.Description("Card ID")),
-			mcp.WithString("title", mcp.Description("New title")),
-			mcp.WithString("description", mcp.Description("New description")),
-			mcp.WithString("due_date", mcp.Description("New due date YYYY-MM-DD, or empty string to clear")),
-			mcp.WithNumber("label_id", mcp.Description("New label ID, or 0 to clear")),
-		),
-		func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-			id := req.GetInt("card_id", 0)
-			if id <= 0 {
-				return mcp.NewToolResultText("card_id is required"), nil
-			}
-			changed := []string{}
-			if title := req.GetString("title", ""); title != "" {
-				if err := q.UpdateCardTitle(ctx, id, title); err != nil {
-					return nil, err
-				}
-				changed = append(changed, "title")
-			}
-			// description: sentinel "__unset__" means caller didn't provide it
-			if desc := req.GetString("description", "__unset__"); desc != "__unset__" {
-				if err := q.UpdateCardDescription(ctx, id, desc); err != nil {
-					return nil, err
-				}
-				changed = append(changed, "description")
-			}
-			// due_date: empty string clears it, YYYY-MM-DD sets it, omitted = "__unset__"
-			if ds := req.GetString("due_date", "__unset__"); ds != "__unset__" {
-				if ds == "" {
-					if err := q.UpdateCardDueDate(ctx, id, nil); err != nil {
-						return nil, err
-					}
-				} else {
-					t, err := time.Parse("2006-01-02", ds)
-					if err != nil {
-						return mcp.NewToolResultText("due_date must be YYYY-MM-DD or empty string to clear"), nil
-					}
-					if err := q.UpdateCardDueDate(ctx, id, &t); err != nil {
-						return nil, err
-					}
-				}
-				changed = append(changed, "due_date")
-			}
-			// label_id: -1 = unset, 0 = clear, >0 = set
-			if n := req.GetInt("label_id", -1); n != -1 {
-				if n == 0 {
-					if err := q.UpdateCardLabel(ctx, id, nil); err != nil {
-						return nil, err
-					}
-				} else {
-					if err := q.UpdateCardLabel(ctx, id, &n); err != nil {
-						return nil, err
-					}
-				}
-				changed = append(changed, "label")
-			}
-			if len(changed) == 0 {
-				return mcp.NewToolResultText("No fields updated — provide at least one of: title, description, due_date, label_id"), nil
-			}
-			return mcp.NewToolResultText(fmt.Sprintf("Updated card #%d: %s", id, strings.Join(changed, ", "))), nil
-		},
-	)
-
-	// ── list_labels ──────────────────────────────────────────────────────────
-
-	s.AddTool(
-		mcp.NewTool("list_labels",
-			mcp.WithDescription("List all available labels with their IDs and colors"),
-		),
-		func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-			labels, err := q.ListLabels(ctx)
-			if err != nil {
-				return nil, err
-			}
-			return mcp.NewToolResultText(formatLabels(labels)), nil
-		},
-	)
-
-	// ── list_users ───────────────────────────────────────────────────────────
-
-	s.AddTool(
-		mcp.NewTool("list_users",
-			mcp.WithDescription("List all users (humans and agents). Use to find your agent user ID for created_by and user_id parameters."),
-		),
-		func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-			users, err := q.ListUsers(ctx)
-			if err != nil {
-				return nil, err
-			}
-			return mcp.NewToolResultText(formatUsers(users)), nil
-		},
-	)
+type tools struct {
+	c     *Client
+	stamp Stamp // defaults for session_id / cwd / session_url
 }
 
-// ── Formatters ────────────────────────────────────────────────────────────────
-
-func formatBoards(boards []BoardRow) string {
-	if len(boards) == 0 {
-		return "No boards found."
+// result turns an API error into an error result the agent can read.
+func result(text string, err error) (*mcp.CallToolResult, error) {
+	var ae apiError
+	if errors.As(err, &ae) {
+		return mcp.NewToolResultError(ae.msg), nil
 	}
-	var b strings.Builder
-	fmt.Fprintf(&b, "%d board(s):\n", len(boards))
-	for _, r := range boards {
-		fmt.Fprintf(&b, "  #%d: %s  (%d cards)\n", r.ID, r.Name, r.CardCount)
+	if err != nil {
+		return nil, err
 	}
-	return b.String()
+	return mcp.NewToolResultText(text), nil
 }
 
-func formatColumns(cols []ColumnRow) string {
-	if len(cols) == 0 {
-		return "No columns found."
+// stampArgs fills session_id, cwd and session_url from the call, else from the environment.
+func (t *tools) stampArgs(req mcp.CallToolRequest, body map[string]any) {
+	for k, def := range map[string]string{"session_id": t.stamp.SessionID, "cwd": t.stamp.Cwd, "session_url": t.stamp.URL} {
+		if v := req.GetString(k, ""); v != "" {
+			body[k] = v
+		} else if def != "" {
+			body[k] = def
+		}
 	}
-	var b strings.Builder
-	for _, c := range cols {
-		fmt.Fprintf(&b, "  #%d: %s\n", c.ID, c.Name)
-	}
-	return b.String()
 }
 
-func formatBoard(cols []ColumnRow, byCol map[int][]CardRow) string {
-	if len(cols) == 0 {
-		return "Board has no columns."
+// copyArgs copies the given keys that the call actually has (including "" to clear).
+func copyArgs(req mcp.CallToolRequest, body map[string]any, keys ...string) {
+	args := req.GetArguments()
+	for _, k := range keys {
+		if v, ok := args[k]; ok {
+			body[k] = v
+		}
 	}
+}
+
+const stampNote = " session_id, cwd and session_url default to this Claude Code session; pass them only to override."
+
+func registerTools(s *server.MCPServer, t *tools) {
+	s.AddTool(mcp.NewTool("board_summary",
+		mcp.WithDescription("What needs attention: open cards assigned to Claude, Blocked cards the user has answered since Claude last commented, and the user's overdue cards. Check this at the start of a session."),
+	), t.boardSummary)
+
+	s.AddTool(mcp.NewTool("list_boards", mcp.WithDescription("List the boards.")), t.listBoards)
+
+	s.AddTool(mcp.NewTool("list_board",
+		mcp.WithDescription("Show a board: its lanes (categories), columns and every card with id, type, assignee and due date."),
+		mcp.WithNumber("board_id", mcp.Description("Board id; omit for the default board")),
+	), t.listBoard)
+
+	s.AddTool(mcp.NewTool("get_card",
+		mcp.WithDescription("Full card: description, comments (with the session that wrote them), attachments, and the resume command of the latest session."),
+		mcp.WithNumber("card_id", mcp.Required()),
+	), t.getCard)
+
+	s.AddTool(mcp.NewTool("create_card",
+		mcp.WithDescription("Add a card. Only title is needed. Tasks for the user: assignee \"me\", a lane, a due date and a description saying exactly what to do. Without assignee the card is Claude's."+stampNote),
+		mcp.WithString("title", mcp.Required()),
+		mcp.WithString("description", mcp.Description("Markdown")),
+		mcp.WithString("kind", mcp.Description("task (default), bug or feature")),
+		mcp.WithString("column", mcp.Description("Column name or id; default the first column (BackLog)")),
+		mcp.WithString("lane", mcp.Description("Lane (category) name or id, e.g. Balance bot, FPV, Home")),
+		mcp.WithString("assignee", mcp.Description("\"me\" for the user, \"claude\", or a user name")),
+		mcp.WithString("due", mcp.Description("YYYY-MM-DD")),
+		mcp.WithNumber("repeat_days", mcp.Description("Repeat: when moved to Done, a new copy appears due this many days later")),
+		mcp.WithString("label", mcp.Description("Label name or id")),
+		mcp.WithNumber("board_id", mcp.Description("Board id; omit for the default board")),
+		mcp.WithString("session_id"), mcp.WithString("cwd"), mcp.WithString("session_url"),
+	), t.createCard)
+
+	s.AddTool(mcp.NewTool("update_card",
+		mcp.WithDescription("Change a card. Pass only the fields to change; \"\" clears due, lane, label or assignee."),
+		mcp.WithNumber("card_id", mcp.Required()),
+		mcp.WithString("title"), mcp.WithString("description", mcp.Description("Markdown")),
+		mcp.WithString("kind", mcp.Description("task, bug or feature")),
+		mcp.WithString("column", mcp.Description("Column name or id (moves the card)")),
+		mcp.WithString("lane"), mcp.WithString("assignee", mcp.Description("\"me\", \"claude\" or a user name")),
+		mcp.WithString("due", mcp.Description("YYYY-MM-DD or \"\"")),
+		mcp.WithNumber("repeat_days", mcp.Description("0 stops repeating")), mcp.WithString("label"),
+	), t.updateCard)
+
+	s.AddTool(mcp.NewTool("move_card",
+		mcp.WithDescription("Move a card to a column (and optionally a lane). Stuck or need the user? Move it to Blocked and add_comment saying exactly what you need."),
+		mcp.WithNumber("card_id", mcp.Required()),
+		mcp.WithString("column", mcp.Required(), mcp.Description("Column name or id")),
+		mcp.WithString("lane", mcp.Description("Lane name or id")),
+	), t.moveCard)
+
+	s.AddTool(mcp.NewTool("add_comment",
+		mcp.WithDescription("Comment on a card as Claude (Markdown)."+stampNote),
+		mcp.WithNumber("card_id", mcp.Required()),
+		mcp.WithString("body", mcp.Required()),
+		mcp.WithString("session_id"), mcp.WithString("cwd"), mcp.WithString("session_url"),
+	), t.addComment)
+
+	s.AddTool(mcp.NewTool("list_labels", mcp.WithDescription("List labels.")), t.listLabels)
+	s.AddTool(mcp.NewTool("list_users", mcp.WithDescription("List users (human and agent).")), t.listUsers)
+}
+
+// ── Handlers ──────────────────────────────────────────────────────────────────
+
+func (t *tools) boardSummary(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	var s Summary
+	err := t.c.do(ctx, "GET", "/api/v1/summary", nil, &s)
 	var b strings.Builder
-	total := 0
-	for _, cards := range byCol {
-		total += len(cards)
-	}
-	fmt.Fprintf(&b, "%d column(s), %d card(s) total\n", len(cols), total)
-	for _, col := range cols {
-		cards := byCol[col.ID]
-		fmt.Fprintf(&b, "\n[%s] (#%d) — %d card(s)\n", col.Name, col.ID, len(cards))
+	section := func(title, empty string, cards []Card) {
+		fmt.Fprintf(&b, "## %s\n", title)
+		if len(cards) == 0 {
+			b.WriteString(empty + "\n\n")
+			return
+		}
 		for _, c := range cards {
-			line := fmt.Sprintf("  #%d: %s", c.ID, c.Title)
-			if c.LabelName != "" {
-				line += fmt.Sprintf("  [%s]", c.LabelName)
-			}
-			if c.DueDate != nil {
-				due := c.DueDate.Format("2006-01-02")
-				if c.Overdue {
-					due = "OVERDUE:" + due
+			b.WriteString(cardLine(c, true) + "\n")
+		}
+		b.WriteString("\n")
+	}
+	section("Claude's open cards", "none", s.ClaudeOpen)
+	section("Blocked, answered by the user", "none", s.BlockedAnswered)
+	section("User's overdue cards (remind them)", "none", s.UserOverdue)
+	return result(b.String(), err)
+}
+
+func (t *tools) listBoards(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	var boards []named
+	err := t.c.do(ctx, "GET", "/api/v1/boards", nil, &boards)
+	var b strings.Builder
+	for _, x := range boards {
+		fmt.Fprintf(&b, "#%d %s\n", x.ID, x.Name)
+	}
+	return result(b.String(), err)
+}
+
+func (t *tools) listBoard(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	id := "default"
+	if n := req.GetInt("board_id", 0); n > 0 {
+		id = fmt.Sprint(n)
+	}
+	var bd Board
+	if err := t.c.do(ctx, "GET", "/api/v1/boards/"+id, nil, &bd); err != nil {
+		return result("", err)
+	}
+	return result(formatBoard(bd), nil)
+}
+
+func formatBoard(bd Board) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "# %s (board #%d)\n", bd.Board.Name, bd.Board.ID)
+	names := func(xs []named) string {
+		out := make([]string, len(xs))
+		for i, x := range xs {
+			out[i] = x.Name
+		}
+		return strings.Join(out, ", ")
+	}
+	fmt.Fprintf(&b, "Columns: %s\nLanes: %s\n", names(bd.Columns), names(bd.Lanes))
+	lanes := []string{}
+	for _, l := range bd.Lanes {
+		lanes = append(lanes, l.Name)
+	}
+	lanes = append(lanes, "") // cards without a lane
+	for _, lane := range lanes {
+		var lines []string
+		for _, col := range bd.Columns {
+			for _, c := range bd.Cards {
+				if c.Lane == lane && c.Column == col.Name {
+					lines = append(lines, "  "+cardLine(c, false))
 				}
-				line += "  due:" + due
-			}
-			if c.CreatedBy != "" {
-				prefix := ""
-				if c.CreatedByKind == "agent" {
-					prefix = "🤖 "
-				}
-				line += "  by:" + prefix + c.CreatedBy
-			}
-			fmt.Fprintln(&b, line)
-			if c.Description != "" {
-				// Show first line of description
-				first := c.Description
-				if i := strings.Index(first, "\n"); i >= 0 {
-					first = first[:i] + "…"
-				}
-				if len(first) > 80 {
-					first = first[:80] + "…"
-				}
-				fmt.Fprintf(&b, "    %s\n", first)
 			}
 		}
+		if len(lines) == 0 {
+			continue
+		}
+		title := lane
+		if title == "" {
+			title = "No lane"
+		}
+		fmt.Fprintf(&b, "\n## %s\n%s\n", title, strings.Join(lines, "\n"))
 	}
 	return b.String()
 }
 
-func formatCardDetail(d CardDetail) string {
-	c := d.Card
-	var b strings.Builder
-	fmt.Fprintf(&b, "Card #%d: %s\n", c.ID, c.Title)
-	fmt.Fprintf(&b, "  Column:  %s (#%d)\n", c.ColumnName, c.ColumnID)
-	if c.LabelName != "" {
-		fmt.Fprintf(&b, "  Label:   %s (%s)\n", c.LabelName, c.LabelColor)
+// cardLine: "#12 [bug] Title — Doing · Ran Xiao · due 2026-12-28 (overdue) · ↻3d".
+func cardLine(c Card, withLane bool) string {
+	parts := []string{c.Column}
+	if withLane && c.Lane != "" {
+		parts = append(parts, c.Lane)
 	}
-	if c.DueDate != nil {
-		due := c.DueDate.Format("2006-01-02")
+	if c.Assignee != "" {
+		parts = append(parts, c.Assignee)
+	}
+	if c.Due != nil {
+		d := "due " + *c.Due
 		if c.Overdue {
-			due += " (OVERDUE)"
+			d += " (overdue)"
 		}
-		fmt.Fprintf(&b, "  Due:     %s\n", due)
+		parts = append(parts, d)
 	}
-	if c.CreatedBy != "" {
-		prefix := ""
-		if c.CreatedByKind == "agent" {
-			prefix = "🤖 "
+	if c.RepeatDays != nil {
+		parts = append(parts, fmt.Sprintf("repeats every %d days", *c.RepeatDays))
+	}
+	if c.Label != "" {
+		parts = append(parts, "label "+c.Label)
+	}
+	return fmt.Sprintf("#%d [%s] %s — %s", c.ID, c.Kind, c.Title, strings.Join(parts, " · "))
+}
+
+func (t *tools) getCard(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	var c Card
+	if err := t.c.do(ctx, "GET", fmt.Sprintf("/api/v1/cards/%d", req.GetInt("card_id", 0)), nil, &c); err != nil {
+		return result("", err)
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "%s\nCreated by %s. %s\n", cardLine(c, true), c.CreatedBy, c.URL)
+	if c.Session.ID != "" {
+		fmt.Fprintf(&b, "Latest session: %s (%s)", c.Session.ID, c.Session.Cwd)
+		if c.Session.Resume != "" {
+			fmt.Fprintf(&b, " — resume: %s", c.Session.Resume)
 		}
-		fmt.Fprintf(&b, "  Created by: %s%s\n", prefix, c.CreatedBy)
+		b.WriteString("\n")
 	}
 	if c.Description != "" {
-		fmt.Fprintf(&b, "\nDescription:\n%s\n", c.Description)
+		fmt.Fprintf(&b, "\n## Description\n%s\n", c.Description)
 	}
-	if len(d.Comments) == 0 {
-		fmt.Fprintf(&b, "\nNo comments.\n")
-	} else {
-		fmt.Fprintf(&b, "\nComments (%d):\n", len(d.Comments))
-		for _, co := range d.Comments {
-			prefix := ""
+	if len(c.Attachments) > 0 {
+		b.WriteString("\n## Attachments\n")
+		for _, a := range c.Attachments {
+			fmt.Fprintf(&b, "- %s (%s) %s\n", a.Name, a.Mime, a.URL)
+		}
+	}
+	if len(c.Comments) > 0 {
+		b.WriteString("\n## Comments\n")
+		for _, co := range c.Comments {
+			who := co.User
 			if co.UserKind == "agent" {
-				prefix = "🤖 "
+				who += " (AI)"
 			}
-			author := co.UserName
-			if author == "" {
-				author = "Anonymous"
-			}
-			fmt.Fprintf(&b, "\n  [%s] %s%s:\n", co.CreatedAt.Local().Format("2006-01-02 15:04"), prefix, author)
-			// indent body
-			for _, line := range strings.Split(co.Body, "\n") {
-				fmt.Fprintf(&b, "    %s\n", line)
-			}
+			fmt.Fprintf(&b, "### %s, %s\n%s\n", who, co.CreatedAt, co.Body)
 		}
 	}
-	return b.String()
+	return result(b.String(), nil)
 }
 
-func formatLabels(labels []LabelRow) string {
-	if len(labels) == 0 {
-		return "No labels defined."
+func (t *tools) createCard(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	body := map[string]any{}
+	copyArgs(req, body, "title", "description", "kind", "column", "lane", "assignee", "due", "repeat_days", "label", "board_id")
+	t.stampArgs(req, body)
+	var out struct {
+		ID  int    `json:"id"`
+		URL string `json:"url"`
 	}
-	var b strings.Builder
-	fmt.Fprintf(&b, "%d label(s):\n", len(labels))
-	for _, l := range labels {
-		fmt.Fprintf(&b, "  #%d: %s  (%s)\n", l.ID, l.Name, l.Color)
-	}
-	return b.String()
+	err := t.c.do(ctx, "POST", "/api/v1/cards", body, &out)
+	return result(fmt.Sprintf("Created card #%d: %s", out.ID, out.URL), err)
 }
 
-func formatUsers(users []UserRow) string {
-	if len(users) == 0 {
-		return "No users defined."
+func (t *tools) updateCard(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	body := map[string]any{}
+	copyArgs(req, body, "title", "description", "kind", "column", "lane", "assignee", "due", "repeat_days", "label")
+	if len(body) == 0 {
+		return mcp.NewToolResultError("nothing to change: pass at least one field"), nil
 	}
+	var c Card
+	err := t.c.do(ctx, "PATCH", fmt.Sprintf("/api/v1/cards/%d", req.GetInt("card_id", 0)), body, &c)
+	return result("Updated: "+cardLine(c, true), err)
+}
+
+func (t *tools) moveCard(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	body := map[string]any{}
+	copyArgs(req, body, "column", "lane")
+	var c Card
+	err := t.c.do(ctx, "PATCH", fmt.Sprintf("/api/v1/cards/%d", req.GetInt("card_id", 0)), body, &c)
+	return result("Moved: "+cardLine(c, true), err)
+}
+
+func (t *tools) addComment(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	id := req.GetInt("card_id", 0)
+	body := map[string]any{"body": req.GetString("body", "")}
+	t.stampArgs(req, body)
+	var out struct {
+		ID int `json:"id"`
+	}
+	err := t.c.do(ctx, "POST", fmt.Sprintf("/api/v1/cards/%d/comments", id), body, &out)
+	return result(fmt.Sprintf("Added comment #%d on card #%d", out.ID, id), err)
+}
+
+func (t *tools) listLabels(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	var xs []named
+	err := t.c.do(ctx, "GET", "/api/v1/labels", nil, &xs)
 	var b strings.Builder
-	fmt.Fprintf(&b, "%d user(s):\n", len(users))
-	for _, u := range users {
-		prefix := ""
-		if u.Kind == "agent" {
-			prefix = "🤖 "
-		}
-		fmt.Fprintf(&b, "  #%d: %s%s  [%s]\n", u.ID, prefix, u.Name, u.Kind)
+	for _, x := range xs {
+		fmt.Fprintf(&b, "#%d %s (%s)\n", x.ID, x.Name, x.Color)
 	}
-	return b.String()
+	return result(b.String(), err)
+}
+
+func (t *tools) listUsers(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	var xs []named
+	err := t.c.do(ctx, "GET", "/api/v1/users", nil, &xs)
+	var b strings.Builder
+	for _, x := range xs {
+		fmt.Fprintf(&b, "#%d %s (%s)\n", x.ID, x.Name, x.Kind)
+	}
+	return result(b.String(), err)
 }

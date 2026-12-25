@@ -1157,10 +1157,10 @@
               })
               (makeGoService {
                 pname = "kanban";
-                version = "0.1.0";
+                version = "0.5.0";
                 src = ./kanban;
-                # NOTE: this hash matches fpv-manager's (identical go.sum); if kanban deps change, set vendorHash = "" and copy the "got:" hash
-                vendorHash = "sha256-Qs23BHgrlK0P5BREEzS5Y/2G7mL1pcSd1k3z8NUw/mM=";
+                # own hash since goldmark (Markdown) was added; if deps change, set vendorHash = "" and copy the "got:" hash
+                vendorHash = "sha256-nTDLCTfXqDltYFM2lp2S2h0HQg4hU5wh9eYRGogUwLY=";
                 description = "Kanban Board";
                 listenEnvVar = "KANBAN_LISTEN";
                 listenPort = ":10092";
@@ -1288,6 +1288,18 @@
                 };
               })
               { environment.systemPackages = [ inkling inkling-code qwen4 qwen4-code locmodel comfy-desktop bambu-studio unstable.opencode ]; }
+              # MCP server for Claude Code (stdio) on the shared kanban on athena (KANBAN_URL, default http://athena:10092)
+              ({ pkgs, ... }: {
+                environment.systemPackages = [
+                  (pkgs.buildGoModule {
+                    pname = "kanban-mcp";
+                    version = "2.0.0";
+                    src = ./kanban-mcp;
+                    vendorHash = "sha256-5gILaNa01+rgGAk/WUnpiXY5scqzzleUr7fkYKYkjZE=";
+                    env.CGO_ENABLED = 0;
+                  })
+                ];
+              })
               # wotan is a shared dev box (the user and Claude): let rxiao run
               # nixos-rebuild without a password so Claude can switch after
               # flake edits. Effectively root for rxiao, who is already

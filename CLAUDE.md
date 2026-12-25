@@ -58,7 +58,7 @@ The four services below are built with `buildGoModule` and run via `makeGoServic
 | Service | Port | Notes |
 |---------|------|-------|
 | `fpv-manager` | 10091 | Drone inventory manager |
-| `kanban` | 10092 | Kanban board |
+| `kanban` | 10092 | Shared board for the user and Claude: swimlanes (categories), assignee, type, Markdown + photos, repeating cards, session stamps; JSON API under `/api/v1` (see `kanban/DESIGN.md`) |
 | `filebrowser` | 10094 | File browser written in this repo (Torrents tab, WebXR VR player, per-track playback speed); runs as user `rxiao` so it can read user files |
 | `stl-review` | 10095 | 3D print viewer + annotation tool; runs as user `rxiao`; see `stl-review/README.md` for the API and data model |
 
@@ -68,8 +68,10 @@ Notes:
 
 - `filebrowser/.env` (gitignored, in the repo dir) holds admin credentials and qBittorrent creds; the systemd unit picks it up via `environmentFile`.
 - `stl-review/static/` is embedded in the binary; `stl-review/jsbundle/build.sh` builds `static/vendor.js` (three.js bundle, committed so Nix builds need no network).
-- `kanban-mcp` / `fpv-manager-mcp` are standalone stdio MCP servers (mcp-go) connecting to the same postgres DBs (default DSN `host=/run/postgresql dbname=... user=... sslmode=disable`); they give Claude Code access to those services. `fpv-manager-mcp` is built by the flake and installed on athena's PATH; `kanban-mcp` is not — build it in its directory with `CGO_ENABLED=0 go build` (a plain `go build` links against a loader NixOS doesn't have and fails with ENOENT; binaries are gitignored). Their deps (pgx 5.9.2 + mcp-go) differ from the web services'.
-- When Go deps change, set `vendorHash = "";` in `flake.nix` and rebuild: the build fails with `got: sha256-…`, which is the new hash. Do not use `null` for modules with dependencies (it disables vendoring and the build fails without reporting a hash); `null` is only right for dependency-free modules like `drive-monitor`. (kanban/fpv-manager/stl-review share one vendorHash because their `go.sum` files are identical; re-check if their deps diverge.)
+- `fpv-manager-mcp` is a standalone stdio MCP server (mcp-go) connecting to the fpv_manager postgres DB (default DSN `host=/run/postgresql dbname=fpv_manager user=fpv_manager sslmode=disable`); the flake builds it onto athena's PATH.
+- `kanban-mcp` is a stdio MCP server that talks to the kanban JSON API (`KANBAN_URL`, default `http://athena:10092`), not the database; the flake builds it onto wotan's PATH. It stamps cards and comments with the Claude Code session (`CLAUDE_CODE_SESSION_ID`, its working directory, and the claude.ai link from `CLAUDE_CODE_BRIDGE_SESSION_ID`) unless a tool call overrides them, and has a `board_summary` tool. Build by hand with `CGO_ENABLED=0 go build` (a plain `go build` links against a loader NixOS doesn't have and fails with ENOENT; binaries are gitignored).
+- kanban tests that need a database run only when `KANBAN_TEST_DSN` names a database called `kanban_test` (throwaway: `initdb -A trust`, `pg_ctl -o "-p 5499 -h 127.0.0.1"`, `createdb kanban_test`); without it they skip.
+- When Go deps change, set `vendorHash = "";` in `flake.nix` and rebuild: the build fails with `got: sha256-…`, which is the new hash. Do not use `null` for modules with dependencies (it disables vendoring and the build fails without reporting a hash); `null` is only right for dependency-free modules like `drive-monitor`. (fpv-manager/stl-review share one vendorHash because their `go.sum` files are identical; re-check if their deps diverge. kanban has its own since it added goldmark.)
 - The PostgreSQL server runs on athena only (dante just installs the `postgresql` package), with nightly dumps (`postgresqlBackup`) for `filebrowser`, `fpv_manager`, `kanban`, `stl_review`.
 - Sanoid takes ZFS snapshots on athena's data pools (`blue2t`, `c7`, `exos12`, `exos16`, `tm1t`); `c7/tv` uses the daily-only "media" template.
 
