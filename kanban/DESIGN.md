@@ -36,3 +36,28 @@ palette roles and that text keeps 4.5:1 contrast.
 Fields (type, assignee, column, lane, due, label) save as soon as they change.
 "Created" is read-only: who added the card is a record, not an owner field.
 On phones the fields sit two to a row.
+
+## Editor
+
+Descriptions and comments are Markdown (goldmark, GitHub flavour, line breaks
+kept, raw HTML never rendered). The toolbar has Bold, Size (Normal, Large,
+Larger, Largest = plain, `###`, `##`, `#`), List, Link and Photo; Ctrl/Cmd+B
+bolds. Photos from the button, paste or drop upload as card attachments and go
+in as `![name](/attachments/N)`. On the new-card page photos wait until the card
+exists. Only jpeg/png/gif/webp attachments are shown inline; everything else
+downloads.
+
+## Repeating cards
+
+A card with "Repeat every N days" that moves into a column named Done (from any
+other column) leaves a copy in the board's first column, same lane, assignee,
+label and text, due N days after the day it was done (Melbourne date). Each
+card spawns at most one copy, so dragging it out of Done and back does nothing
+more; the copy repeats in turn when it is done.
+
+## Claude
+
+Claude works through `kanban-mcp` and the JSON API. Its cards and comments show
+an "AI" tag, and the card page shows the latest session that touched it, with a
+copyable `cd <folder> && claude --resume <id>`. Blocked is where Claude puts a
+card when it needs the user, with a comment saying what it needs.
