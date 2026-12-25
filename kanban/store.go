@@ -147,12 +147,13 @@ func (a *App) moveCard(ctx context.Context, cardID, columnID int, laneID *int, b
 		return err
 	}
 	defer tx.Rollback(ctx)
-	var exists bool
-	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM cards WHERE id=$1)`, cardID).Scan(&exists); err != nil {
-		return err
-	}
-	if !exists {
+	var fromColumn int
+	err = tx.QueryRow(ctx, `SELECT column_id FROM cards WHERE id=$1 FOR UPDATE`, cardID).Scan(&fromColumn)
+	if errors.Is(err, pgx.ErrNoRows) {
 		return errNotFound
+	}
+	if err != nil {
+		return err
 	}
 	if err := a.checkLane(ctx, tx, columnID, laneID); err != nil {
 		return err
@@ -180,6 +181,9 @@ func (a *App) moveCard(ctx context.Context, cardID, columnID int, laneID *int, b
 			columnID, laneID, (i+1)*1000, id); err != nil {
 			return err
 		}
+	}
+	if err := spawnRepeat(ctx, tx, cardID, fromColumn, columnID); err != nil {
+		return err
 	}
 	return tx.Commit(ctx)
 }

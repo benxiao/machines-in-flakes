@@ -414,6 +414,11 @@ const cardViewTmpl = `{{define "title"}}{{.Card.Title}} · Kanban{{end}}
     </select>
   </div>
   <div class="field">
+    <label>Repeat every (days)</label>
+    <input type="number" min="1" inputmode="numeric" placeholder="never" value="{{with .Card.RepeatDays}}{{.}}{{end}}"
+      onchange="saveField('repeat_days', +this.value > 0 ? this.value : '')">
+  </div>
+  <div class="field">
     <label>Created</label>
     <div class="static">{{.Card.CreatedAt.Local.Format "2 Jan 2006"}}{{if .Card.CreatedByName}} by {{.Card.CreatedByName}}{{end}}</div>
   </div>
@@ -553,9 +558,13 @@ const cardNewTmpl = `{{define "title"}}New card · Kanban{{end}}
   </div>
   <div class="form-row">
     <div class="form-group"><label>Due</label><input type="date" name="due_date"></div>
+    <div class="form-group"><label>Repeat every (days)</label><input type="number" name="repeat_days" min="1" inputmode="numeric" placeholder="never"></div>
+  </div>
+  <div class="form-row">
     <div class="form-group"><label>Label</label>
       <select name="label_id"><option value="">none</option>{{range .Labels}}<option value="{{.ID}}">{{.Name}}</option>{{end}}</select></div>
   </div>
+  <p class="muted" style="font-size:13px">A repeating card leaves a fresh copy in the first column when it moves to Done, due that many days later.</p>
   <div class="form-actions">
     <button class="btn btn-primary" type="submit">Create card</button>
     <a href="/boards/{{.Board.ID}}" class="btn btn-cancel">Cancel</a>

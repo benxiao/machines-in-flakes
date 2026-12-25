@@ -1157,7 +1157,7 @@
               })
               (makeGoService {
                 pname = "kanban";
-                version = "0.4.0";
+                version = "0.5.0";
                 src = ./kanban;
                 # own hash since goldmark (Markdown) was added; if deps change, set vendorHash = "" and copy the "got:" hash
                 vendorHash = "sha256-nTDLCTfXqDltYFM2lp2S2h0HQg4hU5wh9eYRGogUwLY=";

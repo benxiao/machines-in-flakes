@@ -578,6 +578,9 @@ func (a *App) handleCardNew(w http.ResponseWriter, r *http.Request) {
 			nc.LaneID = v
 		}
 		nc.LabelID, _ = optInt(r.FormValue("label_id"))
+		if v, err := optInt(r.FormValue("repeat_days")); err == nil && v != nil && *v > 0 {
+			nc.RepeatDays = v
+		}
 		if t, err := time.Parse("2006-01-02", r.FormValue("due_date")); err == nil {
 			nc.Due = &t
 		}
