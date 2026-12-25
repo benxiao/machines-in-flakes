@@ -376,11 +376,14 @@ func (a *App) boardData(ctx context.Context, boardID int) (BoardViewPage, error)
 		}
 		noLane.Cells[ci].Cards = append(noLane.Cells[ci].Cards, c)
 	}
+	// Shown when it holds cards, and on a board without lanes (else there is
+	// nowhere to add a card).
+	show := len(lanes) == 0
 	for _, cell := range noLane.Cells {
-		if len(cell.Cards) > 0 {
-			page.Lanes = append(page.Lanes, noLane)
-			break
-		}
+		show = show || len(cell.Cards) > 0
+	}
+	if show {
+		page.Lanes = append(page.Lanes, noLane)
 	}
 	return page, nil
 }
@@ -452,5 +455,40 @@ func (a *App) cardData(ctx context.Context, cardID int) (CardViewPage, error) {
 		return page, err
 	}
 	page.Lanes, err = a.boardLanes(ctx, page.BoardID)
+	if err != nil {
+		return page, err
+	}
+	rows, err = a.db.Query(ctx, `SELECT id, name, position FROM columns WHERE board_id=$1 ORDER BY position, id`, page.BoardID)
+	if err != nil {
+		return page, err
+	}
+	page.Columns, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (Column, error) {
+		c := Column{BoardID: page.BoardID}
+		err := r.Scan(&c.ID, &c.Name, &c.Position)
+		return c, err
+	})
 	return page, err
+}
+
+// defaultColumns are the columns a new board starts with (the same as the
+// first board's).
+var defaultColumns = []string{"BackLog", "Refined", "In Progress", "Review", "Done", "Blocked"}
+
+// createBoard makes a board with the default columns.
+func (a *App) createBoard(ctx context.Context, name string) (int, error) {
+	tx, err := a.db.Begin(ctx)
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Rollback(ctx)
+	var id int
+	if err := tx.QueryRow(ctx, `INSERT INTO boards (name) VALUES ($1) RETURNING id`, name).Scan(&id); err != nil {
+		return 0, err
+	}
+	for i, col := range defaultColumns {
+		if _, err := tx.Exec(ctx, `INSERT INTO columns (board_id, name, position) VALUES ($1,$2,$3)`, id, col, (i+1)*1000); err != nil {
+			return 0, err
+		}
+	}
+	return id, tx.Commit(ctx)
 }

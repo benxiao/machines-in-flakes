@@ -159,6 +159,24 @@ func TestBoardDataLanes(t *testing.T) {
 	}
 }
 
+func TestBoardWithoutLanesShowsNoLaneRow(t *testing.T) {
+	a := newTestApp(t)
+	id, err := a.createBoard(context.Background(), "Fresh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	page, err := a.boardData(context.Background(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(page.Columns) != 6 || page.Columns[4].Name != "Done" {
+		t.Fatalf("columns = %+v", page.Columns)
+	}
+	if len(page.Lanes) != 1 || page.Lanes[0].Lane.ID != 0 {
+		t.Fatalf("want one No lane row, got %+v", page.Lanes)
+	}
+}
+
 func TestCardDataLatestStamp(t *testing.T) {
 	a := newTestApp(t)
 	w := newWorld(t, a)
