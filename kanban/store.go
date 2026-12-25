@@ -55,6 +55,23 @@ type Cell struct {
 // doneShown is how many of the newest cards a Done cell shows.
 const doneShown = 5
 
+// archiveAfter is how long a card stays on the board after it is done or
+// cancelled; then it is only on the board's archive page.
+const archiveAfter = 7 * 24 * time.Hour
+
+func archived(c Card, now time.Time) bool {
+	return finished(columnRole(c.Column)) && c.FinishedAt != nil && c.FinishedAt.Before(now.Add(-archiveAfter))
+}
+
+// columnName reads a column's name inside q (a pool or a transaction).
+func columnName(ctx context.Context, q interface {
+	QueryRow(context.Context, string, ...any) pgx.Row
+}, id int) (string, error) {
+	var name string
+	err := q.QueryRow(ctx, `SELECT name FROM columns WHERE id=$1`, id).Scan(&name)
+	return name, err
+}
+
 // LaneRow is one swimlane: a cell per column, in column order.
 type LaneRow struct {
 	Lane  Lane
@@ -70,8 +87,9 @@ SELECT c.id, c.column_id, c.title, c.description, c.due_date, c.position,
        c.label_id, COALESCE(l.name,''), COALESCE(l.color,''),
        c.assignee_id, COALESCE(au.name,''), COALESCE(au.kind,''),
        c.kind, c.lane_id, COALESCE(ln.name,''), c.repeat_days,
-       c.session_id, c.session_cwd, c.session_url, c.created_at
+       c.session_id, c.session_cwd, c.session_url, c.created_at, COALESCE(col.name,''), c.finished_at
 FROM cards c
+LEFT JOIN columns col ON col.id = c.column_id
 LEFT JOIN users  cu ON cu.id = c.created_by
 LEFT JOIN users  au ON au.id = c.assignee_id
 LEFT JOIN labels l  ON l.id  = c.label_id
@@ -79,14 +97,16 @@ LEFT JOIN lanes  ln ON ln.id = c.lane_id`
 
 func scanCard(row pgx.Row) (Card, error) {
 	var c Card
+	var colName string
 	err := row.Scan(&c.ID, &c.ColumnID, &c.Title, &c.Description, &c.DueDate, &c.Position,
 		&c.CreatedByID, &c.CreatedByName, &c.CreatedByKind,
 		&c.LabelID, &c.LabelName, &c.LabelColor,
 		&c.AssigneeID, &c.AssigneeName, &c.AssigneeKind,
 		&c.Kind, &c.LaneID, &c.LaneName, &c.RepeatDays,
-		&c.SessionID, &c.SessionCwd, &c.SessionURL, &c.CreatedAt)
+		&c.SessionID, &c.SessionCwd, &c.SessionURL, &c.CreatedAt, &colName, &c.FinishedAt)
 	if err == nil {
-		enrichCard(&c)
+		c.Column = colName
+		enrichCard(&c, columnRole(colName))
 	}
 	return c, err
 }
@@ -140,7 +160,16 @@ func (a *App) createCard(ctx context.Context, nc NewCard) (int, error) {
 		RETURNING id`,
 		nc.ColumnID, nc.LaneID, nc.Title, nc.Description, nc.Kind, nc.AssigneeID, nc.CreatedByID,
 		nc.LabelID, nc.Due, nc.RepeatDays, nc.Stamp.SessionID, nc.Stamp.Cwd, nc.Stamp.URL).Scan(&id)
-	return id, err
+	if err != nil {
+		return 0, err
+	}
+	if name, err := columnName(ctx, a.db, nc.ColumnID); err != nil {
+		return id, err
+	} else if finished(columnRole(name)) {
+		_, err = a.db.Exec(ctx, `UPDATE cards SET finished_at=NOW() WHERE id=$1`, id)
+		return id, err
+	}
+	return id, nil
 }
 
 // moveCard puts a card into a column and lane (nil = no lane), before beforeID
@@ -185,6 +214,25 @@ func (a *App) moveCard(ctx context.Context, cardID, columnID int, laneID *int, b
 			columnID, laneID, (i+1)*1000, id); err != nil {
 			return err
 		}
+	}
+	// finished_at: set on the way into Done/Cancelled, kept between the two,
+	// cleared on the way out.
+	fromName, err := columnName(ctx, tx, fromColumn)
+	if err != nil {
+		return err
+	}
+	toName, err := columnName(ctx, tx, columnID)
+	if err != nil {
+		return err
+	}
+	switch from, to := finished(columnRole(fromName)), finished(columnRole(toName)); {
+	case to && !from:
+		_, err = tx.Exec(ctx, `UPDATE cards SET finished_at=NOW() WHERE id=$1`, cardID)
+	case !to:
+		_, err = tx.Exec(ctx, `UPDATE cards SET finished_at=NULL WHERE id=$1`, cardID)
+	}
+	if err != nil {
+		return err
 	}
 	if err := spawnRepeat(ctx, tx, cardID, fromColumn, columnID); err != nil {
 		return err
@@ -347,7 +395,6 @@ func (a *App) boardData(ctx context.Context, boardID int) (BoardViewPage, error)
 		return page, err
 	}
 	rows, err = a.db.Query(ctx, cardSelect+`
-		JOIN columns col ON col.id = c.column_id
 		WHERE col.board_id=$1 ORDER BY c.position, c.id`, boardID)
 	if err != nil {
 		return page, err
@@ -373,7 +420,12 @@ func (a *App) boardData(ctx context.Context, boardID int) (BoardViewPage, error)
 		laneIdx[l.ID] = i
 	}
 	noLane := newRow(Lane{Name: "No lane"})
+	now := time.Now()
 	for _, c := range cards {
+		if archived(c, now) {
+			page.Archived++
+			continue
+		}
 		ci := colIdx[c.ColumnID]
 		page.Columns[ci].Cards = append(page.Columns[ci].Cards, c)
 		if c.LaneID != nil {
@@ -384,11 +436,11 @@ func (a *App) boardData(ctx context.Context, boardID int) (BoardViewPage, error)
 		}
 		noLane.Cells[ci].Cards = append(noLane.Cells[ci].Cards, c)
 	}
-	// Done cells keep their newest doneShown cards in view (moves append at
+	// Done and Cancelled cells keep their newest doneShown cards in view (moves append at
 	// the end, so the newest are last); the rest wait behind "Show older".
 	markOld := func(row *LaneRow) {
 		for i := range row.Cells {
-			if columnRole(page.Columns[i].Name) != "done" || len(row.Cells[i].Cards) <= doneShown {
+			if !finished(columnRole(page.Columns[i].Name)) || len(row.Cells[i].Cards) <= doneShown {
 				continue
 			}
 			cell := &row.Cells[i]
@@ -498,7 +550,7 @@ func (a *App) cardData(ctx context.Context, cardID int) (CardViewPage, error) {
 
 // defaultColumns are the columns a new board starts with (the same as the
 // first board's).
-var defaultColumns = []string{"BackLog", "Refined", "In Progress", "Review", "Done", "Blocked"}
+var defaultColumns = []string{"BackLog", "Refined", "In Progress", "Review", "Done", "Cancelled", "Blocked"}
 
 // createBoard makes a board with the default columns.
 func (a *App) createBoard(ctx context.Context, name string) (int, error) {

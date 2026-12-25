@@ -236,7 +236,10 @@ const boardViewTmpl = `{{define "title"}}{{.Board.Name}} · Kanban{{end}}
 <div class="page-header">
   <h2 class="editable" contenteditable="true" spellcheck="false" data-url="/boards/{{.Board.ID}}/rename"
     onblur="rename(this)" onkeydown="enterBlurs(event)">{{.Board.Name}}</h2>
-  <a href="/boards/{{.Board.ID}}/cards/new" class="btn btn-primary">New card</a>
+  <div style="display:flex;gap:8px">
+    {{if .Archived}}<a href="/boards/{{.Board.ID}}/archive" class="btn">Archived ({{.Archived}})</a>{{end}}
+    <a href="/boards/{{.Board.ID}}/cards/new" class="btn btn-primary">New card</a>
+  </div>
 </div>
 
 <div class="board-scroll">
@@ -568,7 +571,7 @@ const cardNewTmpl = `{{define "title"}}New card · Kanban{{end}}
     <div class="form-group"><label>Label</label>
       <select name="label_id"><option value="">none</option>{{range .Labels}}<option value="{{.ID}}">{{.Name}}</option>{{end}}</select></div>
   </div>
-  <p class="muted" style="font-size:13px">A repeating card leaves a fresh copy in the first column when it moves to Done, due that many days later.</p>
+  <p class="muted" style="font-size:13px">A repeating card leaves a fresh copy in the first column when it moves to Done, due that many days later. Cancelling it stops the repeats.</p>
   <div class="form-actions">
     <button class="btn btn-primary" type="submit">Create card</button>
     <a href="/boards/{{.Board.ID}}" class="btn btn-cancel">Cancel</a>
@@ -722,6 +725,7 @@ func initTemplates() {
 	}
 	add("board-list", boardListTmpl)
 	add("board-view", boardViewTmpl)
+	add("archive", archiveTmpl)
 	add("card-view", cardViewTmpl)
 	add("card-new", cardNewTmpl)
 	add("card-edit", cardEditTmpl)

@@ -1157,7 +1157,7 @@
               })
               (makeGoService {
                 pname = "kanban";
-                version = "0.5.0";
+                version = "0.6.0";
                 src = ./kanban;
                 # own hash since goldmark (Markdown) was added; if deps change, set vendorHash = "" and copy the "got:" hash
                 vendorHash = "sha256-nTDLCTfXqDltYFM2lp2S2h0HQg4hU5wh9eYRGogUwLY=";
@@ -1293,7 +1293,7 @@
                 environment.systemPackages = [
                   (pkgs.buildGoModule {
                     pname = "kanban-mcp";
-                    version = "2.0.0";
+                    version = "2.0.1";
                     src = ./kanban-mcp;
                     vendorHash = "sha256-5gILaNa01+rgGAk/WUnpiXY5scqzzleUr7fkYKYkjZE=";
                     env.CGO_ENABLED = 0;

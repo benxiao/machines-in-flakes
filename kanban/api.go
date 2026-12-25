@@ -639,7 +639,7 @@ func (a *App) apiSummary(w http.ResponseWriter, r *http.Request) {
 	for _, x := range all {
 		role := columnRole(x.column)
 		var buckets []string
-		if role != "done" && x.assignee != nil && *x.assignee == claude {
+		if !finished(role) && x.assignee != nil && *x.assignee == claude {
 			buckets = append(buckets, "claude_open")
 		}
 		if role == "blocked" && x.humanLast != nil {
@@ -651,7 +651,7 @@ func (a *App) apiSummary(w http.ResponseWriter, r *http.Request) {
 				buckets = append(buckets, "blocked_answered")
 			}
 		}
-		if len(buckets) == 0 && (role == "done" || human == nil || x.assignee == nil || *x.assignee != *human) {
+		if len(buckets) == 0 && (finished(role) || human == nil || x.assignee == nil || *x.assignee != *human) {
 			continue
 		}
 		c, err := scanCard(a.db.QueryRow(ctx, cardSelect+` WHERE c.id=$1`, x.id))
@@ -659,7 +659,7 @@ func (a *App) apiSummary(w http.ResponseWriter, r *http.Request) {
 			apiError(w, err)
 			return
 		}
-		if role != "done" && human != nil && x.assignee != nil && *x.assignee == *human && c.Overdue {
+		if !finished(role) && human != nil && x.assignee != nil && *x.assignee == *human && c.Overdue {
 			buckets = append(buckets, "user_overdue")
 		}
 		for _, b := range buckets {

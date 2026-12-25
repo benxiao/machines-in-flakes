@@ -61,3 +61,19 @@ Claude works through `kanban-mcp` and the JSON API. Its cards and comments show
 an "AI" tag, and the card page shows the latest session that touched it, with a
 copyable `cd <folder> && claude --resume <id>`. Blocked is where Claude puts a
 card when it needs the user, with a comment saying what it needs.
+
+## Finished cards: Done, Cancelled, archive
+
+A column named Done or Cancelled (also "Canceled") is a finished state: its
+cards are never overdue, don't count as open in Claude's summary, and its cells
+show the newest 5 cards with the rest behind "Show N older". Cancelling a
+repeating card makes no copy (that is how a chore is stopped); moving it to
+Done does. Each board gets a Cancelled column right after Done, once; if the
+user deletes it, it stays deleted.
+
+A card records when it moved into Done or Cancelled (kept when it moves between
+the two, cleared when it moves out). A week later it leaves the board and the
+API's board listing and appears on the board's archive page (the "Archived (N)"
+button); its own page still works, and moving it back to another column puts
+it back on the board. Cards that were already in Done when this shipped started
+their week at the upgrade.

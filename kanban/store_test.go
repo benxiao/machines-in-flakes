@@ -169,7 +169,7 @@ func TestBoardWithoutLanesShowsNoLaneRow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(page.Columns) != 6 || page.Columns[4].Name != "Done" {
+	if len(page.Columns) != 7 || page.Columns[4].Name != "Done" || page.Columns[5].Name != "Cancelled" {
 		t.Fatalf("columns = %+v", page.Columns)
 	}
 	if len(page.Lanes) != 1 || page.Lanes[0].Lane.ID != 0 {

@@ -76,7 +76,7 @@ func registerTools(s *server.MCPServer, t *tools) {
 		mcp.WithString("lane", mcp.Description("Lane (category) name or id, e.g. Balance bot, FPV, Home")),
 		mcp.WithString("assignee", mcp.Description("\"me\" for the user, \"claude\", or a user name")),
 		mcp.WithString("due", mcp.Description("YYYY-MM-DD")),
-		mcp.WithNumber("repeat_days", mcp.Description("Repeat: when moved to Done, a new copy appears due this many days later")),
+		mcp.WithNumber("repeat_days", mcp.Description("Repeat: when moved to Done, a new copy appears due this many days later (moving it to Cancelled stops the repeats)")),
 		mcp.WithString("label", mcp.Description("Label name or id")),
 		mcp.WithNumber("board_id", mcp.Description("Board id; omit for the default board")),
 		mcp.WithString("session_id"), mcp.WithString("cwd"), mcp.WithString("session_url"),

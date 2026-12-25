@@ -80,7 +80,9 @@ type Card struct {
 	SessionCwd    string
 	SessionURL    string
 	CreatedAt     time.Time
-	Old           bool // an older card in a Done cell, hidden until "Show older"
+	Old           bool       // an older card in a Done cell, hidden until "Show older"
+	Column        string     // the column's name
+	FinishedAt    *time.Time // when it moved into Done or Cancelled
 }
 
 // ── Page data structs ─────────────────────────────────────────────────────────
@@ -88,9 +90,10 @@ type Card struct {
 type BoardListPage struct{ Boards []Board }
 
 type BoardViewPage struct {
-	Board   Board
-	Columns []Column
-	Lanes   []LaneRow
+	Board    Board
+	Columns  []Column
+	Lanes    []LaneRow
+	Archived int // finished cards older than archiveAfter, left off the board
 }
 
 type Attachment struct {
@@ -179,6 +182,7 @@ func (a *App) registerRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/", a.handleBoards)
 	mux.HandleFunc("POST /boards", a.handleBoardCreate)
 	mux.HandleFunc("/boards/{id}", a.handleBoardView)
+	mux.HandleFunc("GET /boards/{id}/archive", a.handleArchive)
 	mux.HandleFunc("POST /boards/{id}/delete", a.handleBoardDelete)
 	mux.HandleFunc("POST /boards/{id}/rename", a.handleBoardRename)
 	mux.HandleFunc("POST /boards/{id}/columns", a.handleColumnCreate)
@@ -247,13 +251,15 @@ func seeOther(w http.ResponseWriter, r *http.Request, url string) {
 	http.Redirect(w, r, url, http.StatusSeeOther)
 }
 
-func enrichCard(c *Card) {
+// enrichCard fills the display fields; role is the card's column role (a
+// finished card is never overdue).
+func enrichCard(c *Card, role string) {
 	if c.DueDate != nil {
 		c.DueDateStr = c.DueDate.Format("2006-01-02")
 		// due dates come back as midnight UTC; compare with today's local date
 		y, m, d := time.Now().Date()
 		today := time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
-		c.Overdue = c.DueDate.Before(today)
+		c.Overdue = !finished(role) && c.DueDate.Before(today)
 	}
 }
 
@@ -479,13 +485,12 @@ func (a *App) handleCardEdit(w http.ResponseWriter, r *http.Request) {
 		httpErr(w, err)
 		return
 	}
-	enrichCard(&c)
-
 	var boardID int
 	var boardName, colName string
 	a.db.QueryRow(ctx,
 		`SELECT b.id, b.name, col.name FROM columns col JOIN boards b ON b.id=col.board_id WHERE col.id=$1`,
 		c.ColumnID).Scan(&boardID, &boardName, &colName)
+	enrichCard(&c, columnRole(colName))
 
 	users, _ := a.listUsers(ctx)
 	labels, _ := a.listLabels(ctx)

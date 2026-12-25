@@ -21,13 +21,19 @@ func resumeCommand(cwd, sessionID string) string {
 	return "cd '" + strings.ReplaceAll(cwd, "'", `'\''`) + "' && " + cmd
 }
 
-// columnRole says what a column means by its name: "done", "blocked" or "".
+// columnRole says what a column means by its name: "done", "cancelled",
+// "blocked" or "".
 func columnRole(name string) string {
 	switch strings.ToLower(strings.TrimSpace(name)) {
 	case "done":
 		return "done"
+	case "cancelled", "canceled":
+		return "cancelled"
 	case "blocked":
 		return "blocked"
 	}
 	return ""
 }
+
+// finished says whether a column role ends a card's life: Done or Cancelled.
+func finished(role string) bool { return role == "done" || role == "cancelled" }
