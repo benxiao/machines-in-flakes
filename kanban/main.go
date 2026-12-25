@@ -743,7 +743,16 @@ func (a *App) handleAttachmentUpload(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	if _, err := a.saveUpload(r, id); err != nil && !errors.Is(err, errBadValue) {
+	at, err := a.saveUpload(r, id)
+	if strings.Contains(r.Header.Get("Accept"), "application/json") { // the editor's paste/drop upload
+		if err != nil {
+			apiError(w, err)
+			return
+		}
+		writeJSON(w, 200, map[string]any{"id": at.ID, "url": fmt.Sprintf("/attachments/%d", at.ID), "markdown": attachmentMarkdown(at)})
+		return
+	}
+	if err != nil && !errors.Is(err, errBadValue) {
 		storeErr(w, err)
 		return
 	}
@@ -764,10 +773,15 @@ func (a *App) handleAttachmentServe(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	if mimeType != "" {
+	disposition := "attachment"
+	if inlineImageMIME(mimeType) {
 		w.Header().Set("Content-Type", mimeType)
+		disposition = "inline"
+	} else {
+		w.Header().Set("Content-Type", "application/octet-stream")
 	}
-	w.Header().Set("Content-Disposition", `attachment; filename="`+strings.ReplaceAll(originalName, `"`, `\"`)+`"`)
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Content-Disposition", disposition+`; filename="`+strings.NewReplacer(`"`, "", "\r", "", "\n", "").Replace(originalName)+`"`)
 	http.ServeFile(w, r, filepath.Join(a.uploadDir, stored))
 }
 

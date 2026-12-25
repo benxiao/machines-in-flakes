@@ -126,9 +126,9 @@ textarea { min-height: 80px; resize: vertical; }
 .field label { font-size: 12px; margin-bottom: 3px; }
 .field .static { padding: 7px 0; color: var(--body); }
 .section { margin-top: 32px; }
-.desc { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; white-space: pre-wrap; line-height: 1.6; min-height: 72px; outline: none; cursor: text; overflow-wrap: anywhere; }
-.desc:focus { border-color: var(--primary); }
-.desc:empty::before { content: attr(data-placeholder); color: var(--muted); }
+.section-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.section-head h3 { margin: 0; }
+.desc { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; min-height: 56px; }
 .list { display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; }
 .item { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
 .item-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; flex-wrap: wrap; }
@@ -180,7 +180,7 @@ const baseTmpl = `<!DOCTYPE html>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{{block "title" .}}Kanban{{end}}</title>
 <link rel="preload" href="/static/fonts/inter.woff2?v=` + fontVersion + `" as="font" type="font/woff2" crossorigin>
-<style>{{paletteCSS}}` + css + `</style>
+<style>{{paletteCSS}}` + css + editorCSS + `</style>
 </head>
 <body>
 <header class="topbar">
@@ -202,6 +202,7 @@ function post(url, data) {
 function postJSON(url, data) {
   return fetch(url, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(data)});
 }
+` + editorJS + `
 </script>
 </body>
 </html>`
@@ -431,9 +432,18 @@ const cardViewTmpl = `{{define "title"}}{{.Card.Title}} · Kanban{{end}}
 </div>
 {{end}}{{end}}
 
-<h3>Description</h3>
-<div class="desc" id="card-desc" contenteditable="true" spellcheck="true" data-placeholder="Add a description"
-  onblur="saveField('description', this.innerText.trim())">{{.Card.Description}}</div>
+<div class="section-head"><h3>Description</h3>
+  <button class="btn btn-sm" type="button" id="desc-edit-btn" onclick="editDesc(true)">Edit</button></div>
+<div id="desc-view" class="desc md" ondblclick="editDesc(true)">{{if .Card.Description}}{{md .Card.Description}}{{else}}<span class="muted">No description yet.</span>{{end}}</div>
+<div id="desc-edit" hidden>
+  <div class="editor" data-card="{{.Card.ID}}">` + editorToolbar + `
+    <textarea id="desc-text" rows="8" placeholder="Markdown: **bold**, # heading, - list. Paste or drop photos.">{{.Card.Description}}</textarea>
+  </div>
+  <div class="editor-foot">
+    <button class="btn btn-primary btn-sm" type="button" onclick="saveDesc()">Save</button>
+    <button class="btn btn-cancel btn-sm" type="button" onclick="editDesc(false)">Cancel</button>
+  </div>
+</div>
 
 <div class="section" id="attachments">
   <h3>Attachments <span class="muted">({{len .Attachments}})</span></h3>
@@ -468,13 +478,15 @@ const cardViewTmpl = `{{define "title"}}{{.Card.Title}} · Kanban{{end}}
         <button class="icon-btn danger" type="submit" title="Delete comment" aria-label="Delete comment">×</button>
       </form>
     </div>
-    <div class="item-body">{{.Body}}</div>
+    <div class="md">{{md .Body}}</div>
   </div>
   {{end}}
   </div>{{end}}
   <form method="POST" action="/cards/{{.Card.ID}}/comments">
-    <div class="form-group"><textarea name="body" rows="3" placeholder="Write a comment" required></textarea></div>
-    <button class="btn btn-primary" type="submit">Comment</button>
+    <div class="editor" data-card="{{.Card.ID}}">` + editorToolbar + `
+      <textarea name="body" rows="3" placeholder="Write a comment. Paste or drop photos." required></textarea>
+    </div>
+    <div class="editor-foot"><button class="btn btn-primary" type="submit">Comment</button></div>
   </form>
 </div>
 
@@ -501,6 +513,16 @@ function copyResume(btn) {
     input.select(); document.execCommand('copy'); done();
   }
 }
+function editDesc(on) {
+  document.getElementById('desc-view').hidden = on;
+  document.getElementById('desc-edit-btn').hidden = on;
+  document.getElementById('desc-edit').hidden = !on;
+  if (on) document.getElementById('desc-text').focus();
+}
+function saveDesc() {
+  postJSON('/api/cards/' + CARD_ID + '/update', {field: 'description', value: document.getElementById('desc-text').value})
+    .then(r => { if (r.ok) location.reload(); else r.text().then(alert); });
+}
 function moveTo(colId) {
   postJSON('/api/move', {card_id: CARD_ID, column_id: colId, lane_id: LANE_ID, before_id: 0})
     .then(r => { if (r.ok) location.reload(); else r.text().then(alert); });
@@ -515,7 +537,8 @@ const cardNewTmpl = `{{define "title"}}New card · Kanban{{end}}
 <h2>New card</h2>
 <form method="POST">
   <div class="form-group"><label>Title</label><input type="text" name="title" autofocus required></div>
-  <div class="form-group"><label>Description</label><textarea name="description"></textarea></div>
+  <div class="form-group"><label>Description</label>
+    <div class="editor">` + editorToolbar + `<textarea name="description" rows="5" placeholder="Markdown. Photos can be added once the card exists."></textarea></div></div>
   <div class="form-row">
     <div class="form-group"><label>Type</label>
       <select name="kind">{{range kinds}}<option value="{{.}}" {{if eq . "task"}}selected{{end}}>{{.}}</option>{{end}}</select></div>
@@ -664,6 +687,7 @@ func initTemplates() {
 		},
 		"initials":    initials,
 		"resume":      resumeCommand,
+		"md":          renderMarkdown,
 		"base":        filepath.Base,
 		"navOf":       navOf,
 		"kinds":       func() []string { return []string{"task", "bug", "feature"} },
