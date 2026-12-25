@@ -8,6 +8,7 @@ import (
 	"html/template"
 	"log"
 	"net/http"
+	"path/filepath"
 	"strings"
 )
 
@@ -135,6 +136,15 @@ textarea { min-height: 80px; resize: vertical; }
 .item-body { white-space: pre-wrap; line-height: 1.6; overflow-wrap: anywhere; }
 .att { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .att a { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+
+.stamp { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin: -8px 0 28px; display: flex; flex-direction: column; gap: 8px; }
+.stamp-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.stamp-head strong { color: var(--ink); font-size: 13px; }
+.stamp-head a { margin-left: auto; font-size: 13px; }
+.stamp-meta { display: flex; gap: 6px 10px; flex-wrap: wrap; font-size: 13px; align-items: baseline; }
+code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; color: var(--ink); overflow-wrap: anywhere; }
+.stamp-copy { display: flex; gap: 8px; }
+.stamp-copy input { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; }
 
 /* Labels and users */
 .table-wrap { border: 1px solid var(--line); border-radius: 12px; overflow-x: auto; max-width: 600px; margin-bottom: 24px; }
@@ -408,6 +418,19 @@ const cardViewTmpl = `{{define "title"}}{{.Card.Title}} · Kanban{{end}}
   </div>
 </div>
 
+{{with .LatestStamp}}{{if .SessionID}}
+<div class="stamp">
+  <div class="stamp-head"><span class="who who-ai">AI</span> <strong>Claude session</strong>
+    {{if .URL}}<a href="{{.URL}}" target="_blank" rel="noopener">open on claude.ai</a>{{end}}</div>
+  <div class="stamp-meta"><span class="muted">Folder</span> <code>{{if .Cwd}}{{.Cwd}}{{else}}unknown{{end}}</code>
+    <span class="muted">Session</span> <code>{{.SessionID}}</code></div>
+  {{with resume .Cwd .SessionID}}
+  <div class="stamp-copy"><input type="text" readonly value="{{.}}" id="resume-cmd" onclick="this.select()">
+    <button class="btn btn-sm" type="button" onclick="copyResume(this)">Copy</button></div>
+  {{end}}
+</div>
+{{end}}{{end}}
+
 <h3>Description</h3>
 <div class="desc" id="card-desc" contenteditable="true" spellcheck="true" data-placeholder="Add a description"
   onblur="saveField('description', this.innerText.trim())">{{.Card.Description}}</div>
@@ -440,6 +463,7 @@ const cardViewTmpl = `{{define "title"}}{{.Card.Title}} · Kanban{{end}}
       <strong>{{if .UserName}}{{.UserName}}{{else}}Someone{{end}}</strong>
       {{if eq .UserKind "agent"}}<span class="who who-ai">AI</span>{{end}}
       <span class="muted">{{.CreatedAt}}</span>
+      {{if .SessionID}}<span class="muted" title="{{.SessionCwd}} · session {{.SessionID}}">· {{if .SessionCwd}}{{base .SessionCwd}}{{else}}session{{end}}</span>{{end}}
       <form method="POST" action="/comments/{{.ID}}/delete" class="inline" style="margin-left:auto" onsubmit="return confirm('Delete this comment?')">
         <button class="icon-btn danger" type="submit" title="Delete comment" aria-label="Delete comment">×</button>
       </form>
@@ -467,6 +491,15 @@ function enterBlurs(e) { if (e.key === 'Enter') { e.preventDefault(); e.target.b
 function saveField(field, value) {
   postJSON('/api/cards/' + CARD_ID + '/update', {field: field, value: String(value)})
     .then(r => { if (!r.ok) r.text().then(alert); });
+}
+function copyResume(btn) {
+  const input = document.getElementById('resume-cmd');
+  const done = () => { btn.textContent = 'Copied'; setTimeout(() => btn.textContent = 'Copy', 1500); };
+  if (navigator.clipboard && window.isSecureContext) {
+    navigator.clipboard.writeText(input.value).then(done);
+  } else { // plain http: the clipboard API is off, fall back to a selection copy
+    input.select(); document.execCommand('copy'); done();
+  }
 }
 function moveTo(colId) {
   postJSON('/api/move', {card_id: CARD_ID, column_id: colId, lane_id: LANE_ID, before_id: 0})
@@ -630,6 +663,8 @@ func initTemplates() {
 			return *p
 		},
 		"initials":    initials,
+		"resume":      resumeCommand,
+		"base":        filepath.Base,
 		"navOf":       navOf,
 		"kinds":       func() []string { return []string{"task", "bug", "feature"} },
 		"paletteCSS":  func() template.CSS { return template.CSS(paletteCSS()) },

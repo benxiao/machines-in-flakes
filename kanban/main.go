@@ -200,6 +200,14 @@ func (a *App) registerRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /lanes/{id}/delete", a.handleLaneDelete)
 	mux.HandleFunc("POST /lanes/{id}/move", a.handleLaneMove)
 	mux.HandleFunc("GET /static/fonts/{name}", handleFont)
+	mux.HandleFunc("GET /api/v1/boards", a.apiBoards)
+	mux.HandleFunc("GET /api/v1/boards/{id}", a.apiBoard)
+	mux.HandleFunc("GET /api/v1/cards/{id}", a.apiGetCard)
+	mux.HandleFunc("POST /api/v1/cards", a.apiCreateCard)
+	mux.HandleFunc("PATCH /api/v1/cards/{id}", a.apiPatchCard)
+	mux.HandleFunc("POST /api/v1/cards/{id}/comments", a.apiAddComment)
+	mux.HandleFunc("POST /api/v1/cards/{id}/attachments", a.apiUploadAttachment)
+	mux.HandleFunc("GET /api/v1/summary", a.apiSummary)
 	mux.HandleFunc("/labels", a.handleLabels)
 	mux.HandleFunc("POST /labels", a.handleLabelCreate)
 	mux.HandleFunc("POST /labels/{id}/delete", a.handleLabelDelete)
@@ -239,7 +247,9 @@ func seeOther(w http.ResponseWriter, r *http.Request, url string) {
 func enrichCard(c *Card) {
 	if c.DueDate != nil {
 		c.DueDateStr = c.DueDate.Format("2006-01-02")
-		today := time.Now().Truncate(24 * time.Hour)
+		// due dates come back as midnight UTC; compare with today's local date
+		y, m, d := time.Now().Date()
+		today := time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
 		c.Overdue = c.DueDate.Before(today)
 	}
 }
@@ -681,49 +691,58 @@ func (a *App) handleCommentCreate(w http.ResponseWriter, r *http.Request) {
 
 // ── Attachment handlers ───────────────────────────────────────────────────────
 
+// saveUpload stores the "file" field of a multipart request as an attachment.
+func (a *App) saveUpload(r *http.Request, cardID int) (Attachment, error) {
+	var at Attachment
+	if err := r.ParseMultipartForm(32 << 20); err != nil {
+		return at, fmt.Errorf("%w: %v", errBadValue, err)
+	}
+	file, header, err := r.FormFile("file")
+	if err != nil {
+		return at, fmt.Errorf("%w: no file", errBadValue)
+	}
+	defer file.Close()
+	var exists bool
+	if err := a.db.QueryRow(r.Context(), `SELECT EXISTS (SELECT 1 FROM cards WHERE id=$1)`, cardID).Scan(&exists); err != nil {
+		return at, err
+	}
+	if !exists {
+		return at, errNotFound
+	}
+	stored := fmt.Sprintf("%d%s", time.Now().UnixNano(), filepath.Ext(header.Filename))
+	dst := filepath.Join(a.uploadDir, stored)
+	out, err := os.Create(dst)
+	if err != nil {
+		return at, err
+	}
+	n, err := io.Copy(out, file)
+	out.Close()
+	if err != nil {
+		os.Remove(dst)
+		return at, err
+	}
+	at = Attachment{CardID: cardID, OriginalName: header.Filename, SizeBytes: n, MimeType: header.Header.Get("Content-Type")}
+	if at.MimeType == "" {
+		at.MimeType = "application/octet-stream"
+	}
+	err = a.db.QueryRow(r.Context(),
+		`INSERT INTO card_attachments (card_id, filename, original_name, size_bytes, mime_type)
+		 VALUES ($1,$2,$3,$4,$5) RETURNING id`,
+		cardID, stored, at.OriginalName, n, at.MimeType).Scan(&at.ID)
+	if err != nil {
+		os.Remove(dst)
+	}
+	return at, err
+}
+
 func (a *App) handleAttachmentUpload(w http.ResponseWriter, r *http.Request) {
 	id, ok := parseID(r)
 	if !ok {
 		http.NotFound(w, r)
 		return
 	}
-	if err := r.ParseMultipartForm(256 << 20); err != nil {
-		httpErr(w, err)
-		return
-	}
-	file, header, err := r.FormFile("file")
-	if err != nil {
-		seeOther(w, r, fmt.Sprintf("/cards/%d", id))
-		return
-	}
-	defer file.Close()
-
-	ext := filepath.Ext(header.Filename)
-	stored := fmt.Sprintf("%d%s", time.Now().UnixNano(), ext)
-	dst := filepath.Join(a.uploadDir, stored)
-	out, err := os.Create(dst)
-	if err != nil {
-		httpErr(w, err)
-		return
-	}
-	n, err := io.Copy(out, file)
-	out.Close()
-	if err != nil {
-		os.Remove(dst)
-		httpErr(w, err)
-		return
-	}
-	mimeType := header.Header.Get("Content-Type")
-	if mimeType == "" {
-		mimeType = "application/octet-stream"
-	}
-	_, err = a.db.Exec(r.Context(),
-		`INSERT INTO card_attachments (card_id, filename, original_name, size_bytes, mime_type)
-		 VALUES ($1,$2,$3,$4,$5)`,
-		id, stored, header.Filename, n, mimeType)
-	if err != nil {
-		os.Remove(dst)
-		httpErr(w, err)
+	if _, err := a.saveUpload(r, id); err != nil && !errors.Is(err, errBadValue) {
+		storeErr(w, err)
 		return
 	}
 	seeOther(w, r, fmt.Sprintf("/cards/%d#attachments", id))
