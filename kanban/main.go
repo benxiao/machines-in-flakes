@@ -80,6 +80,7 @@ type Card struct {
 	SessionCwd    string
 	SessionURL    string
 	CreatedAt     time.Time
+	Old           bool // an older card in a Done cell, hidden until "Show older"
 }
 
 // ── Page data structs ─────────────────────────────────────────────────────────

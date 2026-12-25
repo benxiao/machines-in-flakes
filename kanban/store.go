@@ -49,7 +49,11 @@ type Lane struct {
 type Cell struct {
 	ColumnID int
 	Cards    []Card
+	Older    int // Done cells: how many cards are hidden behind "Show older"
 }
+
+// doneShown is how many of the newest cards a Done cell shows.
+const doneShown = 5
 
 // LaneRow is one swimlane: a cell per column, in column order.
 type LaneRow struct {
@@ -380,6 +384,24 @@ func (a *App) boardData(ctx context.Context, boardID int) (BoardViewPage, error)
 		}
 		noLane.Cells[ci].Cards = append(noLane.Cells[ci].Cards, c)
 	}
+	// Done cells keep their newest doneShown cards in view (moves append at
+	// the end, so the newest are last); the rest wait behind "Show older".
+	markOld := func(row *LaneRow) {
+		for i := range row.Cells {
+			if columnRole(page.Columns[i].Name) != "done" || len(row.Cells[i].Cards) <= doneShown {
+				continue
+			}
+			cell := &row.Cells[i]
+			cell.Older = len(cell.Cards) - doneShown
+			for j := 0; j < cell.Older; j++ {
+				cell.Cards[j].Old = true
+			}
+		}
+	}
+	for i := range page.Lanes {
+		markOld(&page.Lanes[i])
+	}
+	markOld(&noLane)
 	// Shown when it holds cards, and on a board without lanes (else there is
 	// nowhere to add a card).
 	show := len(lanes) == 0

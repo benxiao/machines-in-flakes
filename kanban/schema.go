@@ -148,7 +148,7 @@ var defaultLanes = []string{"Balance bot", "Arm bot", "FPV", "Athena", "Home"}
 // seed adds what the shared board needs, safely on every start:
 //   - the agent user "Claude"
 //   - once: existing cards without an assignee go to the single human
-//   - the default lanes on the default board, if it has no lanes
+//   - once: the default lanes on the default board, if it has no lanes
 func (a *App) seed(ctx context.Context) error {
 	if _, err := a.db.Exec(ctx, `
 		INSERT INTO users (name, kind)
@@ -175,6 +175,17 @@ func (a *App) seed(ctx context.Context) error {
 		return nil
 	}
 	if err != nil {
+		return err
+	}
+	// Once only: lanes the user deletes later stay deleted.
+	var seeded bool
+	if err := a.db.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM kanban_meta WHERE key='default_lanes')`).Scan(&seeded); err != nil {
+		return err
+	}
+	if seeded {
+		return nil
+	}
+	if _, err := a.db.Exec(ctx, `INSERT INTO kanban_meta (key, value) VALUES ('default_lanes', 'done') ON CONFLICT DO NOTHING`); err != nil {
 		return err
 	}
 	var lanes int

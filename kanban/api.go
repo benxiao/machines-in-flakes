@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -424,6 +423,7 @@ func (a *App) apiPatchCard(w http.ResponseWriter, r *http.Request) {
 		apiError(w, err)
 		return
 	}
+	// First check every field, so a bad one changes nothing; then apply.
 	str := func(k string) (string, error) {
 		var v *string
 		if err := json.Unmarshal(req[k], &v); err != nil {
@@ -445,74 +445,92 @@ func (a *App) apiPatchCard(w http.ResponseWriter, r *http.Request) {
 		}
 		return strconv.Itoa(*p)
 	}
-	keys := make([]string, 0, len(req))
+	type change struct{ field, value string }
+	var changes []change
+	var moveTo *int // new column
+	laneSet, newLane := false, laneID
 	for k := range req {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys) // "column" before "lane", so a lane change lands in the new column
-	for _, k := range keys {
-		var field, value string
+		var v string
 		switch k {
-		case "title", "description", "kind":
-			field = k
-			value, err = str(k)
+		case "title", "description":
+			if v, err = str(k); err == nil && k == "title" && strings.TrimSpace(v) == "" {
+				err = fmt.Errorf("%w: title is empty", errBadValue)
+			}
+			changes = append(changes, change{k, v})
+		case "kind":
+			if v, err = str(k); err == nil && !validKinds[v] {
+				err = fmt.Errorf("%w: kind must be bug, feature or task", errBadValue)
+			}
+			changes = append(changes, change{k, v})
 		case "due":
-			field = "due_date"
-			value, err = str(k)
+			if v, err = str(k); err == nil {
+				_, err = parseDue(v)
+			}
+			changes = append(changes, change{"due_date", v})
 		case "repeat_days":
-			field = k
 			var n *int
-			if err = json.Unmarshal(req[k], &n); err == nil && n != nil && *n != 0 {
-				value = strconv.Itoa(*n)
+			if err = json.Unmarshal(req[k], &n); err != nil || (n != nil && *n < 0) {
+				err = fmt.Errorf("%w: repeat_days must be a whole number, 0 to stop", errBadValue)
+			} else if n != nil && *n > 0 {
+				v = strconv.Itoa(*n)
 			}
+			changes = append(changes, change{k, v})
 		case "assignee", "label":
-			var v ref
-			if v, err = refOf(k); err == nil {
-				var p *int
+			var rv ref
+			var p *int
+			if rv, err = refOf(k); err == nil {
 				if k == "assignee" {
-					p, err = a.resolveUser(ctx, v)
+					p, err = a.resolveUser(ctx, rv)
 				} else {
-					p, err = a.resolveLabel(ctx, v)
+					p, err = a.resolveLabel(ctx, rv)
 				}
-				field, value = k+"_id", idStr(p)
 			}
+			changes = append(changes, change{k + "_id", idStr(p)})
 		case "lane":
-			var v ref
-			if v, err = refOf(k); err == nil && v != "" {
+			var rv ref
+			laneSet, newLane = true, nil
+			if rv, err = refOf(k); err == nil && rv != "" {
 				var lanes []named
 				if lanes, err = a.boardLaneNames(ctx, board); err == nil {
 					var l int
-					l, err = resolve("lane", v, lanes)
-					value = strconv.Itoa(l)
+					l, err = resolve("lane", rv, lanes)
+					newLane = &l
 				}
 			}
-			field = "lane_id"
 		case "column":
-			var v ref
+			var rv ref
 			var cols []named
-			if v, err = refOf(k); err == nil {
+			if rv, err = refOf(k); err == nil {
 				if cols, err = a.boardColumns(ctx, board); err == nil {
 					var c int
-					if c, err = resolve("column", v, cols); err == nil && c != colID {
-						err = a.moveCard(ctx, id, c, laneID, 0)
+					if c, err = resolve("column", rv, cols); err == nil && c != colID {
+						moveTo = &c
 					}
 				}
 			}
-			if err != nil {
-				apiError(w, err)
-				return
-			}
-			continue
 		default:
 			err = fmt.Errorf("%w: %s (use title, description, kind, assignee, due, lane, label, repeat_days, column)", errBadField, k)
-		}
-		if err == nil {
-			err = a.updateCardField(ctx, id, field, value)
 		}
 		if err != nil {
 			apiError(w, err)
 			return
 		}
+	}
+	for _, c := range changes {
+		if err := a.updateCardField(ctx, id, c.field, c.value); err != nil {
+			apiError(w, err)
+			return
+		}
+	}
+	// The move goes last, so a repeat copy made by moving into Done has the new text.
+	if moveTo != nil {
+		err = a.moveCard(ctx, id, *moveTo, newLane, 0)
+	} else if laneSet {
+		err = a.updateCardField(ctx, id, "lane_id", idStr(newLane))
+	}
+	if err != nil {
+		apiError(w, err)
+		return
 	}
 	out, err := a.apiCardByID(r, id)
 	if err != nil {

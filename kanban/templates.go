@@ -109,6 +109,10 @@ textarea { min-height: 80px; resize: vertical; }
 .card.drop-before { box-shadow: 0 -3px 0 var(--accent); }
 .card-top { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .card-top .who { margin-left: auto; }
+.card.old { display: none; }
+.cell.show-old .card.old { display: flex; }
+.show-older { background: none; border: 1px dashed var(--line); border-radius: 8px; color: var(--muted); font: inherit; font-size: 12px; padding: 4px; cursor: pointer; }
+.show-older:hover { color: var(--ink); border-color: var(--line-input); }
 .card-title { color: var(--ink); font-weight: 500; line-height: 1.35; overflow-wrap: anywhere; }
 .card-title:hover { color: var(--accent); text-decoration: none; }
 .card-foot { display: flex; align-items: center; gap: 8px; }
@@ -275,8 +279,9 @@ const boardViewTmpl = `{{define "title"}}{{.Board.Name}} · Kanban{{end}}
     {{range $i, $cell := .Cells}}
     <div class="cell" data-col-id="{{.ColumnID}}" data-lane-id="{{$lane.ID}}" data-col-name="{{(index $.Columns $i).Name}}"
       ondragover="cellOver(event)" ondragleave="cellLeave(event)" ondrop="cellDrop(event)">
+      {{if .Older}}<button type="button" class="show-older" onclick="this.closest('.cell').classList.add('show-old'); this.remove()">Show {{.Older}} older</button>{{end}}
       {{range .Cards}}
-      <div class="card" draggable="true" data-card-id="{{.ID}}"
+      <div class="card{{if .Old}} old{{end}}" draggable="true" data-card-id="{{.ID}}"
         ondragstart="dragStart(event)" ondragend="dragEnd(event)" ondragover="cardOver(event)" ondragleave="cardLeave(event)">
         <div class="card-top">
           <span class="chip kind-{{.Kind}}">{{.Kind}}</span>
@@ -503,7 +508,6 @@ const cardViewTmpl = `{{define "title"}}{{.Card.Title}} · Kanban{{end}}
 </div>
 <script>
 const CARD_ID = {{.Card.ID}};
-const LANE_ID = {{deref .Card.LaneID}};
 function enterBlurs(e) { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); } }
 function saveField(field, value) {
   postJSON('/api/cards/' + CARD_ID + '/update', {field: field, value: String(value)})
@@ -529,7 +533,7 @@ function saveDesc() {
     .then(r => { if (r.ok) location.reload(); else r.text().then(alert); });
 }
 function moveTo(colId) {
-  postJSON('/api/move', {card_id: CARD_ID, column_id: colId, lane_id: LANE_ID, before_id: 0})
+  postJSON('/api/move', {card_id: CARD_ID, column_id: colId, before_id: 0}) // no lane_id: keep the card's current lane
     .then(r => { if (r.ok) location.reload(); else r.text().then(alert); });
 }
 </script>
