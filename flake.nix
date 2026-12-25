@@ -471,6 +471,7 @@
       packages.x86_64-linux.locmodel = locmodel;
       packages.x86_64-linux.comfy-desktop = comfy-desktop;
       packages.x86_64-linux.bambu-studio = bambu-studio;
+      checks.x86_64-linux.athena-backup = import ./athena-backup/test.nix { pkgs = nixpkgs.legacyPackages.x86_64-linux; };
 
       nixosConfigurations =
         let
@@ -774,6 +775,8 @@
                 # ensureUsers role; ordering after postgresql.service alone races it on first start
                 after = [ "network.target" "postgresql.target" ];
                 requires = [ "postgresql.target" ];
+                # its data is a dataset on blue2t; don't start on an empty folder without it
+                unitConfig.AssertPathIsMountPoint = "/var/lib/${pname}";
                 environment = {
                   ${listenEnvVar} = listenPort;
                   ${dbDsnEnvVar} = "host=/run/postgresql dbname=${dbName} user=${svcUser} sslmode=disable";
@@ -1043,6 +1046,12 @@
                       autosnap = true;
                       autoprune = true;
                     };
+                    # Frigate deletes old recordings itself; snapshots would
+                    # keep them on disk for months.
+                    templates.unmanaged = {
+                      autosnap = false;
+                      autoprune = false;
+                    };
                     datasets = {
                       "blue2t".useTemplate = [ "production" ];
                       "blue2t".recursive = true;
@@ -1050,6 +1059,7 @@
                       "c7".recursive = true;
                       # Overrides the recursive c7 entry; sanoid applies
                       # sections in file order and [c7] sorts first.
+                      "c7/frigate".useTemplate = [ "unmanaged" ];
                       "c7/tv".useTemplate = [ "media" ];
                       "exos12".useTemplate = [ "production" ];
                       "exos12".recursive = true;
@@ -1076,17 +1086,26 @@
                   };
 
                   # Nightly dumps for the app databases; kept as plain
-                  # pg_dump SQL (current + previous) rather than relying on
-                  # ZFS snapshots, which don't cover this pool.
+                  # pg_dump SQL (current + previous) next to the ZFS snapshots,
+                  # so a dump can be restored into another Postgres version.
                   services.postgresqlBackup = {
                     enable = true;
                     databases = [ "filebrowser" "fpv_manager" "kanban" "stl_review" ];
                     compression = "zstd";
                   };
 
+                  # Both are datasets on blue2t. Without them Postgres would create
+                  # a new empty database, and the dumps would land on the system drive.
+                  systemd.services.postgresql.unitConfig.AssertPathIsMountPoint = "/var/lib/postgresql";
+                  systemd.services.postgresqlBackup-filebrowser.unitConfig.AssertPathIsMountPoint = "/var/backup/postgresql";
+                  systemd.services.postgresqlBackup-fpv_manager.unitConfig.AssertPathIsMountPoint = "/var/backup/postgresql";
+                  systemd.services.postgresqlBackup-kanban.unitConfig.AssertPathIsMountPoint = "/var/backup/postgresql";
+                  systemd.services.postgresqlBackup-stl_review.unitConfig.AssertPathIsMountPoint = "/var/backup/postgresql";
+
                   systemd.services.restart-broken-containers-after-reboot = {
                     wantedBy = [ "multi-user.target" ];
                     after = [
+                      "zfs-mount.service"
                       "docker.service"
                       "zfs-import-blue2t.service"
                       "zfs-import-c7.service"
@@ -1104,7 +1123,7 @@
                     script = ''
                       for app in nut
                       do
-                        if ! cd /home/rxiao/$app 2>/dev/null; then
+                        if ! cd /apps/stacks/$app 2>/dev/null; then
                           echo "$app: directory not found, skipping"
                           continue
                         fi
@@ -1227,12 +1246,22 @@
                 # home is 0700; also lets Claude read the screenshots without sudo
                 systemd.services.stl-review.serviceConfig.User = lib.mkForce "rxiao";
               })
+              # What isn't on another pool yet: the apps' data, and the system drive with /home.
+              (import ./athena-backup/module.nix {
+                dest = "exos12/backup";
+                trees."blue2t/apps" = "apps";
+                # Below zroot/root there are only Docker's image layers.
+                only."zroot/root" = "root";
+              })
               (makeRouterMonitorModule { })
               nvidiaModule
               (makeGpuClockLockModule { minClockMHz = 300; maxClockMHz = 900; })
               # ai-memory CLI for Claude Code hooks (the server runs in docker, ~/ai-memory)
               { environment.systemPackages = [ ai-memory.packages.x86_64-linux.default ]; }
               (makeStorageModule {
+                # by ID: blue2t has an NVMe too, so nvme0/nvme1 can swap over
+                swapDevice = "/dev/disk/by-uuid/146198a5-e767-452d-8746-089d48abed38";
+                bootDevice = "/dev/disk/by-uuid/31E8-3EA2";
                 extraPools = [ "blue2t" "c7" "exos12" "exos16" "tm1t" ];
               })
               (makeServerModule { })
