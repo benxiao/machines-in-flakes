@@ -208,6 +208,8 @@ func (a *App) registerRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/cards/{id}/comments", a.apiAddComment)
 	mux.HandleFunc("POST /api/v1/cards/{id}/attachments", a.apiUploadAttachment)
 	mux.HandleFunc("GET /api/v1/summary", a.apiSummary)
+	mux.HandleFunc("GET /api/v1/labels", a.apiLabels)
+	mux.HandleFunc("GET /api/v1/users", a.apiUsers)
 	mux.HandleFunc("/labels", a.handleLabels)
 	mux.HandleFunc("POST /labels", a.handleLabelCreate)
 	mux.HandleFunc("POST /labels/{id}/delete", a.handleLabelDelete)

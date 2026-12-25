@@ -199,3 +199,17 @@ func TestAPIBoard(t *testing.T) {
 		t.Fatalf("boards = %+v", list)
 	}
 }
+
+func TestAPILabelsAndUsers(t *testing.T) {
+	a := newTestApp(t)
+	apiWorld(t, a)
+	mustExec(t, a, `INSERT INTO labels(name,color) VALUES ('Drone','#123456')`)
+	var labels []struct{ Name, Color string }
+	if code := apiDo(t, a, "GET", "/api/v1/labels", nil, &labels); code != 200 || len(labels) != 1 || labels[0].Name != "Drone" {
+		t.Fatalf("labels: %d %+v", code, labels)
+	}
+	var users []struct{ Name, Kind string }
+	if code := apiDo(t, a, "GET", "/api/v1/users", nil, &users); code != 200 || len(users) != 2 {
+		t.Fatalf("users: %d %+v", code, users)
+	}
+}

@@ -650,3 +650,29 @@ func (a *App) apiSummary(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, 200, out)
 }
+
+func (a *App) apiLabels(w http.ResponseWriter, r *http.Request) {
+	labels, err := a.listLabels(r.Context())
+	if err != nil {
+		apiError(w, err)
+		return
+	}
+	out := []map[string]any{}
+	for _, l := range labels {
+		out = append(out, map[string]any{"id": l.ID, "name": l.Name, "color": l.Color})
+	}
+	writeJSON(w, 200, out)
+}
+
+func (a *App) apiUsers(w http.ResponseWriter, r *http.Request) {
+	users, err := a.listUsers(r.Context())
+	if err != nil {
+		apiError(w, err)
+		return
+	}
+	out := []map[string]any{}
+	for _, u := range users {
+		out = append(out, map[string]any{"id": u.ID, "name": u.Name, "kind": u.Kind})
+	}
+	writeJSON(w, 200, out)
+}
