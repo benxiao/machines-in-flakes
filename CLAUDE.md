@@ -58,7 +58,7 @@ The four services below are built with `buildGoModule` and run via `makeGoServic
 | Service | Port | Notes |
 |---------|------|-------|
 | `fpv-manager` | 10091 | Drone inventory manager |
-| `kanban` | 10092 | Shared board for the user and Claude: swimlanes (categories), assignee, type, Markdown + photos, repeating cards, session stamps; JSON API under `/api/v1` (see `kanban/DESIGN.md`) |
+| `kanban` | 10092 | Shared board for the user and Claude: swimlanes (categories), assignee, type, Markdown + photos, repeating cards, Done/Cancelled cards archived after a week, session stamps; JSON API under `/api/v1` (see `kanban/DESIGN.md`) |
 | `filebrowser` | 10094 | File browser written in this repo (Torrents tab, WebXR VR player, per-track playback speed); runs as user `rxiao` so it can read user files |
 | `stl-review` | 10095 | 3D print viewer + annotation tool; runs as user `rxiao`; see `stl-review/README.md` for the API and data model |
 

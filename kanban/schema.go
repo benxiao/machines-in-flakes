@@ -89,6 +89,7 @@ CREATE INDEX IF NOT EXISTS idx_attachments_card ON card_attachments(card_id);
 
 // schemaShared: the shared-board migrations (2026-12-25). Additive and idempotent.
 const schemaShared = `
+ALTER TABLE cards ADD COLUMN IF NOT EXISTS finished_at TIMESTAMPTZ;
 CREATE TABLE IF NOT EXISTS lanes (
     id         SERIAL PRIMARY KEY,
     board_id   INTEGER NOT NULL REFERENCES boards(id) ON DELETE CASCADE,
@@ -177,6 +178,21 @@ func (a *App) seed(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	if err := a.seedCancelled(ctx); err != nil {
+		return err
+	}
+	// Once: cards already in Done/Cancelled start their week on the board now.
+	if tag, err := a.db.Exec(ctx, `INSERT INTO kanban_meta (key, value) VALUES ('finished_at_backfill', 'done') ON CONFLICT DO NOTHING`); err != nil {
+		return err
+	} else if tag.RowsAffected() == 1 {
+		if _, err := a.db.Exec(ctx, `
+			UPDATE cards c SET finished_at = NOW()
+			FROM columns col
+			WHERE col.id = c.column_id AND c.finished_at IS NULL
+			  AND lower(trim(col.name)) IN ('done', 'cancelled', 'canceled')`); err != nil {
+			return err
+		}
+	}
 	// Once only: lanes the user deletes later stay deleted.
 	var seeded bool
 	if err := a.db.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM kanban_meta WHERE key='default_lanes')`).Scan(&seeded); err != nil {
@@ -220,4 +236,58 @@ func (a *App) defaultBoardID(ctx context.Context) (int, error) {
 		return 0, errNoBoard
 	}
 	return id, err
+}
+
+// seedCancelled adds a Cancelled column right after Done on every board that
+// has Done but no Cancelled. Once only: a Cancelled column the user deletes
+// stays deleted.
+func (a *App) seedCancelled(ctx context.Context) error {
+	tag, err := a.db.Exec(ctx, `INSERT INTO kanban_meta (key, value) VALUES ('cancelled_column', 'done') ON CONFLICT DO NOTHING`)
+	if err != nil || tag.RowsAffected() == 0 {
+		return err
+	}
+	rows, err := a.db.Query(ctx, `SELECT board_id, name, position FROM columns ORDER BY board_id, position`)
+	if err != nil {
+		return err
+	}
+	type col struct {
+		board, pos int
+		name       string
+	}
+	var cols []col
+	for rows.Next() {
+		var c col
+		if err := rows.Scan(&c.board, &c.name, &c.pos); err != nil {
+			rows.Close()
+			return err
+		}
+		cols = append(cols, c)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	donePos, hasCancelled := map[int]int{}, map[int]bool{}
+	for _, c := range cols {
+		switch columnRole(c.name) {
+		case "done":
+			if _, ok := donePos[c.board]; !ok {
+				donePos[c.board] = c.pos
+			}
+		case "cancelled":
+			hasCancelled[c.board] = true
+		}
+	}
+	for board, pos := range donePos {
+		if hasCancelled[board] {
+			continue
+		}
+		if _, err := a.db.Exec(ctx, `UPDATE columns SET position = position + 1 WHERE board_id=$1 AND position > $2`, board, pos); err != nil {
+			return err
+		}
+		if _, err := a.db.Exec(ctx, `INSERT INTO columns (board_id, name, position) VALUES ($1, 'Cancelled', $2)`, board, pos+1); err != nil {
+			return err
+		}
+	}
+	return nil
 }
