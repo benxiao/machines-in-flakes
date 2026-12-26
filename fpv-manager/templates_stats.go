@@ -27,9 +27,10 @@ const statsTmpl = `{{define "content"}}
 .bar-last { flex:0 0 110px;font-size:12px;color:var(--muted);text-align:right;white-space:nowrap; }
 .bar-last.warn { color:var(--warn); }
 .bar-row.dim { opacity:.5; }
+.usage > summary { cursor:pointer;font-size:15px;font-weight:600;color:var(--ink);padding:8px 0; }
 .stats-grid { display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 40px;align-items:start; }
 .stats-grid .section { margin-bottom:32px; }
-@media (max-width:1000px){ .stats-grid { grid-template-columns:1fr; } }
+@media (max-width:1000px){ .stats-grid { grid-template-columns:minmax(0,1fr); } }
 @media (max-width:640px){ .stat-cards{flex-wrap:nowrap;gap:8px} .stat-card{flex:1 1 0;min-width:0;padding:10px 12px} .stat-card .num{font-size:22px} .bar-name{flex-basis:120px} .bar-last{flex-basis:70px} .heat-cell{width:11px;height:11px} .heatmap,.heat-col{gap:3px} }
 </style>
 <div class="page-header">
@@ -98,8 +99,8 @@ const statsTmpl = `{{define "content"}}
 </div>
 </div>
 
-<div class="section" id="usage">
-<h3 style="margin-bottom:4px">How the app is used <span class="muted" style="font-weight:400;font-size:12px">(last {{if lt .Usage.Days 90}}{{.Usage.Days}} day{{if ne .Usage.Days 1}}s{{end}}{{else}}90 days{{end}}{{if .Usage.Since}}, tracking since {{.Usage.Since}}{{end}})</span></h3>
+<details class="section usage" id="usage">
+<summary>How the app is used <span class="muted" style="font-weight:400;font-size:12px">(last {{if lt .Usage.Days 90}}{{.Usage.Days}} day{{if ne .Usage.Days 1}}s{{end}}{{else}}90 days{{end}}{{if .Usage.Since}}, tracking since {{.Usage.Since}}{{end}})</span></summary>
 {{if not .Usage.Since}}<p class="muted">Nothing recorded yet — page views and actions are counted from now on.</p>
 {{else}}
 <div class="stats-grid">
@@ -131,5 +132,6 @@ const statsTmpl = `{{define "content"}}
 </div>
 </div>
 {{end}}
-</div>
+</details>
+<script>document.querySelectorAll('.heatmap-wrap').forEach(function(h){ h.scrollLeft = h.scrollWidth; });</script>
 {{end}}`

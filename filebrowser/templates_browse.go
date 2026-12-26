@@ -28,6 +28,11 @@ const browseTmpl = `{{define "content"}}
         {{else}}<a href="{{browseURL $b.Path}}">{{$b.Name}}</a>{{end}}
         {{end}}
       </div>
+      {{if or .Files .Subdirs}}<div class="folder-find" role="search">
+        <span class="search-ico">{{icon "search"}}</span>
+        <input id="folder-find" type="text" placeholder="Find in this folder…" aria-label="Find in this folder" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" oninput="applyExtFilter()" onkeydown="folderFindKey(event)">
+        <button id="folder-find-clear" class="folder-find-x" data-track="folder-find-clear" onclick="clearFolderFind()" title="Clear" aria-label="Clear" hidden>{{icon "x"}}</button>
+      </div>{{end}}
       <div class="toolbar">
         {{if and .IsAdmin (not .InArchive)}}<label class="btn btn-sm" id="upload-btn" style="cursor:pointer;margin:0" title="Upload files to this folder" aria-label="Upload">{{icon "upload"}}<span class="tb-label">Upload</span><input type="file" id="upload-input" multiple style="display:none" onchange="uploadFiles(this.files)"></label><span id="upload-status" style="display:none;color:var(--muted);font-size:13px;white-space:nowrap"></span>{{end}}
         {{if and .IsAdmin (not .InArchive)}}<button id="btn-new-folder" class="btn btn-sm" onclick="createFolder()" title="Create a new subdirectory in this folder" aria-label="New folder">{{icon "folder-plus"}}<span class="tb-label">New folder</span></button>{{end}}
@@ -55,6 +60,7 @@ const browseTmpl = `{{define "content"}}
         </div>
       </div>
     </div>
+    <div id="folder-find-status" class="folder-find-status" role="status" hidden></div>
     {{if and (not .Subdirs) (not .Files)}}
     <p class="muted">This directory is empty.</p>
     {{else}}
@@ -290,6 +296,7 @@ function setCheck(c, on) {
   if (card) card.classList.toggle('grid-checked', on);
 }
 function extOf(c) { return c.dataset.ext || ''; }
+// What the page shows is the extension filter and the name search together.
 // Extension filter: null shows everything, otherwise a Set of keys to show.
 // Folders filter under the 'dir' key (real extensions start with '.' or are
 // '' for extensionless files, so it can't collide). Transient — resets on
@@ -298,7 +305,52 @@ var extFilter = null;
 function fileRowEl(c) { return c.closest('tr') || c.closest('.grid-card'); }
 function filterKey(c) { return c.dataset.type === 'dir' ? 'dir' : extOf(c); }
 function isFiltered(c) {
-  return extFilter !== null && !extFilter.has(filterKey(c));
+  return (extFilter !== null && !extFilter.has(filterKey(c))) || !folderFindMatch(baseName(c.value));
+}
+// Find in this folder: every word must appear somewhere in the name, in any
+// order. Works on the rows already on the page, so it needs no search index.
+// NFC because names from macOS arrive decomposed (e + accent).
+function baseName(p) { return p.replace(/\/+$/, '').split('/').pop(); }
+function findText(s) { return s.normalize('NFC').toLowerCase(); }
+function folderFindTerms() {
+  var q = document.getElementById('folder-find');
+  return q ? findText(q.value).split(/\s+/).filter(Boolean) : [];
+}
+var _findTerms = [];
+function folderFindMatch(name) {
+  if (!_findTerms.length) return true;
+  name = findText(name);
+  return _findTerms.every(function(t) { return name.indexOf(t) >= 0; });
+}
+function clearFolderFind() {
+  var q = document.getElementById('folder-find');
+  q.value = '';
+  applyExtFilter();
+  q.focus();
+}
+function folderFindKey(e) {
+  if (e.key === 'Escape' && e.target.value) { e.stopPropagation(); clearFolderFind(); }
+  else if (e.key === 'Enter') e.target.blur(); // puts the phone keyboard away
+}
+function updateFindStatus() {
+  var st = document.getElementById('folder-find-status');
+  var x = document.getElementById('folder-find-clear');
+  if (!st || !x) return;
+  x.hidden = !document.getElementById('folder-find').value;
+  st.hidden = !_findTerms.length;
+  if (st.hidden) return;
+  var tracks = document.getElementById('view-tracks');
+  var shown, total;
+  if (tracks && tracks.style.display !== 'none') {
+    var rows = Array.from(tracks.querySelectorAll('.trk-row'));
+    total = rows.length;
+    shown = rows.filter(function(el) { return el.style.display !== 'none'; }).length;
+  } else {
+    var all = selChecks(false);
+    total = all.length;
+    shown = all.filter(function(c) { return !isFiltered(c); }).length;
+  }
+  st.textContent = shown ? shown + ' of ' + total : 'No matches in this folder';
 }
 function toggleFilterKey(key) {
   if (extFilter === null) {
@@ -312,12 +364,17 @@ function toggleFilterKey(key) {
   applyExtFilter();
 }
 function applyExtFilter() {
+  _findTerms = folderFindTerms();
   document.querySelectorAll('.row-check').forEach(function(c) {
     var el = fileRowEl(c);
     if (!el) return;
     var hide = isFiltered(c);
     el.style.display = hide ? 'none' : '';
     if (hide && c.checked) setCheck(c, false);
+  });
+  document.querySelectorAll('#view-tracks .trk-row').forEach(function(el) {
+    var name = el.dataset.name || el.querySelector('.trk-name').textContent;
+    el.style.display = folderFindMatch(name) ? '' : 'none';
   });
   var btn = document.getElementById('btn-select');
   if (btn) {
@@ -330,6 +387,7 @@ function applyExtFilter() {
       btn.classList.add('filter-on');
     }
   }
+  updateFindStatus();
   updateSelBar();
 }
 function updateSelBar() {
@@ -503,6 +561,7 @@ function setView(v) {
   var bt = document.getElementById('btn-tracks'); if (bt) bt.classList.toggle('active', v === 'tracks');
   try { localStorage.setItem(AUDIO_FOLDER ? 'fb_view_audio' : 'fb_view', v); } catch(e) {}
   hideExtMenu();
+  updateFindStatus();
   updateSelBar();
   var vm = document.getElementById('view-menu');
   if (vm) vm.classList.remove('open');

@@ -36,3 +36,12 @@ func TestMissingDetails(t *testing.T) {
 		t.Errorf("got %q", got)
 	}
 }
+
+func TestShortDate(t *testing.T) {
+	now := time.Date(2026, 12, 17, 13, 0, 0, 0, time.UTC)
+	for date, want := range map[string]string{"2026-09-13": "13 Sep", "2025-09-03": "3 Sep 2025", "": ""} {
+		if got := shortDate(date, now); got != want {
+			t.Errorf("%q: got %q, want %q", date, got, want)
+		}
+	}
+}

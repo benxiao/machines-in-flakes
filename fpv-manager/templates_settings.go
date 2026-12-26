@@ -1,7 +1,13 @@
 package main
 
 const settingsTmpl = `{{define "content"}}
+<style>
+.settings-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 56px; align-items: start; }
+@media (max-width: 1000px) { .settings-grid { grid-template-columns: minmax(0, 1fr); } }
+</style>
 <div class="page-header"><h2>Settings</h2></div>
+<div class="settings-grid">
+<div>
 
 <div class="section">
   <div class="section-header"><h3>Transcode</h3></div>
@@ -67,93 +73,13 @@ document.getElementById('pref-show-quick').checked = localStorage.getItem('showQ
   <div class="table-wrap"><table>
   <thead><tr><th>Item</th><th>Order</th><th>Enabled</th></tr></thead>
   <tbody>
-  {{range .ChecklistItems}}<tr style="cursor:pointer" onclick="window.location='/checklist-items/{{.ID}}/edit'">
-    <td><strong>{{.Label}}</strong></td>
+  {{range .ChecklistItems}}<tr>
+    <td><a class="row-link" href="/checklist-items/{{.ID}}/edit">{{.Label}}</a></td>
     <td class="muted">{{.SortOrder}}</td>
     <td class="muted">{{if .Enabled}}Yes{{else}}No{{end}}</td>
   </tr>{{end}}
   </tbody></table></div>
   {{else}}<p class="muted">No checklist items yet. <a href="/checklist-items/new">Add one.</a></p>{{end}}
-</div>
-
-<div class="section">
-  <div class="section-header">
-    <h3>Brands</h3>
-    <a href="/brands/new" class="btn btn-sm btn-secondary">+ Add</a>
-  </div>
-  {{if .Brands}}
-  <div class="table-wrap"><table>
-  <thead><tr><th>Name</th></tr></thead>
-  <tbody>
-  {{range .Brands}}<tr style="cursor:pointer" onclick="window.location='/brands/{{.ID}}/edit'">
-    <td><strong>{{.Name}}</strong></td>
-  </tr>{{end}}
-  </tbody></table></div>
-  {{else}}<p class="muted">No brands yet. <a href="/brands/new">Add one.</a></p>{{end}}
-</div>
-
-<div class="section">
-  <div class="section-header">
-    <h3>Sizes</h3>
-    <a href="/sizes/new" class="btn btn-sm btn-secondary">+ Add</a>
-  </div>
-  {{if .Sizes}}
-  <div class="table-wrap"><table>
-  <thead><tr><th>Label</th></tr></thead>
-  <tbody>
-  {{range .Sizes}}<tr style="cursor:pointer" onclick="window.location='/sizes/{{.ID}}/edit'">
-    <td><strong>{{.Label}}"</strong></td>
-  </tr>{{end}}
-  </tbody></table></div>
-  {{else}}<p class="muted">No sizes yet. <a href="/sizes/new">Add one.</a></p>{{end}}
-</div>
-
-<div class="section">
-  <div class="section-header">
-    <h3>Cells</h3>
-    <a href="/cells/new" class="btn btn-sm btn-secondary">+ Add</a>
-  </div>
-  {{if .Cells}}
-  <div class="table-wrap"><table>
-  <thead><tr><th>Label</th></tr></thead>
-  <tbody>
-  {{range .Cells}}<tr style="cursor:pointer" onclick="window.location='/cells/{{.ID}}/edit'">
-    <td><strong>{{.Label}}</strong></td>
-  </tr>{{end}}
-  </tbody></table></div>
-  {{else}}<p class="muted">No cells yet. <a href="/cells/new">Add one.</a></p>{{end}}
-</div>
-
-<div class="section">
-  <div class="section-header">
-    <h3>Radio Protocols</h3>
-    <a href="/radio-protocols/new" class="btn btn-sm btn-secondary">+ Add</a>
-  </div>
-  {{if .RadioProtocols}}
-  <div class="table-wrap"><table>
-  <thead><tr><th>Name</th></tr></thead>
-  <tbody>
-  {{range .RadioProtocols}}<tr style="cursor:pointer" onclick="window.location='/radio-protocols/{{.ID}}/edit'">
-    <td><strong>{{.Name}}</strong></td>
-  </tr>{{end}}
-  </tbody></table></div>
-  {{else}}<p class="muted">No radio protocols yet. <a href="/radio-protocols/new">Add one.</a></p>{{end}}
-</div>
-
-<div class="section">
-  <div class="section-header">
-    <h3>MCUs</h3>
-    <a href="/mcus/new" class="btn btn-sm btn-secondary">+ Add</a>
-  </div>
-  {{if .MCUs}}
-  <div class="table-wrap"><table>
-  <thead><tr><th>Name</th></tr></thead>
-  <tbody>
-  {{range .MCUs}}<tr style="cursor:pointer" onclick="window.location='/mcus/{{.ID}}/edit'">
-    <td><strong>{{.Name}}</strong></td>
-  </tr>{{end}}
-  </tbody></table></div>
-  {{else}}<p class="muted">No MCUs yet. <a href="/mcus/new">Add one.</a></p>{{end}}
 </div>
 
 <div class="section">
@@ -165,13 +91,67 @@ document.getElementById('pref-show-quick').checked = localStorage.getItem('showQ
   <div class="table-wrap"><table>
   <thead><tr><th>Name</th><th>Device</th><th>Firmware</th><th>Flights</th><th>Last seen</th></tr></thead>
   <tbody>
-  {{range .Loggers}}<tr style="cursor:pointer" onclick="window.location='/telemetry-loggers/{{.ID}}/edit'">
-    <td><strong>{{.Name}}</strong></td>
+  {{range .Loggers}}<tr>
+    <td><a class="row-link" href="/telemetry-loggers/{{.ID}}/edit">{{.Name}}</a></td>
     <td>{{or .DeviceID "—"}}</td><td>{{or .Firmware "—"}}</td><td>{{.Flights}}</td>
     <td>{{or .LastSeen "never"}}</td>
   </tr>{{end}}
   </tbody></table></div>
   {{else}}<p class="muted">No telemetry loggers yet. <a href="/telemetry-loggers/new">Add one.</a></p>{{end}}
+</div>
+</div>
+<div>
+<div class="section">
+  <div class="section-header">
+    <h3>Brands</h3>
+    <a href="/brands/new" class="btn btn-sm btn-secondary">+ Add</a>
+  </div>
+  {{if .Brands}}
+  <div class="linkchips">{{range .Brands}}<a class="linkchip" href="/brands/{{.ID}}/edit">{{.Name}}</a>{{end}}</div>
+  {{else}}<p class="muted">No brands yet. <a href="/brands/new">Add one.</a></p>{{end}}
+</div>
+
+<div class="section">
+  <div class="section-header">
+    <h3>Sizes</h3>
+    <a href="/sizes/new" class="btn btn-sm btn-secondary">+ Add</a>
+  </div>
+  {{if .Sizes}}
+  <div class="linkchips">{{range .Sizes}}<a class="linkchip" href="/sizes/{{.ID}}/edit">{{.Label}}"</a>{{end}}</div>
+  {{else}}<p class="muted">No sizes yet. <a href="/sizes/new">Add one.</a></p>{{end}}
+</div>
+
+<div class="section">
+  <div class="section-header">
+    <h3>Cells</h3>
+    <a href="/cells/new" class="btn btn-sm btn-secondary">+ Add</a>
+  </div>
+  {{if .Cells}}
+  <div class="linkchips">{{range .Cells}}<a class="linkchip" href="/cells/{{.ID}}/edit">{{.Label}}</a>{{end}}</div>
+  {{else}}<p class="muted">No cells yet. <a href="/cells/new">Add one.</a></p>{{end}}
+</div>
+
+<div class="section">
+  <div class="section-header">
+    <h3>Radio Protocols</h3>
+    <a href="/radio-protocols/new" class="btn btn-sm btn-secondary">+ Add</a>
+  </div>
+  {{if .RadioProtocols}}
+  <div class="linkchips">{{range .RadioProtocols}}<a class="linkchip" href="/radio-protocols/{{.ID}}/edit">{{.Name}}</a>{{end}}</div>
+  {{else}}<p class="muted">No radio protocols yet. <a href="/radio-protocols/new">Add one.</a></p>{{end}}
+</div>
+
+<div class="section">
+  <div class="section-header">
+    <h3>MCUs</h3>
+    <a href="/mcus/new" class="btn btn-sm btn-secondary">+ Add</a>
+  </div>
+  {{if .MCUs}}
+  <div class="linkchips">{{range .MCUs}}<a class="linkchip" href="/mcus/{{.ID}}/edit">{{.Name}}</a>{{end}}</div>
+  {{else}}<p class="muted">No MCUs yet. <a href="/mcus/new">Add one.</a></p>{{end}}
+</div>
+
+</div>
 </div>
 {{end}}`
 

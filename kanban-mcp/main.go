@@ -1,31 +1,20 @@
+// kanban-mcp gives Claude Code the shared kanban board through its JSON API.
 package main
 
 import (
-	"context"
 	"log"
 	"os"
 
-	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/mark3labs/mcp-go/server"
 )
 
 func main() {
-	ctx := context.Background()
-
-	dsn := os.Getenv("KANBAN_DB_DSN")
-	if dsn == "" {
-		dsn = "host=/run/postgresql dbname=kanban user=kanban sslmode=disable"
+	base := os.Getenv("KANBAN_URL")
+	if base == "" {
+		base = "http://athena:10092"
 	}
-	pool, err := pgxpool.New(ctx, dsn)
-	if err != nil {
-		log.Fatalf("connect db: %v", err)
-	}
-	defer pool.Close()
-
-	q := &Queries{db: pool}
-	s := server.NewMCPServer("kanban", "1.0.0")
-	registerTools(s, q)
-
+	s := server.NewMCPServer("kanban", "2.0.0")
+	registerTools(s, &tools{c: newClient(base), stamp: stampFromEnv()})
 	if err := server.ServeStdio(s); err != nil {
 		log.Fatalf("serve: %v", err)
 	}

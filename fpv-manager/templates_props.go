@@ -14,10 +14,10 @@ const propListTmpl = `{{define "content"}}
 </tr></thead>
 <tbody>
 {{range .Propellers}}
-<tr class="{{if .LowStock}}low-stock{{end}}" style="cursor:pointer" onclick="window.location='/props/{{.ID}}/edit'">
-  <td style="width:40px;padding:4px 6px" onclick="event.stopPropagation()">{{if .FirstPhotoID}}<img src="/photos/{{.FirstPhotoID}}" style="width:36px;height:36px;object-fit:cover;border-radius:3px;display:block;cursor:zoom-in" onclick="event.stopPropagation();openLightbox('/photos/{{.FirstPhotoID}}')">{{end}}</td>
+<tr class="{{if .LowStock}}low-stock{{end}}">
+  <td style="width:40px;padding:4px 6px">{{if .FirstPhotoID}}<img src="/photos/{{.FirstPhotoID}}" style="width:36px;height:36px;object-fit:cover;border-radius:3px;display:block;cursor:zoom-in" onclick="openLightbox('/photos/{{.FirstPhotoID}}')">{{end}}</td>
   <td class="muted hide-mobile">{{dash .Brand}}</td>
-  <td>{{.Name}}</td>
+  <td><a class="row-link" href="/props/{{.ID}}/edit">{{.Name}}</a></td>
   <td class="muted hide-mobile">{{if .SizeInch}}{{.SizeInch}}"{{else}}—{{end}}</td>
   <td class="muted hide-mobile">{{dash .Pitch}}</td>
   <td class="muted hide-mobile">{{.BladeCount}}</td>

@@ -75,7 +75,7 @@ type DroneListPage struct {
 
 type DroneGroup struct {
 	Title   string
-	Compact bool // small tiles; only recently flown drones get full cards
+	Compact bool // small tiles; only recently flown drones get wide cards
 	Drones  []DroneRow
 }
 
@@ -92,6 +92,9 @@ type DroneRow struct {
 	HasFlightToday bool
 	DaysInStatus   int
 	DaysSinceFlown int // -1 = never flown
+	LastSessionID  int // latest flight, 0 = none
+	LastTitle      string
+	LastSub        string // "Sat 19 Dec · Wyndham · 3 min"
 }
 
 type DronePhotoRow struct {
@@ -154,6 +157,7 @@ type DronePage struct {
 	BatteryNames string
 	PropNames    string
 	DaysInStatus int
+	FlownToday   bool
 	Parts        []PartOption
 	Batteries    []BatteryCheck
 	Photos       []DronePhotoRow
@@ -292,6 +296,34 @@ type LogListPage struct {
 	ActiveTab string
 	Sessions  []SessionRow
 	Months    []LogMonth
+	Drones    []LogDrone // filter chips
+	Drone     DroneRef   // the drone filtered by; ID 0 = all
+	Year      YearStats
+	YearQuick YearStats // the same with quick flights counted
+}
+
+type DroneRef struct {
+	ID   int
+	Name string
+}
+
+type LogDrone struct {
+	DroneRef
+	Active    bool
+	QuickOnly bool
+}
+
+type YearStats struct {
+	Year     int
+	Sessions int
+	Time     string // "1 h 5 min", empty if no minutes are known
+	Top      []DroneCount
+}
+
+type DroneCount struct {
+	DroneRef
+	Count  int
+	BarPct int
 }
 
 // LogMonth is one month of the flight log. Summary counts sessions that are
@@ -314,13 +346,12 @@ type SessionRow struct {
 	BatteryList       string
 	IsQuickFlight     bool
 	ChecklistComplete bool
-	DayLabel          string   // e.g. "Sat 5"
-	ListTitle         string   // title, else notes, else drone names
-	ListSub           string   // drones (unless they are the title) · place · batteries
-	ListSubPhone      string   // minutes · drones · place
-	DayName           string   // "Sat"
-	DayNum            string   // "5"
-	Drones            []string // DroneNames split, for chips
+	ListTitle         string // title, else notes, else drone names
+	ListSub           string // drones (unless they are the title) · place · batteries
+	ListSubPhone      string // minutes · drones · place
+	DayName           string // "Sat"
+	DayNum            string // "5"
+	Drones            []DroneRef
 	FirstVideoID      int
 }
 
@@ -575,6 +606,7 @@ type WeatherPage struct {
 	ActiveTab             string
 	Days                  []WeatherDay
 	NextTitle, NextRating string
+	NextBetter            string // a later, clearly longer window
 	FetchedAt             string
 	Error                 string
 }

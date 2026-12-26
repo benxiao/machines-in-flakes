@@ -1,6 +1,13 @@
 package main
 
-const logListTmpl = `{{define "content"}}
+const logListTmpl = `{{define "log-year"}}
+<h3>{{.S.Year}}{{if .Drone.ID}} · {{.Drone.Name}}{{end}}</h3>
+<dl class="log-year-nums"><div><dt>session{{if ne .S.Sessions 1}}s{{end}}</dt><dd>{{.S.Sessions}}</dd></div>{{if .S.Time}}<div><dt>in the air</dt><dd>{{.S.Time}}</dd></div>{{end}}</dl>
+{{if .Hidden}}<p class="log-year-more">Plus {{.Hidden}} quick flight{{if ne .Hidden 1}}s{{end}}, hidden here.</p>{{end}}
+{{if not .Drone.ID}}{{if .S.Top}}<h3>Most flown</h3>
+{{range .S.Top}}<a class="log-top" href="/log?drone={{.ID}}"><span>{{.Name}}</span><b>{{.Count}}</b><i><u style="width:{{.BarPct}}%"></u></i></a>{{end}}{{end}}
+{{else}}<a href="/drones/{{.Drone.ID}}">Open {{.Drone.Name}}</a>{{end}}
+{{end}}{{define "content"}}
 <div class="log">
 <div class="page-header">
   <div class="page-header-left"><h2>Flight Log</h2></div>
@@ -9,9 +16,23 @@ const logListTmpl = `{{define "content"}}
 <style>
 .log-actions { display: flex; gap: 20px; align-items: center; flex-wrap: wrap; }
 .log-actions .add-link { border-bottom: 0; text-decoration: underline dashed var(--line); text-underline-offset: 4px; }
-.log { max-width: 960px; }
+.log-cols { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 0 48px; align-items: start; }
+.log-filter { margin: 0 0 24px; }
+.log-year { position: sticky; top: 72px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; margin-top: 35px; }
+.log-year-nums { display: flex; gap: 28px; margin: 0 0 20px; }
+.log-year-nums div { display: flex; flex-direction: column-reverse; }
+.log-year-nums dt { font-size: 12px; color: var(--muted); }
+.log-year-nums dd { margin: 0; font-size: 22px; font-weight: 600; line-height: 1.25; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.log-year-more { margin: -10px 0 20px; font-size: 12px; color: var(--muted); }
+.log-top { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; padding: 6px 0; color: var(--body); font-size: 13px; }
+.log-top:hover { text-decoration: none; color: var(--ink); }
+.log-top span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.log-top b { font-weight: 500; font-variant-numeric: tabular-nums; }
+.log-top i { grid-column: 1 / -1; height: 6px; border-radius: 3px; background: var(--surface-3); overflow: hidden; }
+.log-top u { display: block; height: 100%; border-radius: 3px; background: var(--accent-fill); }
+@media (max-width: 1080px) { .log-cols { grid-template-columns: minmax(0, 1fr); } .log-year { display: none; } }
 .log-month { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin: 32px 4px 8px; }
-.log-group:first-child .log-month { margin-top: 4px; }
+#log-quick-note + .log-group .log-month { margin-top: 4px; }
 .log-month h3 { margin: 0; }
 .log-month span { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .log-list { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
@@ -32,6 +53,7 @@ const logListTmpl = `{{define "content"}}
 .log-sub.on-phone { display: none; }
 @media (max-width: 640px) {
   .log-actions { gap: 16px; width: 100%; }
+  .log-filter { flex-wrap: nowrap; overflow-x: auto; margin: 0 -12px 20px; padding: 2px 12px; scrollbar-width: none; }
   .log-actions .add-link { padding: 12px 0; }
   .log-actions .btn { margin-left: auto; }
   .log-row { grid-template-columns: 36px minmax(0, 1fr) 112px; grid-template-areas: "day main thumb"; gap: 0 12px; padding: 12px; }
@@ -39,7 +61,16 @@ const logListTmpl = `{{define "content"}}
   .log-sub.on-phone { display: block; }
 }
 </style>
+{{if gt (len .Drones) 1}}
+<nav class="linkchips log-filter" aria-label="Filter by drone">
+  <a class="linkchip{{if not .Drone.ID}} active{{end}}" href="/log"{{if not .Drone.ID}} aria-current="true"{{end}}>All</a>
+  {{range .Drones}}<a class="linkchip{{if .Active}} active{{else if .QuickOnly}} quick-only{{end}}" href="/log?drone={{.ID}}"{{if .Active}} aria-current="true"{{end}}>{{.Name}}</a>{{end}}
+</nav>
+{{end}}
 {{if .Months}}
+<div class="log-cols">
+<div>
+<p class="muted" id="log-quick-note" hidden>Only quick flights here. They are hidden; turn them on in <a href="/settings">Settings</a>.</p>
 {{range .Months}}
 <section class="log-group">
   <div class="log-month"><h3>{{.Label}}</h3><span class="log-summary">{{.Summary}}</span></div>
@@ -59,13 +90,20 @@ const logListTmpl = `{{define "content"}}
   </div>
 </section>
 {{end}}
+</div>
+<aside class="log-year" data-quick="0">{{template "log-year" (yearBox .Year .Drone .YearQuick.Sessions)}}</aside>
+<aside class="log-year" data-quick="1" hidden>{{template "log-year" (yearBox .YearQuick .Drone .YearQuick.Sessions)}}</aside>
+</div>
 {{else}}
 <p class="muted">No sessions logged yet. <a href="/field">Log your first session.</a></p>
 {{end}}
 </div>
 <script>
 (function(){
+  var chips = document.querySelector('.log-filter'), on = chips && chips.querySelector('.active');
+  if (on) chips.scrollLeft = on.offsetLeft - chips.offsetLeft - 60;
   if (localStorage.getItem('showQuickFlights') === '1') {
+    document.querySelectorAll('.log-year').forEach(function(y){ y.hidden = y.dataset.quick === '0'; });
     // Summaries from the server leave quick flights out; count them back in.
     document.querySelectorAll('.log-group').forEach(function(g){
       var rows = g.querySelectorAll('.log-row'), min = 0;
@@ -74,8 +112,10 @@ const logListTmpl = `{{define "content"}}
     });
     return;
   }
-  document.querySelectorAll('.quick-flight-row').forEach(function(r){ r.remove(); });
+  document.querySelectorAll('.quick-flight-row, .quick-only').forEach(function(r){ r.remove(); });
   document.querySelectorAll('.log-group').forEach(function(g){ if (!g.querySelector('.log-row')) g.remove(); });
+  var note = document.getElementById('log-quick-note');
+  if (note) note.hidden = !!document.querySelector('.log-group');
   // logSummary and fmtMinutes must match the Go functions in sessions.go.
   function fmtMinutes(m){ return m < 60 ? m + ' min' : m % 60 === 0 ? (m/60) + ' h' : Math.floor(m/60) + ' h ' + (m%60) + ' min'; }
   function logSummary(n, m){ if (!n) return ''; var s = n === 1 ? '1 session' : n + ' sessions'; return m > 0 ? s + ' · ' + fmtMinutes(m) : s; }

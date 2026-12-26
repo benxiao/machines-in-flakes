@@ -7,7 +7,7 @@ const droneListTmpl = `{{define "content"}}
 .drone-group { margin-bottom: 36px; }
 .drone-group-title { display: flex; align-items: baseline; gap: 8px; }
 .drone-group-title .count { color: var(--muted); font-weight: 400; font-size: 13px; }
-.drone-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+.drone-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 560px), 1fr)); gap: 16px; }
 .drone-card { position: relative; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; transition: border-color .15s, box-shadow .15s; }
 .drone-card:hover { border-color: var(--accent); box-shadow: 0 1px 3px var(--shadow); }
 .drone-card:focus-within { border-color: var(--accent); }
@@ -29,14 +29,26 @@ const droneListTmpl = `{{define "content"}}
 .quick-flight { position: relative; z-index: 2; }
 .quick-flight .btn-sm { white-space: nowrap; min-height: 36px; padding: 4px 12px; }
 .sub250 { color: var(--ok); }
+/* Wide cards: recently flown, with the last session. */
+.drone-grid:not(.compact) .drone-card { flex-direction: row; }
+.drone-grid:not(.compact) .drone-card:only-child { max-width: 920px; }
+.drone-grid:not(.compact) .drone-card-photo { width: 46%; }
+.drone-grid:not(.compact) .drone-card-body { flex-direction: column; align-items: stretch; padding: 18px 20px; }
+.drone-grid:not(.compact) .drone-card-text { flex: 0 0 auto; }
+.drone-grid:not(.compact) .drone-card-name { font-size: 26px; }
+.drone-last { position: relative; z-index: 2; display: block; margin: 0 -10px; padding: 8px 10px; border-radius: 8px; color: inherit; }
+.drone-last:hover { text-decoration: none; background: var(--surface-2); }
+.drone-last small { display: block; font-size: 12px; color: var(--muted); }
+.drone-last b { display: block; font-size: 15px; font-weight: 500; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.drone-grid:not(.compact) .quick-flight { margin-top: auto; }
 /* Compact tiles: everything not flown recently. */
-.drone-grid.compact { grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 10px; }
+.drone-grid.compact { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; }
 .compact .drone-card { flex-direction: row; align-items: center; border-radius: 10px; }
 .compact .drone-card-photo { width: 84px; aspect-ratio: 4/3; border-radius: 6px; margin: 8px 0 8px 8px; }
 .compact .drone-card-photo svg { width: 28px; height: 28px; }
 .compact .drone-card-body { padding: 8px 10px 8px 12px; align-items: center; }
 .compact .drone-card-text { gap: 2px; }
-.compact .last-flown { order: -1; }
+.compact .last-flown { order: -1; font-size: 12px; }
 .compact .meta-extra { display: none; }
 .compact .drone-card-name { font-size: 18px; }
 .compact .drone-card-meta { flex-wrap: nowrap; white-space: nowrap; overflow: hidden; font-size: 12px; }
@@ -44,7 +56,10 @@ const droneListTmpl = `{{define "content"}}
 @media (max-width: 640px) {
   .drone-grid { grid-template-columns: 1fr; gap: 12px; }
   .drone-grid.compact { grid-template-columns: 1fr; gap: 8px; }
-  .drone-card-photo { aspect-ratio: 16/9; }
+  .drone-grid:not(.compact) .drone-card { flex-direction: column; }
+  .drone-grid:not(.compact) .drone-card-photo { width: 100%; aspect-ratio: 16/9; }
+  .drone-grid:not(.compact) .drone-card-body { padding: 14px 16px 16px; }
+  .drone-grid:not(.compact) .btn { width: 100%; min-height: 44px; }
   .compact .drone-card-photo { width: 72px; aspect-ratio: 4/3; }
 }
 </style>
@@ -76,6 +91,7 @@ try { if (+localStorage.getItem('staleSnoozeUntil') > Date.now()) document.getEl
 {{range .Groups}}{{if .Drones}}
 <section class="drone-group">
 <h3 class="drone-group-title">{{.Title}} <span class="count">{{len .Drones}}</span></h3>
+{{$compact := .Compact}}
 <div class="drone-grid{{if .Compact}} compact{{end}}">
 {{range .Drones}}
 <div class="drone-card{{if eq .Status "retired"}} retired{{end}}">
@@ -96,7 +112,8 @@ try { if (+localStorage.getItem('staleSnoozeUntil') > Date.now()) document.getEl
         <span class="last-flown{{if and (eq .Status "flying") (gt .DaysSinceFlown 90)}} stale{{end}}">{{if lt .DaysSinceFlown 0}}never flown{{else if eq .DaysSinceFlown 0}}flown today{{else}}{{.DaysSinceFlown}}d ago{{end}}</span>
       </div>
     </div>
-    {{if ne .Status "retired"}}
+    {{if not $compact}}
+    {{if .LastSessionID}}<a class="drone-last" href="/log/{{.LastSessionID}}"><small>Last session</small><b>{{.LastTitle}}</b><small>{{.LastSub}}</small></a>{{end}}
     <div class="drone-card-bottom quick-flight">
       {{if .HasFlightToday}}
       <button class="btn btn-sm btn-secondary" disabled title="Already flown today">+ Flight</button>
@@ -324,6 +341,7 @@ const droneTmpl = `{{define "content"}}
     {{if eq .Status "repairing"}}<span style="color:var(--warn);font-size:13px">for {{.DaysInStatus}} day{{if ne .DaysInStatus 1}}s{{end}}</span>{{end}}
   </div>
   <div style="display:flex;gap:8px;align-items:center">
+    {{if ne .Status "retired"}}{{if .FlownToday}}<button class="btn btn-secondary" disabled title="Already flown today">+ Flight</button>{{else}}<form class="inline" method="POST" action="/drones/{{.ID}}/quick-flight"><input type="hidden" name="back" value="drone"><button class="btn btn-secondary" type="submit" title="Log a quick flight" onclick="return confirm('Log a quick flight for {{.Name}}?')">+ Flight</button></form>{{end}}{{end}}
     <a href="/drones/{{.ID}}/edit" class="btn btn-secondary"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:5px"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>Edit</a>
   </div>
 </div>
@@ -359,7 +377,7 @@ const droneTmpl = `{{define "content"}}
 .tl-item.flight .tl-icon { color: var(--info); }
 .tl-item.crash .tl-icon { color: var(--bad); }
 .tl-item.maint .tl-icon { color: var(--warn); }
-.tl-date { flex: 0 0 auto; color: var(--muted); font-size: 13px; white-space: nowrap; padding-top: 1px; min-width: 84px; }
+.tl-date { flex: 0 0 auto; color: var(--muted); font-size: 13px; white-space: nowrap; padding-top: 1px; min-width: 52px; }
 .tl-main { flex: 1; min-width: 0; }
 .tl-main a.tl-title { color: var(--body); font-weight: 500; }
 .tl-body { white-space: pre-wrap; word-break: break-word; }

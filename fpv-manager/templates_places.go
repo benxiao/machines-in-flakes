@@ -13,8 +13,8 @@ const placeListTmpl = `{{define "content"}}
 </tr></thead>
 <tbody>
 {{range .Places}}
-<tr style="cursor:pointer" onclick="window.location='/places/{{.ID}}/edit'">
-  <td><strong>{{.Name}}</strong>{{if .ShortName}} <span class="muted">· {{.ShortName}}</span>{{end}}</td>
+<tr>
+  <td><a class="row-link" href="/places/{{.ID}}/edit">{{.Name}}</a>{{if .ShortName}} <span class="muted">· {{.ShortName}}</span>{{end}}</td>
   <td class="muted hide-mobile">{{.PlaceType}}</td>
   <td class="muted hide-mobile">{{dash .Address}}</td>
   <td class="muted hide-mobile" style="max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{dash .Notes}}</td>

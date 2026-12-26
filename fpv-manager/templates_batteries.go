@@ -1,6 +1,28 @@
 package main
 
 const batteryListTmpl = `{{define "content"}}
+<style>
+.b-brand { display: none; }
+/* Phones: the table becomes one card per battery. */
+@media (max-width: 640px) {
+  .bat-wrap { border: 0; border-radius: 0; overflow: visible; }
+  .bat-wrap table, .bat-wrap tbody { display: block; }
+  .bat-wrap thead { display: none; }
+  .bat-wrap tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; }
+  .bat-wrap td { display: none; padding: 0; border: 0; }
+  .bat-wrap tr:hover td { background: none; }
+  .bat-wrap td.b-name, .bat-wrap td.b-owned { display: block; }
+  .bat-wrap td.b-packs { display: block; grid-column: 1 / -1; }
+  .b-brand { display: inline; }
+  .b-name a { font-size: 15px; color: var(--ink); }
+  .b-sub { font-size: 13px; }
+  .b-packs .packchips { gap: 8px; }
+  .b-packs .packchip { min-width: 40px; height: 40px; line-height: 38px; padding: 0 8px; border-radius: 20px; font-size: 14px; background-color: var(--bg); }
+  .b-packs .packchip.charged { background: color-mix(in srgb, var(--ok) 18%, transparent); }
+  .b-packs .packchip.empty { background: color-mix(in srgb, var(--bad) 12%, transparent); }
+  .bat-wrap .stepper button { width: 40px; height: 40px; }
+}
+</style>
 <div class="page-header">
   <div class="page-header-left"><h2>Batteries</h2></div>
   <a href="/batteries/new" class="btn btn-primary">+ Add Battery</a>
@@ -13,22 +35,22 @@ const batteryListTmpl = `{{define "content"}}
 {{end}}
 <p class="muted" style="font-size:12px;margin:-6px 0 12px">Packs: <span class="packchip storage">storage</span> <span class="packchip charged">charged</span> <span class="packchip empty">empty</span> — tap one to change it or log IR.</p>
 {{if .Batteries}}
-<div class="table-wrap">
+<div class="table-wrap bat-wrap">
 <table class="hide-empty-cols">
 <thead><tr>
   <th></th><th class="hide-mobile">Brand</th><th>Name</th><th class="hide-mobile">Cell</th><th>mAh</th><th class="hide-mobile">Weight</th><th>Owned</th><th>Packs</th><th title="Total packs used across sessions">Cycles</th><th class="hide-mobile">Last Used</th><th>Assigned To</th>
 </tr></thead>
 <tbody>
 {{range .Batteries}}
-<tr style="cursor:pointer" onclick="window.location='/batteries/{{.ID}}/edit'">
-  <td style="width:40px;padding:4px 6px" onclick="event.stopPropagation()">{{if .FirstPhotoID}}<img src="/photos/{{.FirstPhotoID}}" style="width:36px;height:36px;object-fit:cover;border-radius:3px;display:block;cursor:zoom-in" onclick="event.stopPropagation();openLightbox('/photos/{{.FirstPhotoID}}')">{{end}}</td>
+<tr>
+  <td style="width:40px;padding:4px 6px">{{if .FirstPhotoID}}<img src="/photos/{{.FirstPhotoID}}" style="width:36px;height:36px;object-fit:cover;border-radius:3px;display:block;cursor:zoom-in" onclick="openLightbox('/photos/{{.FirstPhotoID}}')">{{end}}</td>
   <td class="muted hide-mobile">{{dash .Brand}}</td>
-  <td><strong>{{.Name}}</strong></td>
+  <td class="b-name"><a class="row-link" href="/batteries/{{.ID}}/edit"><span class="b-brand">{{.Brand}} </span>{{.Name}}</a><span class="only-mobile muted b-sub">{{if .CellLabel}}{{.CellLabel}} · {{end}}{{.CapacityMAh}} mAh{{if .Cycles}} · {{.Cycles}} cycles{{end}}{{if gt .DaysSince 0}} · {{.DaysSince}}d ago{{else if eq .DaysSince 0}} · today{{end}}</span></td>
   <td class="muted hide-mobile">{{dash .CellLabel}}</td>
   <td class="muted">{{.CapacityMAh}}</td>
   <td class="muted hide-mobile">{{if .WeightG}}{{.WeightG}}g{{else}}—{{end}}</td>
-  <td onclick="event.stopPropagation()"><span class="stepper" data-url="/batteries/{{.ID}}/adjust"><button type="button" onclick="adjCount(this,-1)" aria-label="one less">−</button><b>{{.Total}}</b><button type="button" onclick="adjCount(this,1)" aria-label="one more">+</button></span></td>
-  <td onclick="event.stopPropagation()"><span class="packchips">{{range .Packs}}<a class="packchip {{.State}}{{if .PackNeedsAttention}} attn{{end}}" href="/packs/{{.ID}}" title="{{.State}} for {{.IdleDays}}d">{{.Label}}</a>{{end}}</span></td>
+  <td class="b-owned"><span class="stepper" data-url="/batteries/{{.ID}}/adjust"><button type="button" onclick="adjCount(this,-1)" aria-label="one less">−</button><b>{{.Total}}</b><button type="button" onclick="adjCount(this,1)" aria-label="one more">+</button></span></td>
+  <td class="b-packs"><span class="packchips">{{range .Packs}}<a class="packchip {{.State}}{{if .PackNeedsAttention}} attn{{end}}" href="/packs/{{.ID}}" title="{{.State}} for {{.IdleDays}}d">{{.Label}}</a>{{end}}</span></td>
   <td class="muted">{{if .Cycles}}{{.Cycles}}{{else}}—{{end}}</td>
   <td class="hide-mobile">{{if lt .DaysSince 0}}<span class="muted">never</span>{{else if eq .DaysSince 0}}<span class="muted">today</span>{{else if .Stale}}<span style="color:var(--warn)" title="Not used in over 30 days — check storage charge">{{.DaysSince}}d ago ⚠</span>{{else}}<span class="muted">{{.DaysSince}}d ago</span>{{end}}</td>
   <td>{{if .AssignedTo}}<span class="installed-badge">{{.AssignedTo}}</span>{{else}}<span class="muted">—</span>{{end}}</td>

@@ -149,6 +149,13 @@ body.view-tracks #btn-play-all { display:none !important; }
 }
 .toolbar { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
 .toolbar .btn { display:inline-flex; align-items:center; gap:6px; }
+.folder-find { position:relative; flex:0 1 240px; margin-left:auto; }
+#folder-find { width:100%; height:34px; padding:6px 34px; background:var(--bg); border:1px solid var(--line); border-radius:20px; color:var(--body); font-size:14px; font-family:inherit; }
+#folder-find:focus { outline:none; border-color:var(--accent); }
+.folder-find-x { position:absolute; right:2px; top:0; width:32px; height:34px; display:flex; align-items:center; justify-content:center; padding:0; background:none; border:0; color:var(--muted); cursor:pointer; }
+.folder-find-x:hover { color:var(--body); }
+.folder-find-x[hidden] { display:none; }
+.folder-find-status { margin:-4px 0 10px; color:var(--muted); font-size:13px; text-align:right; }
 .vm-wrap { position:relative; }
 .menu-head { padding:6px 10px 2px; font-size:11px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); }
 .more-menu .mk { margin-left:auto; visibility:hidden; color:var(--accent); }
@@ -535,6 +542,11 @@ input.pl-speed::-moz-range-thumb { width:11px; height:11px; border-radius:50%; b
   .header-search, .header-search:focus-within { max-width:none; }
   #search-toggle { display:inline-flex; margin-left:auto; }
   .icon-btn { width:44px; height:44px; }
+  .folder-find { order:3; flex:1 0 100%; }
+  #folder-find { height:44px; font-size:16px; padding:8px 44px 8px 36px; }
+  .folder-find .search-ico { height:44px; }
+  .folder-find-x { width:44px; height:44px; right:0; }
+  .folder-find-status { text-align:left; }
   .toolbar { flex-wrap:nowrap; }
   .toolbar .tb-label { display:none; }
   .toolbar .btn-sm { min-height:40px; padding:8px 12px; font-size:16px; }
