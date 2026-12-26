@@ -525,7 +525,6 @@
               ledger-live-desktop
               vscode
               gimp
-              jetbrains.goland
               nextcloud-client
               mongodb-compass
               slack
@@ -544,7 +543,6 @@
               celluloid
               vlc
               firefox
-              thunderbird
               tor-browser
               libreoffice
               nomacs
@@ -579,10 +577,20 @@
               ] ++ additionalPkgFun (p);
 
               python3env = unstable.python3.withPackages (defaultPkgFun);
+
+              # Python 3.14.11's Doc/conf.py names search_scorer.js relative to Doc/, but
+              # nixpkgs runs sphinx from the source root, so the docs fail to build.
+              # Drop this once nixpkgs' python314.doc builds again.
+              python3doc = unstable.python3.doc.overrideAttrs (_: {
+                postPatch = ''
+                  substituteInPlace Doc/conf.py --replace-warn \
+                    '"tools/static/search_scorer.js"' "\"$PWD/Doc/tools/static/search_scorer.js\""
+                '';
+              });
             in
             {
               environment.systemPackages = [
-                python3env
+                (python3env // { doc = python3doc; })
               ];
             });
 
